@@ -6,7 +6,7 @@ Optionally it can auto-tailor your resume with a local LLM.
 
 **It never applies on your behalf.** You apply yourself and track status in the dashboard.
 
-> Status: early development — see the roadmap in [`spec.md`](spec.md). Stage 0 (setup) is the current stage.
+> Status: early development — see the roadmap in [`spec.md`](spec.md). Stage 0 (setup) is done; Stage 1 (master resume) is next.
 
 ## Requirements
 - macOS on Apple Silicon (8 GB RAM minimum, 16 GB+ recommended)

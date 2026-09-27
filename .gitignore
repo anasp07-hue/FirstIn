@@ -1,17 +1,28 @@
 # Secrets and personal data — never commit
 .env
+.env.*
+!.env.example
 data/private/
+*.pem
+*.key
+
+# Personal Claude Code settings (shared settings.json stays committed)
+.claude/settings.local.json
 
 # Generated output and caches
 generated/
 data/cache/
 *.db
+*.log
 
 # Python
 .venv
 __pycache__/
+*.py[cod]
 .pytest_cache/
 .ruff_cache/
+.coverage
+htmlcov/
 
 # Node / Next.js
 node_modules

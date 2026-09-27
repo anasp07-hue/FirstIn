@@ -11,7 +11,7 @@ newest first with a High/Medium/Low priority from the match score, and each link
 Read the relevant section before working on anything.
 
 ## Current stage
-**Stage 0 — Setup (in progress).** Scaffold, docs, and local git are done; only the private GitHub repo remains.
+**Stage 0 — Setup (done).** Backend /health, Next.js scaffold, docs, ADRs 0001–0004, and the private GitHub repo are in place. Next: Stage 1 — Master resume.
 Update this line when a stage is finished.
 
 ## Working with me (important)
