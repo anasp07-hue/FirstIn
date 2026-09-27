@@ -1,0 +1,55 @@
+# Example master resume for auto-job (fictional person — replace everything).
+# Copy to data/private/master_resume.yaml (gitignored) and fill in your real details.
+# This file is the single source of truth: tailoring may select, reorder, and rephrase it,
+# but never adds skills, employers, titles, dates, numbers, or degrees that aren't here.
+
+contact:
+  name: Jordan Example
+  email: jordan@example.com
+  phone: "+1 555 010 0000"
+  location: Springfield, USA
+  links:
+    - https://github.com/jordan-example
+    - https://www.linkedin.com/in/jordan-example
+
+summary: >
+  Software engineer with three years of experience building backend services and data pipelines
+  in Python. Enjoys making slow systems fast and messy data reliable.
+
+education:
+  - school: Example State University
+    degree: B.S. Computer Science
+    dates: 2018 – 2022
+    location: Springfield, USA
+    details:
+      - "GPA: 3.6/4.0"
+
+experience:
+  - company: Acme Analytics
+    title: Software Engineer
+    dates: Jun 2022 – Present
+    location: Remote
+    bullets:
+      - Built a Python ingestion service that processes 2M events per day with FastAPI and PostgreSQL.
+      - Cut report generation time from 40 minutes to 6 by rewriting batch jobs as incremental updates.
+      - Added integration tests and CI checks that reduced production incidents by 30%.
+  - company: Example State University IT
+    title: Student Developer
+    dates: Sep 2020 – May 2022
+    location: Springfield, USA
+    bullets:
+      - Maintained an internal ticketing web app used by 200 staff (Django, JavaScript).
+
+projects:
+  - name: Budget Tracker
+    link: https://github.com/jordan-example/budget-tracker
+    bullets:
+      - Personal finance app with a Next.js frontend and a FastAPI backend; categorizes transactions.
+
+skills:
+  languages: [Python, TypeScript, SQL]
+  frameworks: [FastAPI, Django, Next.js]
+  tools: [PostgreSQL, Docker, Git, GitHub Actions]
+
+certifications:
+  - AWS Certified Cloud Practitioner (2023)

@@ -1,0 +1,21 @@
+# Secrets and personal data — never commit
+.env
+data/private/
+
+# Generated output and caches
+generated/
+data/cache/
+*.db
+
+# Python
+.venv
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# Node / Next.js
+node_modules
+.next
+
+# macOS
+.DS_Store
