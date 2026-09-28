@@ -1,0 +1,12 @@
+contact:
+  name: Test Person
+  email: test@example.com
+  phone: 5550100
+experience:
+  - company: First Co
+    title: Engineer
+    dates: Jan 2021 – Present
+    bullets: Did many things.
+skills:
+  - Python
+  - SQL

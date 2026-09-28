@@ -1,0 +1,11 @@
+contact:
+  name: Test Person
+  email: test@example.com
+experience:
+  - company: First Co
+    title: Engineer
+    dates: Jan 2021 – Present
+  - company: Second Co
+    title: Intern
+    bullets:
+      - Did intern things.

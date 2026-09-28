@@ -1,0 +1,7 @@
+contact:
+  name: Test Person
+  email: test@example.com
+education:
+  - school: Test University
+    degree: B.S. Testing
+    dates: 2022 – 2018
