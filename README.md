@@ -1,4 +1,4 @@
-# auto-job
+# FirstIn
 
 A job-search assistant that runs locally on your Mac. It collects listings from public job-board APIs and
 feeds, scores how well each one matches your background, and tells you how to tailor your resume for it.
