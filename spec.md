@@ -186,7 +186,7 @@ A *retention policy* is the set of rules for when stored data gets deleted.
 ## 5. Data model (initial)
 | Table | Fields |
 |---|---|
-| `Job` | id, canonical_key, title, company, location, remote, employment_type, seniority, salary_min, salary_max, description, posted_at, first_seen_at, last_seen_at, status_open |
+| `Job` | id, canonical_key, title, company, location, remote, employment_type, seniority, salary_min, salary_max, salary_currency, description, posted_at, first_seen_at, last_seen_at, status_open |
 | `JobSourceLink` | id, job_id, source, external_id, url — unique (source, external_id) |
 | `Dashboard` | id, name, keywords_json, filters_json, created_at, last_refreshed_at, last_viewed_at |
 | `DashboardJob` | dashboard_id, job_id, added_at — primary key (dashboard_id, job_id), so no duplicates |
@@ -240,7 +240,7 @@ A *retention policy* is the set of rules for when stored data gets deleted.
   skeleton is always there. Claude never invents, reads, or writes key values: when a stage needs a key,
   Claude stops, tells me which key, why, and where to get it, and waits for me to paste it into `.env`.
   A new key added later goes into `.env.example` (and this list) in the same change.
-- `config.yaml` — global search defaults, company board lists (Greenhouse/Lever/Ashby/SmartRecruiters/Workable),
+- `config.yaml` — global search defaults, company board lists (Greenhouse/Lever/Ashby/SmartRecruiters/Workable; a shared starter list ships in `data/companies.yaml` and `config.yaml` adds to it),
   enabled sources, score weights, priority thresholds, `refresh_on_start_after_hours`,
   `closed_job_retention_days`, and N for FR-7 (missed search-API refreshes before a job is closed).
 - Dashboards (name + keywords + filter overrides) are stored in the database, because they are created

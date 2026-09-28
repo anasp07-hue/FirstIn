@@ -1,8 +1,9 @@
 from pathlib import Path
 
 import pytest
+import yaml
 
-from app.config import ConfigError, load_config
+from app.config import REPO_ROOT, CompanyBoards, ConfigError, load_companies, load_config
 
 
 def test_defaults_when_no_config_file(tmp_path: Path) -> None:
@@ -42,3 +43,80 @@ def test_invalid_yaml_is_a_config_error(tmp_path: Path) -> None:
     (tmp_path / "config.yaml").write_text("resume_path: [unclosed\n")
     with pytest.raises(ConfigError, match="isn't valid YAML"):
         load_config(tmp_path)
+
+
+def test_search_defaults(tmp_path: Path) -> None:
+    search = load_config(tmp_path).search
+    assert search.locations == []
+    assert search.remote == "include"
+    assert search.max_age_days == 30
+    assert search.exclude_keywords == []
+
+
+def test_search_settings_are_read(tmp_path: Path) -> None:
+    (tmp_path / "config.yaml").write_text(
+        "search:\n  locations: [Boston]\n  remote: only\n  max_age_days: null\n"
+    )
+    search = load_config(tmp_path).search
+    assert search.locations == ["Boston"]
+    assert search.remote == "only"
+    assert search.max_age_days is None
+
+
+def test_unknown_nested_key_is_rejected(tmp_path: Path) -> None:
+    (tmp_path / "config.yaml").write_text("search:\n  remote_only: true\n")
+    with pytest.raises(ConfigError, match=r"search\.remote_only"):
+        load_config(tmp_path)
+
+
+def test_bad_remote_value_is_rejected(tmp_path: Path) -> None:
+    (tmp_path / "config.yaml").write_text("search:\n  remote: sometimes\n")
+    with pytest.raises(ConfigError, match=r"search\.remote"):
+        load_config(tmp_path)
+
+
+def test_unknown_ats_is_rejected(tmp_path: Path) -> None:
+    (tmp_path / "config.yaml").write_text("companies:\n  workday: {acme: Acme}\n")
+    with pytest.raises(ConfigError, match=r"companies\.workday"):
+        load_config(tmp_path)
+
+
+def write_companies(root: Path, text: str) -> None:
+    (root / "data").mkdir()
+    (root / "data/companies.yaml").write_text(text)
+
+
+def test_companies_file_and_config_companies_are_merged(tmp_path: Path) -> None:
+    write_companies(tmp_path, "greenhouse:\n  stripe: Stripe\nashby:\n  openai: OpenAI\n")
+    (tmp_path / "config.yaml").write_text(
+        "companies:\n  greenhouse:\n    acme: Acme\n  ashby:\n    openai: Open AI Inc\n"
+    )
+    companies = load_companies(load_config(tmp_path))
+    assert companies.greenhouse == {"stripe": "Stripe", "acme": "Acme"}
+    assert companies.ashby == {"openai": "Open AI Inc"}  # config.yaml wins
+    assert companies.lever == {}
+    assert companies.count() == 3
+
+
+def test_companies_file_can_be_turned_off(tmp_path: Path) -> None:
+    write_companies(tmp_path, "greenhouse:\n  stripe: Stripe\n")
+    (tmp_path / "config.yaml").write_text("companies_file: null\n")
+    assert load_companies(load_config(tmp_path)).count() == 0
+
+
+def test_missing_companies_file_is_a_config_error(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="doesn't exist"):
+        load_companies(load_config(tmp_path))
+
+
+def test_invalid_companies_file_names_the_file_and_field(tmp_path: Path) -> None:
+    write_companies(tmp_path, "greenhouse:\n  stripe: [not, a, name]\n")
+    with pytest.raises(ConfigError, match=r"companies\.yaml[\s\S]*greenhouse\.stripe"):
+        load_companies(load_config(tmp_path))
+
+
+def test_shipped_companies_file_is_valid() -> None:
+    # Reads the committed starter list directly, so a personal config.yaml can't affect this.
+    shipped = REPO_ROOT / "data/companies.yaml"
+    companies = CompanyBoards.model_validate(yaml.safe_load(shipped.read_text()))
+    assert companies.count() >= 5
