@@ -74,7 +74,7 @@ class PoliteHttp:
                 self._sleep(self._retry_after(response) or self._backoff(attempt))
                 continue
             if response.is_error:
-                raise SourceError(f"HTTP {response.status_code} for {url}")
+                raise SourceError(f"HTTP {response.status_code} {response.reason_phrase} for {url}")
             try:
                 return response.json()
             except ValueError as error:

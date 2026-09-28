@@ -109,6 +109,7 @@ broken source must never break the whole run.
 (Fill in as they are created during Stage 0 and later.)
 - Backend: `cd codebase/backend && uv run fastapi dev app/main.py` · tests: `uv run pytest` · lint: `uv run ruff check .`
 - Resume check: `cd codebase/backend && uv run python -m app.resume check [path]` (default path from `config.yaml` → `resume_path`)
+- Job dry run: `cd codebase/backend && uv run python -m app.ingest --dry-run --keyword "<kw>"` (companies from `data/companies.yaml` + `config.yaml`)
 - Frontend: `cd codebase/frontend && npm run dev` · API types: `npm run gen:api`
 - Models: `ollama pull qwen3:14b && ollama pull nomic-embed-text`
 
