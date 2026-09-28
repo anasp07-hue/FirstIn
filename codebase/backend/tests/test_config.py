@@ -3,7 +3,15 @@ from pathlib import Path
 import pytest
 import yaml
 
-from app.config import REPO_ROOT, CompanyBoards, ConfigError, load_companies, load_config
+from app.config import (
+    REPO_ROOT,
+    CompanyBoards,
+    ConfigError,
+    KeywordGroups,
+    load_companies,
+    load_config,
+    load_keyword_groups,
+)
 
 
 def test_defaults_when_no_config_file(tmp_path: Path) -> None:
@@ -132,3 +140,54 @@ def test_board_tokens_must_be_plain_names(tmp_path: Path, token: str) -> None:
 def test_board_tokens_allow_dots_dashes_and_underscores(tmp_path: Path) -> None:
     (tmp_path / "config.yaml").write_text("companies:\n  lever:\n    acme-co.eu_2: Acme\n")
     assert load_config(tmp_path).companies.lever == {"acme-co.eu_2": "Acme"}
+
+
+def write_groups(root: Path, text: str) -> None:
+    (root / "data").mkdir(exist_ok=True)
+    (root / "data/keyword_groups.yaml").write_text(text)
+
+
+def test_keyword_groups_file_and_config_groups_are_combined(tmp_path: Path) -> None:
+    write_groups(tmp_path, "- [software engineer, software developer]\n")
+    (tmp_path / "config.yaml").write_text("keyword_groups:\n  - [rust, rustacean]\n")
+    assert load_keyword_groups(load_config(tmp_path)) == [
+        ["software engineer", "software developer"],
+        ["rust", "rustacean"],
+    ]
+
+
+def test_keyword_groups_file_can_be_turned_off(tmp_path: Path) -> None:
+    (tmp_path / "config.yaml").write_text("keyword_groups_file: null\n")
+    assert load_keyword_groups(load_config(tmp_path)) == []
+
+
+def test_missing_keyword_groups_file_is_a_config_error(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="keyword_groups_file .* doesn't exist"):
+        load_keyword_groups(load_config(tmp_path))
+
+
+@pytest.mark.parametrize("group", ["[lonely]", "[a, '  ']"], ids=["one-term", "blank-term"])
+def test_bad_keyword_group_in_config_is_rejected(tmp_path: Path, group: str) -> None:
+    (tmp_path / "config.yaml").write_text(f"keyword_groups:\n  - {group}\n")
+    with pytest.raises(ConfigError, match="at least two non-blank terms"):
+        load_config(tmp_path)
+
+
+def test_bad_keyword_group_in_file_names_the_file(tmp_path: Path) -> None:
+    write_groups(tmp_path, "- [only-one]\n")
+    with pytest.raises(ConfigError, match=r"keyword_groups\.yaml[\s\S]*two non-blank terms"):
+        load_keyword_groups(load_config(tmp_path))
+
+
+def test_shipped_keyword_groups_file_is_valid() -> None:
+    shipped = REPO_ROOT / "data/keyword_groups.yaml"
+    groups = KeywordGroups.model_validate({"groups": yaml.safe_load(shipped.read_text())})
+    assert any("software developer" in group for group in groups.groups)
+
+
+def test_job_types_are_read_and_checked(tmp_path: Path) -> None:
+    (tmp_path / "config.yaml").write_text("search:\n  job_types: [full-time, internship]\n")
+    assert load_config(tmp_path).search.job_types == ["full-time", "internship"]
+    (tmp_path / "config.yaml").write_text("search:\n  job_types: [fulltime]\n")
+    with pytest.raises(ConfigError, match=r"search\.job_types"):
+        load_config(tmp_path)

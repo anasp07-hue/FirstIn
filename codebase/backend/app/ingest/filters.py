@@ -1,4 +1,4 @@
-"""Decide whether a normalized job matches the search: keyword plus the search defaults (FR-5).
+"""Decide whether a normalized job matches the search: keywords plus the search defaults (FR-5).
 
 Company boards have no search API, so we download everything and filter here. These are pure
 functions of the job, so every source (including later search APIs) shares one set of rules,
@@ -21,11 +21,30 @@ def contains_phrase(text: str, phrase: str) -> bool:
     return re.search(pattern, text, re.IGNORECASE) is not None
 
 
-def reject_reason(job: Job, keyword: str, search: SearchDefaults, now: datetime) -> str | None:
+def expand_keywords(keywords: list[str], groups: list[list[str]]) -> list[str]:
+    """The keywords plus every term grouped with them, without repeats, in a stable order.
+
+    This is query expansion: "software engineer" also searches "software developer" when a
+    group lists both. It's one step only; a term found through a group doesn't pull in
+    other groups it's in, so groups can't chain into unrelated titles.
+    """
+    expanded: dict[str, str] = {}  # lowercased -> as written; a dict keeps insertion order
+    for keyword in keywords:
+        expanded.setdefault(keyword.strip().lower(), keyword.strip())
+        for group in groups:
+            if any(term.strip().lower() == keyword.strip().lower() for term in group):
+                for term in group:
+                    expanded.setdefault(term.strip().lower(), term.strip())
+    return list(expanded.values())
+
+
+def reject_reason(
+    job: Job, keywords: list[str], search: SearchDefaults, now: datetime
+) -> str | None:
     """None if the job matches; otherwise a short reason, used to explain what was dropped."""
     # Title only: matching descriptions floods results ("you'll work with data engineers").
     # Judging relevance from the description is the match score's job (a later stage).
-    if not contains_phrase(job.title, keyword):
+    if not any(contains_phrase(job.title, keyword) for keyword in keywords):
         return "keyword not in title"
 
     for word in search.exclude_keywords:
@@ -34,6 +53,10 @@ def reject_reason(job: Job, keyword: str, search: SearchDefaults, now: datetime)
 
     if not _location_ok(job, search):
         return "location/remote"
+
+    # Undecided jobs count as full-time until Stage 7 can ask the local LLM (job_type.py).
+    if search.job_types and (job.employment_type or "full-time") not in search.job_types:
+        return "job type"
 
     if search.max_age_days is not None and job.posted_at is not None:
         if now - job.posted_at > timedelta(days=search.max_age_days):

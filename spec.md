@@ -81,7 +81,8 @@ anything.** The user applies manually and tracks status in the dashboard.
   terms: rate limits, attribution (Remote OK requires a link back), and a descriptive User-Agent.
 - **FR-4a** Manual add: paste a listing URL and description for a job found anywhere else. This is a
   copy-paste form. It does no scraping.
-- **FR-5** Global search defaults: locations, remote preference, seniority, exclude-keywords, max posting
+- **FR-5** Global search defaults: locations, remote preference, job type (full-time / part-time / internship /
+  contract), seniority, exclude-keywords, max posting
   age. Each dashboard can override them (see FR-5a).
 - **FR-5a** **Dashboards:** a dashboard is a saved keyword search (a name, one or more keywords, optional
   filter overrides). Refreshing a dashboard searches every enabled source for its keywords and adds matching
@@ -240,7 +241,7 @@ A *retention policy* is the set of rules for when stored data gets deleted.
   skeleton is always there. Claude never invents, reads, or writes key values: when a stage needs a key,
   Claude stops, tells me which key, why, and where to get it, and waits for me to paste it into `.env`.
   A new key added later goes into `.env.example` (and this list) in the same change.
-- `config.yaml` — global search defaults, company board lists (Greenhouse/Lever/Ashby/SmartRecruiters/Workable; a shared starter list ships in `data/companies.yaml` and `config.yaml` adds to it),
+- `config.yaml` — global search defaults, company board lists (Greenhouse/Lever/Ashby/SmartRecruiters/Workable; a shared starter list ships in `data/companies.yaml` and `config.yaml` adds to it), keyword groups (related job-title terms searched together; a starter set ships in `data/keyword_groups.yaml` and `config.yaml` adds to it),
   enabled sources, score weights, priority thresholds, `refresh_on_start_after_hours`,
   `closed_job_retention_days`, and N for FR-7 (missed search-API refreshes before a job is closed).
 - Dashboards (name + keywords + filter overrides) are stored in the database, because they are created
@@ -394,6 +395,10 @@ Sub-steps: **4a** keywords + requirements · **4b** embeddings · **4c** evaluat
   Move the Stage 4b embeddings behind this interface. Tests use a FakeProvider. Explain dependency inversion
   using this code."
 - **Done when:** switching provider needs only an env change; tests run without Ollama.
+- **Follow-up (job-type classifier):** rules decide job type from the title and the source's field (Stage 2);
+  jobs they can't decide (`employment_type = None`, assumed full-time) are sent to the already-installed
+  `qwen3:14b` through `LLMProvider` — a *cascade*: cheap rules first, the LLM only where they fail. Only
+  keyword-matched jobs, one call each, result cached on the job so it's never asked twice. No new model download.
 
 ## Stage 8 — Resume tailoring
 Sub-steps: **8a** tailoring guide (no LLM) · **8b** auto-tailor generation + validation · **8c** fabrication

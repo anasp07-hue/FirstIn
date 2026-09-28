@@ -23,7 +23,7 @@ def test_fields_are_mapped() -> None:
     assert job.title == "Body Structures Engineer"
     assert job.company == "Acme"
     assert job.location == "Foster City, CA"
-    assert job.employment_type == "Full-time"
+    assert job.employment_type == "full-time"
 
 
 def test_created_at_epoch_milliseconds_become_utc() -> None:
@@ -39,6 +39,10 @@ def test_yearly_salary_is_kept() -> None:
 def test_hourly_wage_is_not_a_salary() -> None:
     job = normalize(1)  # $52-64 per hour
     assert (job.salary_min, job.salary_max, job.salary_currency) == (None, None, None)
+
+
+def test_permanent_commitment_is_full_time() -> None:
+    assert normalize(3).employment_type == "full-time"  # Spotify says "Permanent"
 
 
 def test_all_locations_are_joined() -> None:
@@ -76,7 +80,7 @@ def test_description_includes_every_section_as_plain_text() -> None:
 
 def test_fetch_sends_mode_json() -> None:
     http, seen = fake_http(httpx.Response(200, json=JOBS))
-    raws = LeverSource(http, board="zoox", company="Zoox").fetch(SearchQuery(keyword="x"))
+    raws = LeverSource(http, board="zoox", company="Zoox").fetch(SearchQuery(keywords=["x"]))
     assert len(raws) == len(JOBS)
     assert str(seen[0].url) == "https://api.lever.co/v0/postings/zoox?mode=json"
 
@@ -84,9 +88,9 @@ def test_fetch_sends_mode_json() -> None:
 def test_fetch_rejects_an_unexpected_shape() -> None:
     http, _ = fake_http(httpx.Response(200, json={"ok": False, "error": "Document not found"}))
     with pytest.raises(SourceError, match="unexpected response shape from lever:acme"):
-        LeverSource(http, board="acme", company="Acme").fetch(SearchQuery(keyword="x"))
+        LeverSource(http, board="acme", company="Acme").fetch(SearchQuery(keywords=["x"]))
 
 
 def test_empty_board_is_not_an_error() -> None:
     http, _ = fake_http(httpx.Response(200, json=[]))
-    assert LeverSource(http, board="acme", company="Acme").fetch(SearchQuery(keyword="x")) == []
+    assert LeverSource(http, board="acme", company="Acme").fetch(SearchQuery(keywords=["x"])) == []

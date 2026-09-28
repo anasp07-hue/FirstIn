@@ -54,10 +54,14 @@ def test_description_is_plain_text() -> None:
     assert "&amp;" not in description
 
 
-def test_no_salary_or_employment_type() -> None:
+def test_no_salary_and_job_type_only_from_the_title() -> None:
     job = normalize(0)
     assert (job.salary_min, job.salary_max, job.salary_currency) == (None, None, None)
-    assert job.employment_type is None
+    assert job.employment_type is None  # undecided: Greenhouse has no type field
+    intern = source.normalize(
+        raw_job("greenhouse", {**JOBS[0], "title": "Software Engineer Intern"})
+    )
+    assert intern.employment_type == "internship"
 
 
 def test_missing_required_field_fails_loudly() -> None:
@@ -69,7 +73,7 @@ def test_missing_required_field_fails_loudly() -> None:
 def test_fetch_wraps_every_job_with_its_board() -> None:
     http, seen = fake_http(httpx.Response(200, json=load_fixture("greenhouse.json")))
     raws = GreenhouseSource(http, board="discord", company="Discord").fetch(
-        SearchQuery(keyword="x")
+        SearchQuery(keywords=["x"])
     )
     assert [raw.payload["id"] for raw in raws] == [job["id"] for job in JOBS]
     assert {(raw.source, raw.board, raw.company) for raw in raws} == {
@@ -83,4 +87,4 @@ def test_fetch_wraps_every_job_with_its_board() -> None:
 def test_fetch_rejects_an_unexpected_shape() -> None:
     http, _ = fake_http(httpx.Response(200, json=["not", "a", "board"]))
     with pytest.raises(SourceError, match="unexpected response shape from greenhouse:acme"):
-        GreenhouseSource(http, board="acme", company="Acme").fetch(SearchQuery(keyword="x"))
+        GreenhouseSource(http, board="acme", company="Acme").fetch(SearchQuery(keywords=["x"]))

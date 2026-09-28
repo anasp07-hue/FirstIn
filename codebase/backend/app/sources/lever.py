@@ -16,6 +16,7 @@ from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from app.sources.base import Job, RawJob, SearchQuery, SourceError
 from app.sources.http import PoliteHttp
+from app.sources.job_type import classify_job_type
 from app.sources.text import html_to_text, join_locations, mentions_remote
 
 API_URL = "https://api.lever.co/v0/postings/{company}"
@@ -96,7 +97,7 @@ class LeverSource:
             company=raw.company,
             location=join_locations(*locations),
             remote=_remote(job.workplaceType, locations),
-            employment_type=job.categories.commitment,
+            employment_type=classify_job_type(job.text, job.categories.commitment),
             salary_min=salary.min if salary else None,
             salary_max=salary.max if salary else None,
             salary_currency=salary.currency if salary else None,

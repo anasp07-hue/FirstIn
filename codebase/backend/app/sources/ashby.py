@@ -7,7 +7,7 @@ published job for one company. Quirks:
   locations says so (e.g. a "Remote (US)" secondary location).
 - Pay is a list of components (salary, equity, commission, ...), each with an interval; only
   a yearly "Salary" component is kept (interns are often paid per month).
-- `employmentType` is CamelCase ("FullTime"), translated to the words other sources use.
+- `employmentType` is CamelCase ("FullTime", "Intern"); see app/sources/job_type.py.
 - `isListed: false` jobs aren't meant to be shown publicly, so they're dropped.
 """
 
@@ -17,16 +17,10 @@ from pydantic import AwareDatetime, BaseModel, ValidationError
 
 from app.sources.base import Job, RawJob, SearchQuery, SourceError
 from app.sources.http import PoliteHttp
+from app.sources.job_type import classify_job_type
 from app.sources.text import html_to_text, join_locations, mentions_remote
 
 API_URL = "https://api.ashbyhq.com/posting-api/job-board/{name}"
-EMPLOYMENT_TYPES = {
-    "FullTime": "Full-time",
-    "PartTime": "Part-time",
-    "Intern": "Internship",
-    "Contract": "Contract",
-    "Temporary": "Temporary",
-}
 
 
 class _SecondaryLocation(BaseModel):
@@ -106,11 +100,7 @@ class AshbySource:
             company=raw.company,
             location=join_locations(*locations),
             remote=_remote(job.workplaceType, job.isRemote, locations),
-            employment_type=(
-                EMPLOYMENT_TYPES.get(job.employmentType, job.employmentType)
-                if job.employmentType
-                else None
-            ),
+            employment_type=classify_job_type(job.title, job.employmentType),
             salary_min=int(salary.minValue) if salary and salary.minValue else None,
             salary_max=int(salary.maxValue) if salary and salary.maxValue else None,
             salary_currency=salary.currencyCode if salary else None,

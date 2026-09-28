@@ -1,7 +1,8 @@
-"""`uv run python -m app.ingest --dry-run --keyword "<kw>"`: fetch and print matching jobs.
+"""`uv run python -m app.ingest --dry-run --keyword "<kw>" [--keyword ...]`: print matching jobs.
 
-A dry run fetches from every company board in the config, filters by the keyword and the search
-defaults, and prints the jobs as a table. Nothing is saved (saving arrives in Stage 3).
+A dry run fetches from every company board in the config, keeps jobs whose title contains any of
+the keywords (expanded with keyword groups, unless --no-expand) and that pass the search
+defaults, and prints them as a table. Nothing is saved (saving arrives in Stage 3).
 """
 
 import argparse
@@ -9,15 +10,31 @@ import sys
 from datetime import UTC, datetime
 from typing import TextIO
 
-from app.config import CompanyBoards, ConfigError, SearchDefaults, load_companies, load_config
+from app.config import (
+    CompanyBoards,
+    ConfigError,
+    SearchDefaults,
+    load_companies,
+    load_config,
+    load_keyword_groups,
+)
+from app.ingest.filters import expand_keywords
 from app.ingest.run import BoardResult, IngestReport, build_sources, collect
 from app.sources.base import Job, SearchQuery
 from app.sources.http import PoliteHttp, make_client
+from app.sources.job_type import JOB_TYPES
 
 EXIT_OK, EXIT_FAILED = 0, 1
 
 # (header, width) — URL is last and never truncated, so it stays clickable.
-COLUMNS = [("POSTED", 10), ("SOURCE", 10), ("COMPANY", 14), ("TITLE", 48), ("LOCATION", 28)]
+COLUMNS = [
+    ("POSTED", 10),
+    ("SOURCE", 10),
+    ("COMPANY", 14),
+    ("TITLE", 48),
+    ("LOCATION", 28),
+    ("TYPE", 10),
+]
 REMOTE_LABELS = {True: "yes", False: "no", None: "?"}
 
 
@@ -32,6 +49,7 @@ def _row(job: Job) -> str:
         job.company,
         job.title,
         job.location or "-",
+        job.employment_type or "full-time?",  # "?" = undecided, assumed full-time
     ]
     fitted = [
         _fit(cell, width).ljust(width) for cell, (_, width) in zip(cells, COLUMNS, strict=True)
@@ -65,7 +83,7 @@ def print_summary(report: IngestReport, out: TextIO) -> None:
 
 
 def dry_run(
-    keyword: str,
+    keywords: list[str],
     companies: CompanyBoards,
     search: SearchDefaults,
     http: PoliteHttp,
@@ -79,10 +97,11 @@ def dry_run(
             file=out,
         )
         return EXIT_FAILED
-    print(f'Fetching {len(sources)} boards for "{keyword}" (about 1 request/second)...', file=out)
+    print(f"Searching job titles for: {', '.join(keywords)}", file=out)
+    print(f"Fetching {len(sources)} boards (about 1 request/second)...", file=out)
     report = collect(
         sources,
-        SearchQuery(keyword=keyword),
+        SearchQuery(keywords=keywords),
         search,
         now,
         # Progress on stderr, so the table on stdout stays clean if it's piped to a file.
@@ -96,12 +115,28 @@ def dry_run(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.ingest")
-    parser.add_argument("--keyword", required=True, help='e.g. "data engineer"')
+    parser.add_argument(
+        "--keyword",
+        action="append",
+        required=True,
+        help='e.g. "data engineer"; repeat it to search several (a job matches any of them)',
+    )
+    parser.add_argument(
+        "--no-expand",
+        action="store_true",
+        help="search only the exact keywords given, without their keyword groups",
+    )
+    parser.add_argument(
+        "--job-type",
+        action="append",
+        choices=JOB_TYPES,
+        help="keep only this job type (repeatable); overrides search.job_types in config.yaml",
+    )
     parser.add_argument(
         "--dry-run", action="store_true", help="print matching jobs without saving them"
     )
     args = parser.parse_args(argv)
-    if not args.keyword.strip():
+    if any(not keyword.strip() for keyword in args.keyword):
         parser.error("--keyword can't be blank")
     if not args.dry_run:
         print("Only --dry-run is supported for now; saving jobs arrives in Stage 3.")
@@ -109,12 +144,20 @@ def main(argv: list[str] | None = None) -> int:
     try:
         config = load_config()
         companies = load_companies(config)
+        groups = [] if args.no_expand else load_keyword_groups(config)
     except ConfigError as error:
         print(error, file=sys.stderr)
         return EXIT_FAILED
+    search = config.search
+    if args.job_type:
+        search = search.model_copy(update={"job_types": args.job_type})
     with make_client() as client:
         return dry_run(
-            args.keyword, companies, config.search, PoliteHttp(client), datetime.now(UTC)
+            expand_keywords(args.keyword, groups),
+            companies,
+            search,
+            PoliteHttp(client),
+            datetime.now(UTC),
         )
 
 

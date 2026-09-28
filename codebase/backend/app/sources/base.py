@@ -14,6 +14,8 @@ from urllib.parse import urlsplit
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, field_validator
 
+from app.sources.job_type import JobType
+
 # Control characters (except tab and newline). Job text comes from whoever posted the job; an
 # ESC byte (\x1b) in a title could rewrite lines in the terminal, so they're removed here, once,
 # for every source and every later consumer.
@@ -28,10 +30,10 @@ class SearchQuery(BaseModel):
     """What the user is searching for.
 
     Company boards have no search API, so their adapters ignore it and the runner filters locally.
-    Search APIs (a later stage) send the keyword to the server.
+    Search APIs (a later stage) send the keywords to the server.
     """
 
-    keyword: str
+    keywords: list[str]  # a job matches if its title contains any of them
 
 
 class RawJob(BaseModel):
@@ -56,7 +58,7 @@ class Job(BaseModel):
     company: str
     location: str | None  # all locations joined with " / "
     remote: bool | None  # None = the source doesn't say (not the same as "not remote")
-    employment_type: str | None  # e.g. "Full-time", as the source words it
+    employment_type: JobType | None  # None = undecided (see app/sources/job_type.py)
     salary_min: int | None  # annual salaries only
     salary_max: int | None
     salary_currency: str | None  # e.g. "USD"; min/max mean nothing without it
@@ -68,7 +70,6 @@ class Job(BaseModel):
         "title",
         "company",
         "location",
-        "employment_type",
         "salary_currency",
         "description",
     )

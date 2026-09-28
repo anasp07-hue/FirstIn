@@ -12,6 +12,8 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
+from app.sources.job_type import JobType
+
 # app/config.py -> app -> backend -> codebase -> repo root
 REPO_ROOT = Path(__file__).resolve().parents[3]
 CONFIG_FILE = "config.yaml"
@@ -32,6 +34,8 @@ class SearchDefaults(BaseModel):
     max_age_days: int | None = Field(default=30, ge=1)
     # Drop jobs whose title contains any of these words.
     exclude_keywords: list[str] = []
+    # Keep only these job types. Empty = all. Jobs whose type can't be told count as full-time.
+    job_types: list[JobType] = []
 
 
 class CompanyBoards(BaseModel):
@@ -71,6 +75,26 @@ class CompanyBoards(BaseModel):
         return len(self.greenhouse) + len(self.lever) + len(self.ashby)
 
 
+def _check_keyword_groups(groups: list[list[str]]) -> list[list[str]]:
+    for index, group in enumerate(groups):
+        if len(group) < 2 or not all(term.strip() for term in group):
+            raise ValueError(f"group {index} should list at least two non-blank terms, got {group}")
+    return groups
+
+
+class KeywordGroups(BaseModel):
+    """Groups of job-title terms that mean the same thing, e.g. software engineer / developer.
+
+    Searching for any term in a group also searches the rest of its group (query expansion).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    groups: list[list[str]] = []
+
+    _check = field_validator("groups")(_check_keyword_groups)
+
+
 class AppConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -80,6 +104,12 @@ class AppConfig(BaseModel):
     # Your own extra companies, added on top of companies_file.
     companies: CompanyBoards = CompanyBoards()
     search: SearchDefaults = SearchDefaults()
+    # Shared starter list of related job-title terms, committed to the repo. null = don't use it.
+    keyword_groups_file: Path | None = Path("data/keyword_groups.yaml")
+    # Your own extra groups, added to keyword_groups_file's.
+    keyword_groups: list[list[str]] = []
+
+    _check_groups = field_validator("keyword_groups")(_check_keyword_groups)
 
 
 class ConfigError(Exception):
@@ -124,6 +154,8 @@ def load_config(root: Path = REPO_ROOT) -> AppConfig:
     config.resume_path = _resolve(config.resume_path, root)
     if config.companies_file is not None:
         config.companies_file = _resolve(config.companies_file, root)
+    if config.keyword_groups_file is not None:
+        config.keyword_groups_file = _resolve(config.keyword_groups_file, root)
     return config
 
 
@@ -142,3 +174,21 @@ def load_companies(config: AppConfig) -> CompanyBoards:
     except ValidationError as error:
         raise ConfigError(_validation_message(path, error, CompanyBoards)) from None
     return shared.merged_with(config.companies)
+
+
+def load_keyword_groups(config: AppConfig) -> list[list[str]]:
+    """All keyword groups: the shared keyword_groups_file plus config.yaml's own."""
+    if config.keyword_groups_file is None:
+        return config.keyword_groups
+    path = config.keyword_groups_file
+    if not path.exists():
+        raise ConfigError(
+            f"keyword_groups_file {path} doesn't exist.\n"
+            "  fix: restore it from git, point keyword_groups_file at another file, "
+            "or set it to null."
+        )
+    try:
+        shared = KeywordGroups.model_validate({"groups": _read_yaml(path) or []})
+    except ValidationError as error:
+        raise ConfigError(_validation_message(path, error, KeywordGroups)) from None
+    return shared.groups + config.keyword_groups

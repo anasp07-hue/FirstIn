@@ -27,7 +27,7 @@ def test_dry_run_prints_a_table_and_summary() -> None:
     )
     companies = CompanyBoards(greenhouse={"discord": "Discord", "typo": "Typo"})
     out = io.StringIO()
-    code = dry_run("engineer", companies, SearchDefaults(max_age_days=None), http, NOW, out)
+    code = dry_run(["engineer"], companies, SearchDefaults(max_age_days=None), http, NOW, out)
     text = out.getvalue()
     assert code == EXIT_OK
     assert "POSTED" in text and "URL" in text
@@ -41,12 +41,12 @@ def test_dry_run_prints_a_table_and_summary() -> None:
 def test_dry_run_fails_when_every_board_fails() -> None:
     out = io.StringIO()
     companies = CompanyBoards(greenhouse={"typo": "Typo"})
-    assert dry_run("x", companies, SearchDefaults(), http_for({}), NOW, out) == EXIT_FAILED
+    assert dry_run(["x"], companies, SearchDefaults(), http_for({}), NOW, out) == EXIT_FAILED
 
 
 def test_dry_run_with_no_companies() -> None:
     out = io.StringIO()
-    assert dry_run("x", CompanyBoards(), SearchDefaults(), http_for({}), NOW, out) == EXIT_FAILED
+    assert dry_run(["x"], CompanyBoards(), SearchDefaults(), http_for({}), NOW, out) == EXIT_FAILED
     assert "No company boards configured" in out.getvalue()
 
 
@@ -58,3 +58,31 @@ def test_without_dry_run_flag_nothing_happens(capsys: pytest.CaptureFixture[str]
 def test_blank_keyword_is_rejected() -> None:
     with pytest.raises(SystemExit):
         main(["--dry-run", "--keyword", "  "])
+
+
+def test_dry_run_lists_the_keywords_it_searched() -> None:
+    out = io.StringIO()
+    companies = CompanyBoards(greenhouse={"typo": "Typo"})
+    dry_run(["software engineer", "SDE"], companies, SearchDefaults(), http_for({}), NOW, out)
+    assert "Searching job titles for: software engineer, SDE" in out.getvalue()
+
+
+def test_blank_repeated_keyword_is_rejected() -> None:
+    with pytest.raises(SystemExit):
+        main(["--dry-run", "--keyword", "engineer", "--keyword", " "])
+
+
+def test_unknown_job_type_flag_is_rejected() -> None:
+    with pytest.raises(SystemExit):
+        main(["--dry-run", "--keyword", "engineer", "--job-type", "fulltime"])
+
+
+def test_table_shows_the_job_type() -> None:
+    http = http_for(
+        {"/v1/boards/discord/jobs": httpx.Response(200, json=load_fixture("greenhouse.json"))}
+    )
+    out = io.StringIO()
+    companies = CompanyBoards(greenhouse={"discord": "Discord"})
+    dry_run(["engineer"], companies, SearchDefaults(max_age_days=None), http, NOW, out)
+    assert "TYPE" in out.getvalue()
+    assert "full-time?" in out.getvalue()  # Greenhouse gives no type: undecided

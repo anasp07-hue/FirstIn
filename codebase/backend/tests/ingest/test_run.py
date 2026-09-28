@@ -37,7 +37,9 @@ def test_one_failing_board_does_not_stop_the_others() -> None:
         {"/v1/boards/discord/jobs": httpx.Response(200, json=GREENHOUSE)}
     )  # "typo" gets a 404
     companies = CompanyBoards(greenhouse={"typo": "Typo Inc", "discord": "Discord"})
-    report = collect(build_sources(companies, http), SearchQuery(keyword="engineer"), ANYTHING, NOW)
+    report = collect(
+        build_sources(companies, http), SearchQuery(keywords=["engineer"]), ANYTHING, NOW
+    )
     typo, discord = report.results
     assert typo.error is not None and "HTTP 404" in typo.error
     assert discord.error is None
@@ -51,7 +53,7 @@ def test_a_malformed_job_is_skipped_and_the_rest_kept() -> None:
     body = {"jobs": [*GREENHOUSE["jobs"], {"id": 99, "title": "Engineer"}]}  # no URL
     http = routed_http({"/v1/boards/discord/jobs": httpx.Response(200, json=body)})
     sources = build_sources(CompanyBoards(greenhouse={"discord": "Discord"}), http)
-    report = collect(sources, SearchQuery(keyword="engineer"), ANYTHING, NOW)
+    report = collect(sources, SearchQuery(keywords=["engineer"]), ANYTHING, NOW)
     (result,) = report.results
     assert (result.fetched, result.skipped, result.kept) == (4, 1, 2)
 
@@ -85,7 +87,7 @@ class BrokenNormalizeSource:
 def test_a_bug_in_normalize_skips_the_job_not_the_run() -> None:
     http = routed_http({"/v1/boards/d/jobs": httpx.Response(200, json=GREENHOUSE)})
     sources = [BrokenNormalizeSource(), *build_sources(CompanyBoards(greenhouse={"d": "D"}), http)]
-    report = collect(sources, SearchQuery(keyword="engineer"), ANYTHING, NOW)
+    report = collect(sources, SearchQuery(keywords=["engineer"]), ANYTHING, NOW)
     assert (report.results[0].fetched, report.results[0].skipped) == (1, 1)
     assert report.results[1].kept == 2
 
@@ -93,7 +95,7 @@ def test_a_bug_in_normalize_skips_the_job_not_the_run() -> None:
 def test_a_bug_in_one_adapter_does_not_stop_the_run() -> None:
     http = routed_http({"/v1/boards/d/jobs": httpx.Response(200, json=GREENHOUSE)})
     sources = [BuggySource(), *build_sources(CompanyBoards(greenhouse={"d": "D"}), http)]
-    report = collect(sources, SearchQuery(keyword="engineer"), ANYTHING, NOW)
+    report = collect(sources, SearchQuery(keywords=["engineer"]), ANYTHING, NOW)
     assert report.results[0].error == "unexpected ZeroDivisionError: oops"
     assert report.results[1].kept == 2
 
@@ -101,14 +103,14 @@ def test_a_bug_in_one_adapter_does_not_stop_the_run() -> None:
 def test_rejections_are_counted_by_reason() -> None:
     http = routed_http({"/v1/boards/d/jobs": httpx.Response(200, json=GREENHOUSE)})
     sources = build_sources(CompanyBoards(greenhouse={"d": "D"}), http)
-    report = collect(sources, SearchQuery(keyword="engineer"), ANYTHING, NOW)
+    report = collect(sources, SearchQuery(keywords=["engineer"]), ANYTHING, NOW)
     assert report.rejected == {"keyword not in title": 1}  # "Senior Stock Administrator"
 
 
 def test_jobs_are_sorted_newest_first() -> None:
     http = routed_http({"/v1/boards/d/jobs": httpx.Response(200, json=GREENHOUSE)})
     sources = build_sources(CompanyBoards(greenhouse={"d": "D"}), http)
-    report = collect(sources, SearchQuery(keyword="engineer"), ANYTHING, NOW)
+    report = collect(sources, SearchQuery(keywords=["engineer"]), ANYTHING, NOW)
     dates = [job.posted_at for job in report.jobs]
     assert dates == sorted(dates, reverse=True)
 
@@ -118,6 +120,10 @@ def test_progress_callback_gets_every_board() -> None:
     sources = build_sources(CompanyBoards(greenhouse={"a": "A", "b": "B"}), http)
     seen: list[str] = []
     collect(
-        sources, SearchQuery(keyword="x"), ANYTHING, NOW, on_result=lambda r: seen.append(r.label)
+        sources,
+        SearchQuery(keywords=["x"]),
+        ANYTHING,
+        NOW,
+        on_result=lambda r: seen.append(r.label),
     )
     assert seen == ["greenhouse:a", "greenhouse:b"]

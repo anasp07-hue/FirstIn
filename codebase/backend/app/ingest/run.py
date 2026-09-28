@@ -29,7 +29,7 @@ class BoardResult:
 
     label: str  # e.g. "greenhouse:stripe"
     fetched: int = 0
-    kept: int = 0  # matched the keyword and search defaults
+    kept: int = 0  # matched a keyword and the search defaults
     skipped: int = 0  # couldn't be normalized
     error: str | None = None
 
@@ -89,7 +89,7 @@ def collect(
                 )
                 result.skipped += 1
                 continue
-            reason = reject_reason(job, query.keyword, search, now)
+            reason = reject_reason(job, query.keywords, search, now)
             if reason:
                 rejected[reason] += 1
             else:

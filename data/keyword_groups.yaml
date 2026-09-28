@@ -1,0 +1,25 @@
+# Starter groups of job-title terms that mean the same thing, shared by everyone who runs auto-job.
+# Searching for any term in a group also searches every other term in that group (query expansion),
+# so --keyword "software engineer" also finds "Software Developer" and "SDE II".
+#
+# Keep groups to true synonyms. Put specialisations (backend, frontend, mobile, ...) in their own
+# groups, otherwise a search for "backend engineer" would return every kind of engineer.
+# Terms match whole words in the job title, case-insensitively. Add your own groups under
+# `keyword_groups:` in config.yaml.
+
+- [software engineer, software developer, software development engineer, sde, swe, programmer]
+- [frontend engineer, front end engineer, front-end engineer, frontend developer, front end developer, front-end developer]
+- [backend engineer, back end engineer, back-end engineer, backend developer, back end developer, back-end developer]
+- [full stack engineer, fullstack engineer, full-stack engineer, full stack developer, fullstack developer, full-stack developer]
+- [ios engineer, ios developer]
+- [android engineer, android developer]
+- [mobile engineer, mobile developer]
+- [data engineer, big data engineer, etl developer]
+- [data scientist, applied scientist]
+- [data analyst, business intelligence analyst, bi analyst, analytics analyst]
+- [machine learning engineer, ml engineer]
+- [devops engineer, site reliability engineer, sre]
+- [security engineer, cybersecurity engineer, information security engineer]
+- [qa engineer, quality assurance engineer, test engineer, sdet, software engineer in test]
+- [intern, internship, co-op]
+- [new grad, new graduate, university grad, recent graduate]

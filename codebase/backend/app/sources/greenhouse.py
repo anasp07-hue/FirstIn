@@ -4,7 +4,7 @@ GET boards-api.greenhouse.io/v1/boards/{token}/jobs?content=true returns every o
 company. Quirks:
 - `content` is HTML escaped as entities (`&lt;p&gt;`), so it's unescaped before stripping tags.
 - There's no remote flag; we only know a job is remote when its location says so.
-- No salary fields (pay ranges, when present, are inside the description text).
+- No salary or job-type fields (pay ranges, when present, are inside the description text).
 - `first_published` is the posting date; `updated_at` changes on every edit, so it's a fallback.
 """
 
@@ -14,6 +14,7 @@ from pydantic import AwareDatetime, BaseModel, ValidationError
 
 from app.sources.base import Job, RawJob, SearchQuery, SourceError
 from app.sources.http import PoliteHttp
+from app.sources.job_type import classify_job_type
 from app.sources.text import html_to_text, join_locations, mentions_remote
 
 API_URL = "https://boards-api.greenhouse.io/v1/boards/{token}/jobs"
@@ -79,7 +80,7 @@ class GreenhouseSource:
             company=raw.company,
             location=join_locations(location),
             remote=True if mentions_remote(location) else None,
-            employment_type=None,
+            employment_type=classify_job_type(job.title, None),  # no type field
             salary_min=None,
             salary_max=None,
             salary_currency=None,

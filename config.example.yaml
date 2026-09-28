@@ -20,3 +20,11 @@ search:
   remote: include        # include (location match OR remote) | only (remote only) | exclude
   max_age_days: 30       # drop older jobs; jobs with no known date are kept; null = no limit
   exclude_keywords: []   # drop jobs whose title contains these, e.g. ["senior", "staff"]
+  job_types: []          # any of: full-time, part-time, internship, contract; empty = all
+
+# Shared starter groups of job-title terms that mean the same thing (committed to the repo).
+# Searching any term in a group also searches the rest of the group. Set to null to skip them.
+keyword_groups_file: data/keyword_groups.yaml
+
+# Your own extra groups, added to keyword_groups_file's. Each group needs at least two terms.
+keyword_groups: []   # e.g. [[rust engineer, rust developer]]
