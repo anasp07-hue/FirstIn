@@ -1,0 +1,7 @@
+contact:
+  name: Test Person
+  email: test@example.com
+experience:
+  - compnay: First Co
+    title: Engineer
+    dates: Jan 2021 – Present

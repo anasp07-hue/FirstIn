@@ -3,6 +3,7 @@
 .env.*
 !.env.example
 data/private/
+config.yaml
 *.pem
 *.key
 
