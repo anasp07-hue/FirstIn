@@ -85,7 +85,8 @@ anything.** The user applies manually and tracks status in the dashboard.
   contract), seniority, exclude-keywords, max posting
   age. Each dashboard can override them (see FR-5a).
 - **FR-5a** **Dashboards:** a dashboard is a saved keyword search (a name, one or more keywords, optional
-  filter overrides). Refreshing a dashboard searches every enabled source for its keywords and adds matching
+  filter overrides, and a keyword strictness of 1–3: 1 = the exact phrase, 2 = plus close synonyms from
+  keyword groups, 3 = plus related roles). Refreshing a dashboard searches every enabled source for its keywords and adds matching
   jobs to it. The user can create, rename, refresh, and delete dashboards. Deleting a dashboard removes only
   its links to jobs, not the jobs themselves.
 - **FR-6** **Dedupe.** The same job never appears twice in a dashboard, and the database never holds two
@@ -361,6 +362,9 @@ Sub-steps: **4a** keywords + requirements · **4b** embeddings · **4c** evaluat
   them, and tune the weights in config. Write an ADR for the formula."
 - **Done when:** every job has a score, explanation, and priority; labeled "good" jobs mostly rank above "bad"
   ones; recompute works.
+- **Follow-up (semantic title matching, optional):** with embeddings in place, keyword strictness could also be
+  a similarity cutoff between the keyword and each job title (e.g. 1 = 0.9, 2 = 0.8, 3 = 0.7), catching related
+  titles nobody listed. Only if the Stage 7 keyword expansion proves not enough; thresholds tuned on the 4c labels.
 
 ## Stage 5 — API
 - **Learn:** REST design, pagination, OpenAPI, API contracts.
@@ -399,6 +403,10 @@ Sub-steps: **4a** keywords + requirements · **4b** embeddings · **4c** evaluat
   jobs they can't decide (`employment_type = None`, assumed full-time) are sent to the already-installed
   `qwen3:14b` through `LLMProvider` — a *cascade*: cheap rules first, the LLM only where they fail. Only
   keyword-matched jobs, one call each, result cached on the job so it's never asked twice. No new model download.
+- **Follow-up (keyword strictness 1–3):** replace `--no-expand` with `--strictness 1|2|3` (and a per-dashboard
+  setting, FR-5a). 1 = exact phrase, 2 = plus keyword groups (Stage 2), 3 = plus related roles suggested by
+  `qwen3:14b` (e.g. software engineer → backend, frontend, full-stack, platform engineer). One LLM call per
+  *keyword*, not per job; the list is cached, shown to the user, and editable, so odd suggestions can be removed.
 
 ## Stage 8 — Resume tailoring
 Sub-steps: **8a** tailoring guide (no LLM) · **8b** auto-tailor generation + validation · **8c** fabrication

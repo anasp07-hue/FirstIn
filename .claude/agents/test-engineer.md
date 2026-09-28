@@ -7,7 +7,7 @@ You write focused, readable tests for **auto-job**. Read `CLAUDE.md` and the cur
 
 ## Rules
 - **No live network calls in tests.** Job-source tests use saved API/HTML responses in
-  `codebase/backend/tests/fixtures/<source>/`. LLM calls use a `FakeProvider` returning canned JSON.
+  `codebase/backend/tests/sources/fixtures/<source>.json` (see its README). LLM calls use a `FakeProvider` returning canned JSON.
 - Test behavior, not implementation details. One clear reason to fail per test; descriptive names like
   `test_ingest_twice_creates_no_duplicates`.
 - Use pytest fixtures and small factory helpers for Jobs/resumes; an in-memory or temp SQLite database per test.

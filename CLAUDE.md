@@ -11,7 +11,7 @@ newest first with a High/Medium/Low priority from the match score, and each link
 Read the relevant section before working on anything.
 
 ## Current stage
-**Stage 2 — First job sources (done).** Greenhouse/Lever/Ashby adapters, `PoliteHttp`, search filters, `app.ingest --dry-run` CLI, starter company list in `data/companies.yaml`, and ADR 0006 are in place. Next: Stage 3 — Persistence & dedupe.
+**Stage 2 — First job sources (done).** Greenhouse/Lever/Ashby adapters, `PoliteHttp`, search filters (keywords, keyword groups, location/remote, job type, age), `app.ingest --dry-run` CLI, starter lists in `data/companies.yaml` and `data/keyword_groups.yaml`, and ADR 0006 are in place. LLM job-type classification and keyword strictness 1–3 are noted as Stage 4/7 follow-ups in `spec.md`. Next: Stage 3 — Persistence & dedupe.
 Update this line when a stage is finished.
 
 ## Working with me (important)
@@ -53,6 +53,7 @@ codebase/
   backend/app/
     resume/      # master resume schema + loader
     sources/     # one adapter per source, all implementing JobSource
+    ingest/      # run all sources, filter (keywords, search defaults), dry-run CLI
     models/      # SQLModel tables
     scoring/     # embeddings + keyword coverage + hard-requirement checks
     tailoring/   # prompt building, LLM call, fabrication check, DOCX/PDF rendering
@@ -61,7 +62,7 @@ codebase/
     jobs/        # session refresh on startup, cache cleanup, retention
   backend/tests/
   frontend/
-data/          # master_resume.example.yaml; data/private/ is gitignored
+data/          # master_resume.example.yaml, companies.yaml, keyword_groups.yaml; data/private/ is gitignored
 docs/adr/
 ```
 
