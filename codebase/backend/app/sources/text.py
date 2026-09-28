@@ -1,4 +1,4 @@
-"""Turn job-description HTML into plain text.
+"""Text helpers shared by adapters: HTML to plain text, remote detection, location lists.
 
 Scoring and keyword filters need words, not markup. Block tags become line breaks so bullet
 lists stay readable; everything else is dropped. This is *not* sanitizing HTML for display —
@@ -52,3 +52,17 @@ def html_to_text(markup: str | None, *, escaped: bool = False) -> str:
     lines = (re.sub(r"[ \t]+", " ", line).strip() for line in text.splitlines())
     # Keep single blank lines between blocks, drop runs of them.
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+
+
+REMOTE_WORD = re.compile(r"\bremote\b", re.IGNORECASE)
+
+
+def mentions_remote(*texts: str | None) -> bool:
+    """True if any text says "remote", e.g. a location like "SF Bay Area or Remote (U.S.)"."""
+    return any(text and REMOTE_WORD.search(text) for text in texts)
+
+
+def join_locations(*names: str | None) -> str | None:
+    """Locations as one string, trimmed and without repeats, e.g. "London / Stockholm"."""
+    unique = dict.fromkeys(name.strip() for name in names if name and name.strip())
+    return " / ".join(unique) or None

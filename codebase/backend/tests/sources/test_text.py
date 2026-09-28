@@ -1,4 +1,4 @@
-from app.sources.text import html_to_text
+from app.sources.text import html_to_text, join_locations, mentions_remote
 
 
 def test_paragraphs_and_lists_become_lines() -> None:
@@ -33,3 +33,15 @@ def test_empty_or_missing_input() -> None:
 
 def test_plain_text_passes_through() -> None:
     assert html_to_text("no markup here") == "no markup here"
+
+
+def test_mentions_remote_matches_the_whole_word() -> None:
+    assert mentions_remote("San Francisco Bay Area or Remote (U.S.)")
+    assert mentions_remote(None, "London", "REMOTE")
+    assert not mentions_remote("Remotely Park, CA")  # hypothetical town, not "remote"
+    assert not mentions_remote(None, "")
+
+
+def test_join_locations_trims_and_drops_repeats() -> None:
+    assert join_locations("London ", "Stockholm", "London") == "London / Stockholm"
+    assert join_locations(None, "  ") is None

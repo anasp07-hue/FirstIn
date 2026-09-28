@@ -23,9 +23,9 @@ greenhouse:
   stripe: Stripe
 
 lever:
-  mistral: Mistral AI
   palantir: Palantir
   spotify: Spotify
+  zoox: Zoox
 
 ashby:
   cursor: Cursor
