@@ -291,7 +291,19 @@ Each stage lists: **Learn** (concepts) · **Prompt** (paste into Claude Code) ·
 
 ## Stage 1 — Master resume
 - **Learn:** schema design, validation, config vs data.
-- **Prompt:** "/ex
+- **Prompt:** "Stage 1 of spec.md. Read spec FR-1 and FR-2. In `codebase/backend/app/resume/`, define
+  Pydantic models for the master resume (contact, summary, education, experience, projects, skills,
+  certifications) matching `data/master_resume.example.yaml`, and a `load_resume(path)` loader that reads
+  YAML and returns a validated `MasterResume`. Validation errors must name the exact field and entry
+  (e.g. `experience[1].dates`) and say how to fix it. Dates stay human-readable ("Jun 2022 – Present") but must
+  parse to start/end months, because later stages compute years of experience from them. Add
+  `uv run python -m app.resume check [path]` (default `data/private/master_resume.yaml`) that prints a short
+  summary on success or the errors on failure, and hints to copy the example file if none exists. The path
+  comes from config, never hardcoded. Test with fixtures only (valid example, missing field, bad date, wrong
+  types, unknown key); never read `data/private/` in tests. Explain schema design and the difference between
+  config and data, and write an ADR for the resume schema and date format."
+- **Done when:** the example file and my real resume both pass `check`; each invalid fixture gives a clear,
+  field-specific error; tests pass; nothing personal is committed.
 
 ## Stage 2 — First job sources (Greenhouse, Lever, Ashby)
 - **Learn:** adapter pattern, HTTP clients, normalization, test fixtures.
