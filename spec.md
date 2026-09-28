@@ -48,10 +48,15 @@ anything.** The user applies manually and tracks status in the dashboard.
 ### 4.1 Master resume
 - **FR-1** Store the resume as structured YAML at `data/private/master_resume.yaml` (contact, summary,
   education, experience[{company, title, dates, location, bullets[]}], projects[], skills{category: [..]},
-  certifications[]).
+  certifications[]). It is a **career inventory**: no length limit, so it may hold more bullets and projects
+  than fit on one page, and tailoring selects the most relevant ones per job.
 - **FR-2** Validate it with a Pydantic schema; clear errors on invalid fields.
 - **FR-2a** Import: convert an existing PDF/DOCX resume into that YAML (text extraction + LLM-assisted
   structuring), then show it for review and correction before saving. The YAML stays the source of truth.
+- **FR-2d** Build from scratch: a Profile page where the user writes free-form notes about their experience and
+  projects. The configured LLM turns them into a draft `master_resume.yaml`, shown on the same review/edit
+  screen as FR-2a and saved only when the user confirms. The draft may only structure and rephrase what the
+  user wrote, never add to it. The notes themselves are never used by scoring or tailoring.
 
 ### 4.1b Onboarding & settings
 - **FR-2b** First-run wizard (dashboard page): prerequisite check, model recommendation by RAM
@@ -142,6 +147,10 @@ clicks the button.
 - **FR-17** Render ATS-friendly DOCX and PDF: single column, standard headings, no tables/images/columns,
   standard font. Filenames like `Firstname_Lastname_Company_Title.pdf`.
 - **FR-18** Show keyword coverage before vs after tailoring, and a diff of changed bullets.
+- **FR-18a** ATS check: after rendering, extract the text from the PDF/DOCX as a parser would and verify it
+  round-trips (standard headings, contact info in the body, parseable dates, bullets intact and in order).
+  Report keyword coverage using the listing's exact phrasing, plus hard-requirement flags. Failures are shown
+  on the job page.
 - **FR-19** Keep every tailored version (versioned per job).
 - **FR-20** Job description text is treated as untrusted input (prompt-injection-safe prompt structure).
 
@@ -259,6 +268,10 @@ A *retention policy* is the set of rules for when stored data gets deleted.
 - **Prompt injection** — untrusted text (e.g. a job description) trying to give the LLM instructions.
 - **Dashboard** — a saved keyword search and the jobs it has found.
 - **Priority** — High / Medium / Low bucket derived from the match score.
+- **Career inventory** — the master resume as a complete record of everything true about the user, longer than
+  any one resume; tailored resumes are selections from it.
+- **Knockout question** — an application-form question (e.g. work authorization, location, years of
+  experience) whose answer can automatically reject a candidate.
 
 ---
 
@@ -299,7 +312,8 @@ Each stage lists: **Learn** (concepts) · **Prompt** (paste into Claude Code) ·
   parse to start/end months, because later stages compute years of experience from them. Add
   `uv run python -m app.resume check [path]` (default `data/private/master_resume.yaml`) that prints a short
   summary on success or the errors on failure, and hints to copy the example file if none exists. The path
-  comes from config, never hardcoded. Test with fixtures only (valid example, missing field, bad date, wrong
+  comes from config, never hardcoded. No length limits on any list — the master resume is a career
+  inventory (FR-1). Test with fixtures only (valid example, missing field, bad date, wrong
   types, unknown key); never read `data/private/` in tests. Explain schema design and the difference between
   config and data, and write an ADR for the resume schema and date format."
 - **Done when:** the example file and my real resume both pass `check`; each invalid fixture gives a clear,
@@ -395,11 +409,14 @@ check · **8d** rendering · **8e** dashboard integration.
   description as untrusted data (clearly delimited, never instructions) and asks for JSON (summary, per-role
   selected/reordered/rephrased bullets, skills), validated by Pydantic. Implement the fabrication check
   (every skill/employer/title/date/number must trace to the master resume) and reject violations. Render
-  ATS-friendly DOCX (python-docx) and PDF. Compute keyword coverage before/after. Version each result. Add
+  ATS-friendly DOCX (python-docx) and PDF. Add the FR-18a ATS check: extract text from the rendered files,
+  verify it round-trips, and report exact-phrase keyword coverage and hard-requirement flags, reusing the
+  Stage 4 keyword and requirement logic. Compute keyword coverage before/after. Version each result. Add
   POST /jobs/{id}/tailor and a dashboard button with progress state, diff view, and downloads. Use the
   tailoring-prompt-change skill to evaluate on 10 fixture jobs. Use the ats-resume-reviewer agent on sample outputs and run the security-analyst agent on this stage."
 - **Done when:** every job shows a useful tailoring guide; tailored PDFs pass a manual ATS check
-  (copy-pasted text is clean); zero fabrication on the 10 fixtures; keyword coverage improves.
+  (copy-pasted text is clean); the automated ATS check passes on the 10 fixtures; zero fabrication on the
+  10 fixtures; keyword coverage improves.
 
 ## Stage 9 — More sources
 Sub-steps: **9a** SmartRecruiters + Workable · **9b** search APIs (Adzuna, USAJOBS, The Muse, Jooble) ·
@@ -440,8 +457,9 @@ HN "Who's Hiring") · **9e** manual add UI.
 
 ## Stage 12 — Onboarding for other users
 - **Learn:** product thinking, configuration design, portability.
-- **Prompt:** "Stage 12 of spec.md. Read spec §3 and FR-2a to FR-2c. Build resume import (PDF/DOCX → YAML via
-  text extraction + LLM structuring, then a review/edit screen), a first-run wizard (prerequisite check,
+- **Prompt:** "Stage 12 of spec.md. Read spec §3 and FR-2a to FR-2d. Build resume import (PDF/DOCX → YAML via
+  text extraction + LLM structuring, then a review/edit screen) and the build-from-scratch Profile page
+  (free-form notes → draft YAML, sharing the same review screen), a first-run wizard (prerequisite check,
   RAM-based model recommendation, search preferences), and a settings page. Add `scripts/setup.sh` (checks or
   installs uv, installs Node deps, pulls the recommended Ollama models, creates `.env` and `config.yaml` from
   the examples). Audit the codebase for anything hardcoded to me or my machine."
