@@ -1,0 +1,5 @@
+# auto-job settings. Copy to config.yaml (gitignored) to change anything; if config.yaml is
+# missing, these defaults are used. Relative paths are resolved from the repo root.
+
+# Where your master resume lives (see data/master_resume.example.yaml).
+resume_path: data/private/master_resume.yaml
