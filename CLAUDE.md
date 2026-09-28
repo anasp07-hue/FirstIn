@@ -11,7 +11,7 @@ newest first with a High/Medium/Low priority from the match score, and each link
 Read the relevant section before working on anything.
 
 ## Current stage
-**Stage 0 — Setup (done).** Backend /health, Next.js scaffold, docs, ADRs 0001–0004, and the private GitHub repo are in place. Next: Stage 1 — Master resume.
+**Stage 1 — Master resume (done).** Resume schema, date parsing, loader, `check` CLI, `config.yaml` (resume_path), and ADR 0005 are in place. Next: Stage 2 — First job sources (Greenhouse, Lever, Ashby).
 Update this line when a stage is finished.
 
 ## Working with me (important)
@@ -108,6 +108,7 @@ broken source must never break the whole run.
 ## Commands
 (Fill in as they are created during Stage 0 and later.)
 - Backend: `cd codebase/backend && uv run fastapi dev app/main.py` · tests: `uv run pytest` · lint: `uv run ruff check .`
+- Resume check: `cd codebase/backend && uv run python -m app.resume check [path]` (default path from `config.yaml` → `resume_path`)
 - Frontend: `cd codebase/frontend && npm run dev` · API types: `npm run gen:api`
 - Models: `ollama pull qwen3:14b && ollama pull nomic-embed-text`
 
