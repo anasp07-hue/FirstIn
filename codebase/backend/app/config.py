@@ -5,15 +5,17 @@ Data (the resume, jobs) is what the app works on. Keeping them apart means anyon
 app at their own files without touching code.
 """
 
+import re
 from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 # app/config.py -> app -> backend -> codebase -> repo root
 REPO_ROOT = Path(__file__).resolve().parents[3]
 CONFIG_FILE = "config.yaml"
+BOARD_TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
 
 class SearchDefaults(BaseModel):
@@ -21,7 +23,8 @@ class SearchDefaults(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    # A job passes if any of these appears in its location (case-insensitive). Empty = anywhere.
+    # A job passes if any of these appears in its location as whole words (case-insensitive),
+    # so "US" matches "Seattle, WA, US" but not "Austin". Empty = anywhere.
     locations: list[str] = []
     # include: location match OR remote · only: remote jobs only · exclude: no remote jobs
     remote: Literal["include", "only", "exclude"] = "include"
@@ -43,6 +46,18 @@ class CompanyBoards(BaseModel):
     greenhouse: dict[str, str] = {}
     lever: dict[str, str] = {}
     ashby: dict[str, str] = {}
+
+    @field_validator("greenhouse", "lever", "ashby")
+    @classmethod
+    def _tokens_are_plain_names(cls, boards: dict[str, str]) -> dict[str, str]:
+        # Tokens go into the API URL path, so "../x" or "a?b" would quietly hit the wrong page.
+        for token in boards:
+            if not BOARD_TOKEN.fullmatch(token):
+                raise ValueError(
+                    f'board token "{token}" should be the plain name from the careers URL '
+                    f"(letters, digits, '.', '_', '-'), e.g. stripe"
+                )
+        return boards
 
     def merged_with(self, other: "CompanyBoards") -> "CompanyBoards":
         """Both lists combined; `other` wins when the same token is in both."""

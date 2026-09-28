@@ -84,6 +84,18 @@ CASES = [
         None,
     ),
     ("no locations = anywhere", make_job(location=None), SearchDefaults(), None),
+    (
+        "short location matches whole words only",
+        make_job(location="Austin, TX"),
+        SearchDefaults(locations=["US"]),
+        "location/remote",
+    ),
+    (
+        "short location as a word",
+        make_job(location="Seattle, WA, US"),
+        SearchDefaults(locations=["US"]),
+        None,
+    ),
     # remote: only
     (
         "only: remote job",

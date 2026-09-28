@@ -16,7 +16,7 @@ companies:
 
 # Filters applied to every search.
 search:
-  locations: []          # e.g. ["New York", "San Francisco"]; empty = anywhere
+  locations: []          # e.g. ["New York", "San Francisco", "US"]; whole words; empty = anywhere
   remote: include        # include (location match OR remote) | only (remote only) | exclude
   max_age_days: 30       # drop older jobs; jobs with no known date are kept; null = no limit
   exclude_keywords: []   # drop jobs whose title contains these, e.g. ["senior", "staff"]

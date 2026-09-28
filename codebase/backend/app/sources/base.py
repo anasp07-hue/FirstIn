@@ -8,9 +8,16 @@ only ever sees `Job`, so adding a source never changes them.
     normalize(raw) -> Job            pure translation, no I/O, so it's tested with saved fixtures
 """
 
+import re
 from typing import Any, Protocol
+from urllib.parse import urlsplit
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict
+from pydantic import AwareDatetime, BaseModel, ConfigDict, field_validator
+
+# Control characters (except tab and newline). Job text comes from whoever posted the job; an
+# ESC byte (\x1b) in a title could rewrite lines in the terminal, so they're removed here, once,
+# for every source and every later consumer.
+CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 
 
 class SourceError(Exception):
@@ -55,6 +62,28 @@ class Job(BaseModel):
     salary_currency: str | None  # e.g. "USD"; min/max mean nothing without it
     description: str  # plain text; the original HTML stays in RawJob.payload
     posted_at: AwareDatetime | None  # UTC; None when the source gives no date
+
+    @field_validator(
+        "external_id",
+        "title",
+        "company",
+        "location",
+        "employment_type",
+        "salary_currency",
+        "description",
+    )
+    @classmethod
+    def _no_control_chars(cls, value: str | None) -> str | None:
+        return CONTROL_CHARS.sub("", value) if value else value
+
+    @field_validator("url")
+    @classmethod
+    def _web_url_only(cls, value: str) -> str:
+        # The dashboard will render this as a link; "javascript:..." would run code on click.
+        parts = urlsplit(value)
+        if parts.scheme not in ("http", "https") or not parts.netloc:
+            raise ValueError(f"listing URL must be http(s), got {value[:80]!r}")
+        return value
 
 
 class JobSource(Protocol):

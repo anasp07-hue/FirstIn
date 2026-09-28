@@ -120,3 +120,15 @@ def test_shipped_companies_file_is_valid() -> None:
     shipped = REPO_ROOT / "data/companies.yaml"
     companies = CompanyBoards.model_validate(yaml.safe_load(shipped.read_text()))
     assert companies.count() >= 5
+
+
+@pytest.mark.parametrize("token", ["../x", "a/b", "a?b=1", "https://evil.com", "", "-x"])
+def test_board_tokens_must_be_plain_names(tmp_path: Path, token: str) -> None:
+    (tmp_path / "config.yaml").write_text(f'companies:\n  lever:\n    "{token}": X\n')
+    with pytest.raises(ConfigError, match="plain name from the careers URL"):
+        load_config(tmp_path)
+
+
+def test_board_tokens_allow_dots_dashes_and_underscores(tmp_path: Path) -> None:
+    (tmp_path / "config.yaml").write_text("companies:\n  lever:\n    acme-co.eu_2: Acme\n")
+    assert load_config(tmp_path).companies.lever == {"acme-co.eu_2": "Acme"}

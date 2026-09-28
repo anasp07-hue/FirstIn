@@ -69,6 +69,27 @@ class BuggySource:
         raise AssertionError("never called")
 
 
+class BrokenNormalizeSource:
+    """An adapter whose normalize() has a bug that isn't a validation error."""
+
+    name = "broken"
+    label = "broken:acme"
+
+    def fetch(self, query: SearchQuery) -> list[RawJob]:
+        return [RawJob(source="broken", board="acme", company="Acme", payload={}, fetched_at=NOW)]
+
+    def normalize(self, raw: RawJob) -> Job:
+        raise AttributeError("'NoneType' object has no attribute 'strip'")
+
+
+def test_a_bug_in_normalize_skips_the_job_not_the_run() -> None:
+    http = routed_http({"/v1/boards/d/jobs": httpx.Response(200, json=GREENHOUSE)})
+    sources = [BrokenNormalizeSource(), *build_sources(CompanyBoards(greenhouse={"d": "D"}), http)]
+    report = collect(sources, SearchQuery(keyword="engineer"), ANYTHING, NOW)
+    assert (report.results[0].fetched, report.results[0].skipped) == (1, 1)
+    assert report.results[1].kept == 2
+
+
 def test_a_bug_in_one_adapter_does_not_stop_the_run() -> None:
     http = routed_http({"/v1/boards/d/jobs": httpx.Response(200, json=GREENHOUSE)})
     sources = [BuggySource(), *build_sources(CompanyBoards(greenhouse={"d": "D"}), http)]

@@ -152,3 +152,11 @@ def test_query_params_are_sent() -> None:
     http, seen = make_http([ok()], FakeTime())
     http.get_json(URL, params={"content": "true"})
     assert seen[0].url.params["content"] == "true"
+
+
+@pytest.mark.parametrize("value", ["-5", "nan", "inf", "Wed, 21 Oct 2026 07:28:00 GMT"])
+def test_nonsense_retry_after_falls_back_to_backoff(value: str) -> None:
+    time = FakeTime()
+    http, _ = make_http([httpx.Response(503, headers={"Retry-After": value}), ok()], time)
+    assert http.get_json(URL) == {"jobs": []}
+    assert 1.0 <= time.sleeps[0] <= 1.1

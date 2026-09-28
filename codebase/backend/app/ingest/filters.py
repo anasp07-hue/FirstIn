@@ -43,8 +43,9 @@ def reject_reason(job: Job, keyword: str, search: SearchDefaults, now: datetime)
 
 
 def _location_ok(job: Job, search: SearchDefaults) -> bool:
+    # Whole words, so "US" matches "Remote (US)" but not "Austin" or "Brussels".
     in_a_location = not search.locations or any(
-        place.lower() in (job.location or "").lower() for place in search.locations
+        contains_phrase(job.location or "", place) for place in search.locations
     )
     if search.remote == "only":
         return job.remote is True

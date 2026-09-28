@@ -13,6 +13,7 @@ blocked. Every request goes through `get_json`, which adds:
 - **A descriptive User-Agent** naming the project (never the user).
 """
 
+import math
 import random
 import time
 from collections.abc import Callable
@@ -98,9 +99,12 @@ class PoliteHttp:
 
     @staticmethod
     def _retry_after(response: httpx.Response) -> float | None:
-        """The server's `Retry-After` in seconds, capped. (The HTTP-date form is ignored.)"""
-        value = response.headers.get("Retry-After", "")
+        """The server's `Retry-After` in seconds, capped. Ignored (None) when it isn't a sensible
+        number of seconds, including the HTTP-date form."""
         try:
-            return min(float(value), MAX_RETRY_AFTER_S)
+            seconds = float(response.headers.get("Retry-After", ""))
         except ValueError:
             return None
+        if not math.isfinite(seconds) or seconds < 0:
+            return None
+        return min(seconds, MAX_RETRY_AFTER_S)

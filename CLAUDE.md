@@ -11,7 +11,7 @@ newest first with a High/Medium/Low priority from the match score, and each link
 Read the relevant section before working on anything.
 
 ## Current stage
-**Stage 1 — Master resume (done).** Resume schema, date parsing, loader, `check` CLI, `config.yaml` (resume_path), and ADR 0005 are in place. Next: Stage 2 — First job sources (Greenhouse, Lever, Ashby).
+**Stage 2 — First job sources (done).** Greenhouse/Lever/Ashby adapters, `PoliteHttp`, search filters, `app.ingest --dry-run` CLI, starter company list in `data/companies.yaml`, and ADR 0006 are in place. Next: Stage 3 — Persistence & dedupe.
 Update this line when a stage is finished.
 
 ## Working with me (important)

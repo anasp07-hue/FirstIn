@@ -12,8 +12,6 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from pydantic import ValidationError
-
 from app.config import CompanyBoards, SearchDefaults
 from app.ingest.filters import reject_reason
 from app.sources.ashby import AshbySource
@@ -85,8 +83,10 @@ def collect(
         for raw in raws:
             try:
                 job = source.normalize(raw)
-            except (ValidationError, ValueError, KeyError, TypeError) as error:
-                log.warning("skipped a job from %s: %s", source.label, error)
+            except Exception as error:  # a malformed job (or adapter bug) skips only this job
+                log.warning(
+                    "skipped a job from %s: %s: %s", source.label, type(error).__name__, error
+                )
                 result.skipped += 1
                 continue
             reason = reject_reason(job, query.keyword, search, now)
