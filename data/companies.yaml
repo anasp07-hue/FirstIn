@@ -1,0 +1,35 @@
+# Starter list of company job boards, shared by everyone who runs auto-job.
+# Format: `board token: display name`, grouped by the ATS the company uses.
+# Every token here was checked to return a public job board. To add your own companies without
+# editing this file, put them under `companies:` in config.yaml.
+#
+# Find a company's token in its careers-page URL:
+#   Greenhouse  boards.greenhouse.io/<token>   or  job-boards.greenhouse.io/<token>
+#   Lever       jobs.lever.co/<token>
+#   Ashby       jobs.ashbyhq.com/<token>
+
+greenhouse:
+  airbnb: Airbnb
+  cloudflare: Cloudflare
+  coinbase: Coinbase
+  databricks: Databricks
+  discord: Discord
+  dropbox: Dropbox
+  figma: Figma
+  lyft: Lyft
+  pinterest: Pinterest
+  reddit: Reddit
+  robinhood: Robinhood
+  stripe: Stripe
+
+lever:
+  palantir: Palantir
+  spotify: Spotify
+  zoox: Zoox
+
+ashby:
+  cursor: Cursor
+  linear: Linear
+  notion: Notion
+  openai: OpenAI
+  ramp: Ramp

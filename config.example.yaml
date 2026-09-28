@@ -3,3 +3,28 @@
 
 # Where your master resume lives (see data/master_resume.example.yaml).
 resume_path: data/private/master_resume.yaml
+
+# Shared starter list of company job boards (committed to the repo). Set to null to skip it.
+companies_file: data/companies.yaml
+
+# Your own companies, added on top of companies_file. Format: `board token: display name`.
+# The token is in the company's careers URL, e.g. boards.greenhouse.io/<token>.
+companies:
+  greenhouse: {}   # e.g. {acme: Acme Corp}
+  lever: {}
+  ashby: {}
+
+# Filters applied to every search.
+search:
+  locations: []          # e.g. ["New York", "San Francisco", "US"]; whole words; empty = anywhere
+  remote: include        # include (location match OR remote) | only (remote only) | exclude
+  max_age_days: 30       # drop older jobs; jobs with no known date are kept; null = no limit
+  exclude_keywords: []   # drop jobs whose title contains these, e.g. ["senior", "staff"]
+  job_types: []          # any of: full-time, part-time, internship, contract; empty = all
+
+# Shared starter groups of job-title terms that mean the same thing (committed to the repo).
+# Searching any term in a group also searches the rest of the group. Set to null to skip them.
+keyword_groups_file: data/keyword_groups.yaml
+
+# Your own extra groups, added to keyword_groups_file's. Each group needs at least two terms.
+keyword_groups: []   # e.g. [[rust engineer, rust developer]]

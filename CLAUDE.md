@@ -11,7 +11,7 @@ newest first with a High/Medium/Low priority from the match score, and each link
 Read the relevant section before working on anything.
 
 ## Current stage
-**Stage 1 — Master resume (done).** Resume schema, date parsing, loader, `check` CLI, `config.yaml` (resume_path), and ADR 0005 are in place. Next: Stage 2 — First job sources (Greenhouse, Lever, Ashby).
+**Stage 2 — First job sources (done).** Greenhouse/Lever/Ashby adapters, `PoliteHttp`, search filters (keywords, keyword groups, location/remote, job type, age), `app.ingest --dry-run` CLI, starter lists in `data/companies.yaml` and `data/keyword_groups.yaml`, and ADR 0006 are in place. LLM job-type classification and keyword strictness 1–3 are noted as Stage 4/7 follow-ups in `spec.md`. Next: Stage 3 — Persistence & dedupe.
 Update this line when a stage is finished.
 
 ## Working with me (important)
@@ -53,6 +53,7 @@ codebase/
   backend/app/
     resume/      # master resume schema + loader
     sources/     # one adapter per source, all implementing JobSource
+    ingest/      # run all sources, filter (keywords, search defaults), dry-run CLI
     models/      # SQLModel tables
     scoring/     # embeddings + keyword coverage + hard-requirement checks
     tailoring/   # prompt building, LLM call, fabrication check, DOCX/PDF rendering
@@ -61,7 +62,7 @@ codebase/
     jobs/        # session refresh on startup, cache cleanup, retention
   backend/tests/
   frontend/
-data/          # master_resume.example.yaml; data/private/ is gitignored
+data/          # master_resume.example.yaml, companies.yaml, keyword_groups.yaml; data/private/ is gitignored
 docs/adr/
 ```
 
@@ -109,6 +110,7 @@ broken source must never break the whole run.
 (Fill in as they are created during Stage 0 and later.)
 - Backend: `cd codebase/backend && uv run fastapi dev app/main.py` · tests: `uv run pytest` · lint: `uv run ruff check .`
 - Resume check: `cd codebase/backend && uv run python -m app.resume check [path]` (default path from `config.yaml` → `resume_path`)
+- Job dry run: `cd codebase/backend && uv run python -m app.ingest --dry-run --keyword "<kw>" [--keyword "<kw2>"] [--no-expand] [--job-type internship]` (companies from `data/companies.yaml`, keyword groups from `data/keyword_groups.yaml`, both extended in `config.yaml`)
 - Frontend: `cd codebase/frontend && npm run dev` · API types: `npm run gen:api`
 - Models: `ollama pull qwen3:14b && ollama pull nomic-embed-text`
 

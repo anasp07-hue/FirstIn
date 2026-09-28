@@ -1,28 +1,142 @@
 """App settings from `config.yaml` at the repo root.
 
-Config says *how the app runs* (where files live, later score weights and company lists).
+Config says *how the app runs* (where files live, which companies to watch, search defaults).
 Data (the resume, jobs) is what the app works on. Keeping them apart means anyone can point the
 app at their own files without touching code.
 """
 
+import re
 from pathlib import Path
+from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+
+from app.sources.job_type import JobType
 
 # app/config.py -> app -> backend -> codebase -> repo root
 REPO_ROOT = Path(__file__).resolve().parents[3]
 CONFIG_FILE = "config.yaml"
+BOARD_TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+
+
+class SearchDefaults(BaseModel):
+    """Filters applied to every search (FR-5). Dashboards will be able to override them later."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # A job passes if any of these appears in its location as whole words (case-insensitive),
+    # so "US" matches "Seattle, WA, US" but not "Austin". Empty = anywhere.
+    locations: list[str] = []
+    # include: location match OR remote · only: remote jobs only · exclude: no remote jobs
+    remote: Literal["include", "only", "exclude"] = "include"
+    # Drop jobs posted longer ago than this. Jobs with no known date are kept. null = no limit.
+    max_age_days: int | None = Field(default=30, ge=1)
+    # Drop jobs whose title contains any of these words.
+    exclude_keywords: list[str] = []
+    # Keep only these job types. Empty = all. Jobs whose type can't be told count as full-time.
+    job_types: list[JobType] = []
+
+
+class CompanyBoards(BaseModel):
+    """Company job boards per ATS, as `board token: display name`.
+
+    The token is the company's id in the board URL (e.g. `stripe` in
+    boards.greenhouse.io/stripe). The display name is how it's shown ("OpenAI", not "Openai").
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    greenhouse: dict[str, str] = {}
+    lever: dict[str, str] = {}
+    ashby: dict[str, str] = {}
+
+    @field_validator("greenhouse", "lever", "ashby")
+    @classmethod
+    def _tokens_are_plain_names(cls, boards: dict[str, str]) -> dict[str, str]:
+        # Tokens go into the API URL path, so "../x" or "a?b" would quietly hit the wrong page.
+        for token in boards:
+            if not BOARD_TOKEN.fullmatch(token):
+                raise ValueError(
+                    f'board token "{token}" should be the plain name from the careers URL '
+                    f"(letters, digits, '.', '_', '-'), e.g. stripe"
+                )
+        return boards
+
+    def merged_with(self, other: "CompanyBoards") -> "CompanyBoards":
+        """Both lists combined; `other` wins when the same token is in both."""
+        return CompanyBoards(
+            greenhouse=self.greenhouse | other.greenhouse,
+            lever=self.lever | other.lever,
+            ashby=self.ashby | other.ashby,
+        )
+
+    def count(self) -> int:
+        return len(self.greenhouse) + len(self.lever) + len(self.ashby)
+
+
+def _check_keyword_groups(groups: list[list[str]]) -> list[list[str]]:
+    for index, group in enumerate(groups):
+        if len(group) < 2 or not all(term.strip() for term in group):
+            raise ValueError(f"group {index} should list at least two non-blank terms, got {group}")
+    return groups
+
+
+class KeywordGroups(BaseModel):
+    """Groups of job-title terms that mean the same thing, e.g. software engineer / developer.
+
+    Searching for any term in a group also searches the rest of its group (query expansion).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    groups: list[list[str]] = []
+
+    _check = field_validator("groups")(_check_keyword_groups)
 
 
 class AppConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     resume_path: Path = Path("data/private/master_resume.yaml")
+    # Shared starter list of company boards, committed to the repo. null = don't use it.
+    companies_file: Path | None = Path("data/companies.yaml")
+    # Your own extra companies, added on top of companies_file.
+    companies: CompanyBoards = CompanyBoards()
+    search: SearchDefaults = SearchDefaults()
+    # Shared starter list of related job-title terms, committed to the repo. null = don't use it.
+    keyword_groups_file: Path | None = Path("data/keyword_groups.yaml")
+    # Your own extra groups, added to keyword_groups_file's.
+    keyword_groups: list[list[str]] = []
+
+    _check_groups = field_validator("keyword_groups")(_check_keyword_groups)
 
 
 class ConfigError(Exception):
-    """config.yaml exists but is invalid; the message says which setting and why."""
+    """config.yaml (or a file it points to) is invalid; the message says which setting and why."""
+
+
+def _read_yaml(path: Path) -> Any:
+    try:
+        return yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as error:
+        raise ConfigError(f"{path} isn't valid YAML: {error}") from None
+
+
+def _validation_message(path: Path, error: ValidationError, model: type[BaseModel]) -> str:
+    problems = "\n".join(
+        f"  {'.'.join(map(str, e['loc'])) or '(top level)'}: {e['msg']}" for e in error.errors()
+    )
+    allowed = ", ".join(model.model_fields)
+    return (
+        f"{path} has invalid settings:\n{problems}\n"
+        f"  fix: allowed settings are {allowed}; see config.example.yaml."
+    )
+
+
+def _resolve(path: Path, root: Path) -> Path:
+    path = path.expanduser()  # allow "~/resume.yaml"
+    return path if path.is_absolute() else root / path
 
 
 def load_config(root: Path = REPO_ROOT) -> AppConfig:
@@ -32,21 +146,49 @@ def load_config(root: Path = REPO_ROOT) -> AppConfig:
     no matter where they're run from.
     """
     path = root / CONFIG_FILE
+    raw = _read_yaml(path) if path.exists() else None
     try:
-        raw = yaml.safe_load(path.read_text(encoding="utf-8")) if path.exists() else None
         config = AppConfig.model_validate(raw or {})
-    except yaml.YAMLError as error:
-        raise ConfigError(f"{path} isn't valid YAML: {error}") from None
     except ValidationError as error:
-        problems = "\n".join(
-            f"  {'.'.join(map(str, e['loc'])) or '(top level)'}: {e['msg']}" for e in error.errors()
-        )
-        allowed = ", ".join(AppConfig.model_fields)
-        raise ConfigError(
-            f"{path} has invalid settings:\n{problems}\n"
-            f"  fix: allowed settings are {allowed}; see config.example.yaml."
-        ) from None
-    config.resume_path = config.resume_path.expanduser()  # allow "~/resume.yaml"
-    if not config.resume_path.is_absolute():
-        config.resume_path = root / config.resume_path
+        raise ConfigError(_validation_message(path, error, AppConfig)) from None
+    config.resume_path = _resolve(config.resume_path, root)
+    if config.companies_file is not None:
+        config.companies_file = _resolve(config.companies_file, root)
+    if config.keyword_groups_file is not None:
+        config.keyword_groups_file = _resolve(config.keyword_groups_file, root)
     return config
+
+
+def load_companies(config: AppConfig) -> CompanyBoards:
+    """All company boards to fetch: the shared companies_file plus config.yaml's own `companies`."""
+    if config.companies_file is None:
+        return config.companies
+    path = config.companies_file
+    if not path.exists():
+        raise ConfigError(
+            f"companies_file {path} doesn't exist.\n"
+            f"  fix: restore it from git, point companies_file at another file, or set it to null."
+        )
+    try:
+        shared = CompanyBoards.model_validate(_read_yaml(path) or {})
+    except ValidationError as error:
+        raise ConfigError(_validation_message(path, error, CompanyBoards)) from None
+    return shared.merged_with(config.companies)
+
+
+def load_keyword_groups(config: AppConfig) -> list[list[str]]:
+    """All keyword groups: the shared keyword_groups_file plus config.yaml's own."""
+    if config.keyword_groups_file is None:
+        return config.keyword_groups
+    path = config.keyword_groups_file
+    if not path.exists():
+        raise ConfigError(
+            f"keyword_groups_file {path} doesn't exist.\n"
+            "  fix: restore it from git, point keyword_groups_file at another file, "
+            "or set it to null."
+        )
+    try:
+        shared = KeywordGroups.model_validate({"groups": _read_yaml(path) or []})
+    except ValidationError as error:
+        raise ConfigError(_validation_message(path, error, KeywordGroups)) from None
+    return shared.groups + config.keyword_groups

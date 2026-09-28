@@ -1,8 +1,17 @@
 from pathlib import Path
 
 import pytest
+import yaml
 
-from app.config import ConfigError, load_config
+from app.config import (
+    REPO_ROOT,
+    CompanyBoards,
+    ConfigError,
+    KeywordGroups,
+    load_companies,
+    load_config,
+    load_keyword_groups,
+)
 
 
 def test_defaults_when_no_config_file(tmp_path: Path) -> None:
@@ -41,4 +50,144 @@ def test_blank_resume_path_is_a_config_error(tmp_path: Path) -> None:
 def test_invalid_yaml_is_a_config_error(tmp_path: Path) -> None:
     (tmp_path / "config.yaml").write_text("resume_path: [unclosed\n")
     with pytest.raises(ConfigError, match="isn't valid YAML"):
+        load_config(tmp_path)
+
+
+def test_search_defaults(tmp_path: Path) -> None:
+    search = load_config(tmp_path).search
+    assert search.locations == []
+    assert search.remote == "include"
+    assert search.max_age_days == 30
+    assert search.exclude_keywords == []
+
+
+def test_search_settings_are_read(tmp_path: Path) -> None:
+    (tmp_path / "config.yaml").write_text(
+        "search:\n  locations: [Boston]\n  remote: only\n  max_age_days: null\n"
+    )
+    search = load_config(tmp_path).search
+    assert search.locations == ["Boston"]
+    assert search.remote == "only"
+    assert search.max_age_days is None
+
+
+def test_unknown_nested_key_is_rejected(tmp_path: Path) -> None:
+    (tmp_path / "config.yaml").write_text("search:\n  remote_only: true\n")
+    with pytest.raises(ConfigError, match=r"search\.remote_only"):
+        load_config(tmp_path)
+
+
+def test_bad_remote_value_is_rejected(tmp_path: Path) -> None:
+    (tmp_path / "config.yaml").write_text("search:\n  remote: sometimes\n")
+    with pytest.raises(ConfigError, match=r"search\.remote"):
+        load_config(tmp_path)
+
+
+def test_unknown_ats_is_rejected(tmp_path: Path) -> None:
+    (tmp_path / "config.yaml").write_text("companies:\n  workday: {acme: Acme}\n")
+    with pytest.raises(ConfigError, match=r"companies\.workday"):
+        load_config(tmp_path)
+
+
+def write_companies(root: Path, text: str) -> None:
+    (root / "data").mkdir()
+    (root / "data/companies.yaml").write_text(text)
+
+
+def test_companies_file_and_config_companies_are_merged(tmp_path: Path) -> None:
+    write_companies(tmp_path, "greenhouse:\n  stripe: Stripe\nashby:\n  openai: OpenAI\n")
+    (tmp_path / "config.yaml").write_text(
+        "companies:\n  greenhouse:\n    acme: Acme\n  ashby:\n    openai: Open AI Inc\n"
+    )
+    companies = load_companies(load_config(tmp_path))
+    assert companies.greenhouse == {"stripe": "Stripe", "acme": "Acme"}
+    assert companies.ashby == {"openai": "Open AI Inc"}  # config.yaml wins
+    assert companies.lever == {}
+    assert companies.count() == 3
+
+
+def test_companies_file_can_be_turned_off(tmp_path: Path) -> None:
+    write_companies(tmp_path, "greenhouse:\n  stripe: Stripe\n")
+    (tmp_path / "config.yaml").write_text("companies_file: null\n")
+    assert load_companies(load_config(tmp_path)).count() == 0
+
+
+def test_missing_companies_file_is_a_config_error(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="doesn't exist"):
+        load_companies(load_config(tmp_path))
+
+
+def test_invalid_companies_file_names_the_file_and_field(tmp_path: Path) -> None:
+    write_companies(tmp_path, "greenhouse:\n  stripe: [not, a, name]\n")
+    with pytest.raises(ConfigError, match=r"companies\.yaml[\s\S]*greenhouse\.stripe"):
+        load_companies(load_config(tmp_path))
+
+
+def test_shipped_companies_file_is_valid() -> None:
+    # Reads the committed starter list directly, so a personal config.yaml can't affect this.
+    shipped = REPO_ROOT / "data/companies.yaml"
+    companies = CompanyBoards.model_validate(yaml.safe_load(shipped.read_text()))
+    assert companies.count() >= 5
+
+
+@pytest.mark.parametrize("token", ["../x", "a/b", "a?b=1", "https://evil.com", "", "-x"])
+def test_board_tokens_must_be_plain_names(tmp_path: Path, token: str) -> None:
+    (tmp_path / "config.yaml").write_text(f'companies:\n  lever:\n    "{token}": X\n')
+    with pytest.raises(ConfigError, match="plain name from the careers URL"):
+        load_config(tmp_path)
+
+
+def test_board_tokens_allow_dots_dashes_and_underscores(tmp_path: Path) -> None:
+    (tmp_path / "config.yaml").write_text("companies:\n  lever:\n    acme-co.eu_2: Acme\n")
+    assert load_config(tmp_path).companies.lever == {"acme-co.eu_2": "Acme"}
+
+
+def write_groups(root: Path, text: str) -> None:
+    (root / "data").mkdir(exist_ok=True)
+    (root / "data/keyword_groups.yaml").write_text(text)
+
+
+def test_keyword_groups_file_and_config_groups_are_combined(tmp_path: Path) -> None:
+    write_groups(tmp_path, "- [software engineer, software developer]\n")
+    (tmp_path / "config.yaml").write_text("keyword_groups:\n  - [rust, rustacean]\n")
+    assert load_keyword_groups(load_config(tmp_path)) == [
+        ["software engineer", "software developer"],
+        ["rust", "rustacean"],
+    ]
+
+
+def test_keyword_groups_file_can_be_turned_off(tmp_path: Path) -> None:
+    (tmp_path / "config.yaml").write_text("keyword_groups_file: null\n")
+    assert load_keyword_groups(load_config(tmp_path)) == []
+
+
+def test_missing_keyword_groups_file_is_a_config_error(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="keyword_groups_file .* doesn't exist"):
+        load_keyword_groups(load_config(tmp_path))
+
+
+@pytest.mark.parametrize("group", ["[lonely]", "[a, '  ']"], ids=["one-term", "blank-term"])
+def test_bad_keyword_group_in_config_is_rejected(tmp_path: Path, group: str) -> None:
+    (tmp_path / "config.yaml").write_text(f"keyword_groups:\n  - {group}\n")
+    with pytest.raises(ConfigError, match="at least two non-blank terms"):
+        load_config(tmp_path)
+
+
+def test_bad_keyword_group_in_file_names_the_file(tmp_path: Path) -> None:
+    write_groups(tmp_path, "- [only-one]\n")
+    with pytest.raises(ConfigError, match=r"keyword_groups\.yaml[\s\S]*two non-blank terms"):
+        load_keyword_groups(load_config(tmp_path))
+
+
+def test_shipped_keyword_groups_file_is_valid() -> None:
+    shipped = REPO_ROOT / "data/keyword_groups.yaml"
+    groups = KeywordGroups.model_validate({"groups": yaml.safe_load(shipped.read_text())})
+    assert any("software developer" in group for group in groups.groups)
+
+
+def test_job_types_are_read_and_checked(tmp_path: Path) -> None:
+    (tmp_path / "config.yaml").write_text("search:\n  job_types: [full-time, internship]\n")
+    assert load_config(tmp_path).search.job_types == ["full-time", "internship"]
+    (tmp_path / "config.yaml").write_text("search:\n  job_types: [fulltime]\n")
+    with pytest.raises(ConfigError, match=r"search\.job_types"):
         load_config(tmp_path)

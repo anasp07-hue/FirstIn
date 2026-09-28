@@ -1,0 +1,289 @@
+{
+  "apiVersion": "1",
+  "jobs": [
+    {
+      "id": "34413f8d-26bf-4bbc-8ade-eb309a0e2245",
+      "title": " Security Engineer, Cloud",
+      "department": "Engineering",
+      "team": "Backend",
+      "employmentType": "FullTime",
+      "location": "New York, NY (HQ)",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [
+        {
+          "location": "Remote (Canada)",
+          "address": {
+            "postalAddress": {
+              "addressCountry": "Canada"
+            }
+          }
+        },
+        {
+          "location": "Remote (US)",
+          "address": {
+            "postalAddress": {
+              "addressCountry": "United States"
+            }
+          }
+        },
+        {
+          "location": "Miami, FL",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "Florida",
+              "addressCountry": "USA",
+              "addressLocality": "Miami"
+            }
+          }
+        }
+      ],
+      "publishedAt": "2026-04-07T17:12:35.753+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "NY",
+          "addressCountry": "USA",
+          "addressLocality": "New York City"
+        }
+      },
+      "jobUrl": "https://jobs.ashbyhq.com/ramp/34413f8d-26bf-4bbc-8ade-eb309a0e2245",
+      "applyUrl": "https://jobs.ashbyhq.com/ramp/34413f8d-26bf-4bbc-8ade-eb309a0e2245/application",
+      "descriptionHtml": "<h1><strong>About Ramp</strong></h1><p style=\"min-height:1.5em\">Ramp is building the smart infrastructure for finance teams, embedded in the transaction flow of every dollar a business spends. We automate how over $200B in annualized spend flows in and out of 70,000+ companies: authorizing payments, flagging risk, categorizing spend, and closing books.</p><p style=\"min-height:1.5em\">The problems are high-stakes, data-dense, and unforgiving.</p><p style=\"min-height:1.5em\">We hire people with high agency and high urgency. We look for slope over intercept. We care less about where you trained and more about what you’ve built. At Ramp, everyone is a builder who owns problems end to end and makes consequential decisions that shape the outcome.</p><p style=\"min-height:1.5em\">The median Ramp customer saves 5% and grows revenue 16% in their first year – far in excess of businesses operating without Ramp. We believe every ambitious company deserves the same.</p><p style=\"min-height:1.5em\">If you want to build systems that directly shape how companies move and manage billions, Ramp is the place to do it.</p><p style=\"min-height:1.5em\"></p><h1>About the Role</h1><p style=\"min-height:1.5em\">The Security Engineering team helps make Ramp the most secure place for our customers to collect, manage, and put to work their business’ financial information </p><p style=\"min-height:1.5em\">Our work centers in three areas:</p><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Ramp builds products with an eye for security</p></li><li><p style=\"min-height:1.5em\">Ramp detects and responds to threats before they cause harm</p></li><li><p style=\"min-height:1.5em\">Security powers Ramp’s growth</p></li></ul><p style=\"min-height:1.5em\">Check out our <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://engineering.ramp.com/\">Engineering Blog</a> for more on our tech stack, mission and values!</p><p style=\"min-height:1.5em\"></p><p style=\"min-height:1.5em\">What You’ll Do</p><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Drive our cloud security roadmap: review our cloud deployments to identify opportunities for improvement</p></li><li><p style=\"min-height:1.5em\">Design and build security-focused infrastructure primitives and integrate them into our existing products and development processes</p></li><li><p style=\"min-height:1.5em\">Lead remediation of prioritized issues across our technology stack</p></li><li><p style=\"min-height:1.5em\">Partner with infrastructure, data, and devops teams to design and deploy solutions that are inherently secure</p></li></ul><p style=\"min-height:1.5em\"></p><h2>What You Need</h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Minimum 5 years of experience building software</p></li><li><p style=\"min-height:1.5em\">Minimum 3 years of experience building in AWS (with Terraform)</p></li><li><p style=\"min-height:1.5em\">A strong sense of ownership: you need to drive projects from inception to scaling it in production</p></li><li><p style=\"min-height:1.5em\">Desire to work in a fast-paced environment, continuously grow, and master your craft</p></li></ul><p style=\"min-height:1.5em\"></p><h2>Nice-to-Haves</h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Experience with Python (Flask) and Terraform</p></li><li><p style=\"min-height:1.5em\">Experience with Azure, GCP, and other cloud providers</p></li><li><p style=\"min-height:1.5em\">Experience improving the developer experience and security properties of a multi-service deployment</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>Benefits available to all full-time Ramp employees (Global)</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Flexible PTO</p></li><li><p style=\"min-height:1.5em\">Centralized home-office equipment ordering</p></li><li><p style=\"min-height:1.5em\">Health and wellness stipend</p></li><li><p style=\"min-height:1.5em\">Budget for intra-office travel</p></li><li><p style=\"min-height:1.5em\">Weekly coffee stipend</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>United States</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">100% medical, dental &amp; vision insurance coverage for you, with partial coverage for dependents</p></li><li><p style=\"min-height:1.5em\">One Medical annual membership</p></li><li><p style=\"min-height:1.5em\">401(k), including employer match on contributions made while employed by Ramp</p></li><li><p style=\"min-height:1.5em\">Fertility HRA (up to $10,000 per year)</p></li><li><p style=\"min-height:1.5em\">Parental leave: up to 16 weeks (birthing + bonding) or 8 weeks (bonding only) at 100% pay</p></li><li><p style=\"min-height:1.5em\">Pet insurance</p></li><li><p style=\"min-height:1.5em\">In-office perks: lunch, snacks, drinks, and more</p></li><li><p style=\"min-height:1.5em\">Relocation expense coverage to NYC or SF (if needed)</p><p style=\"min-height:1.5em\"></p></li></ul><h2><strong>Canada</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Group medical, dental, and vision coverage through Sun Life</p></li><li><p style=\"min-height:1.5em\">Life, AD&amp;D, and disability coverage</p></li><li><p style=\"min-height:1.5em\">Fertility drug coverage (up to $4,000 lifetime)</p></li><li><p style=\"min-height:1.5em\">Group Retirement Plan with employer match (RRSP + DPSP)</p></li><li><p style=\"min-height:1.5em\">Parental leave: up to 16 weeks (birthing + bonding) or 8 weeks (bonding only) at 100% pay, with additional time available at reduced pay</p></li><li><p style=\"min-height:1.5em\">Employee Assistance Program and virtual care through Lumino Health</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>United Kingdom</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Private medical insurance through Freedom Elite</p></li><li><p style=\"min-height:1.5em\">Virtual GP and at-home care via eMed x Livi</p></li><li><p style=\"min-height:1.5em\">Workplace pension through Penfold, with salary sacrifice option</p></li><li><p style=\"min-height:1.5em\">Parental leave: up to 16 weeks (birthing + bonding) or 8 weeks (bonding only) at 100% pay with additional time available at reduced pay</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>Referral Instructions</strong></h2><p style=\"min-height:1.5em\">If you are being referred for the role, please contact that person to apply on your behalf.</p><div style=\"min-height:1.2em;margin-top:0;margin-bottom:0\"> </div><h2><strong>Other notices</strong></h2><p style=\"min-height:1.5em\">Pursuant to the San Francisco Fair Chance Ordinance, we will consider for employment qualified applicants with arrest and conviction records.</p><div style=\"min-height:1.2em;margin-top:0;margin-bottom:0\"> </div><p style=\"min-height:1.5em\"><em>Beware of recruiting scams: Ramp will only contact you through official @</em><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"http://Ramp.com\"><em>Ramp.com</em></a><em> email addresses and will never ask for payment or sensitive personal information during the hiring process.</em></p><div style=\"min-height:1.2em;margin-top:0;margin-bottom:0\"> </div><p style=\"min-height:1.5em\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://ramp.com/legal/applicant-privacy-notice\">Ramp Applicant Privacy Notice</a></p>",
+      "descriptionPlain": "ABOUT RAMP\n\nRamp is building the smart infrastructure for finance teams, embedded in the transaction flow of every dollar a business spends. We automate how over $200B in annualized spend flows in and out of 70,000+ companies: authorizing payments, flagging risk, categorizing spend, and closing books.\n\nThe problems are high-stakes, data-dense, and unforgiving.\n\nWe hire people with high agency and high urgency. We look for slope over intercept. We care less about where you trained and more about what you’ve built. At Ramp, everyone is a builder who owns problems end to end and makes consequential decisions that shape the outcome.\n\nThe median Ramp customer saves 5% and grows revenue 16% in their first year – far in excess of businesses operating without Ramp. We believe every ambitious company deserves the same.\n\nIf you want to build systems that directly shape how companies move and manage billions, Ramp is the place to do it.\n\n\n\n\nABOUT THE ROLE\n\nThe Security Engineering team helps make Ramp the most secure place for our customers to collect, manage, and put to work their business’ financial information \n\nOur work centers in three areas:\n\n - Ramp builds products with an eye for security\n\n - Ramp detects and responds to threats before they cause harm\n\n - Security powers Ramp’s growth\n\nCheck out our Engineering Blog https://engineering.ramp.com/ for more on our tech stack, mission and values!\n\n\n\nWhat You’ll Do\n\n - Drive our cloud security roadmap: review our cloud deployments to identify opportunities for improvement\n\n - Design and build security-focused infrastructure primitives and integrate them into our existing products and development processes\n\n - Lead remediation of prioritized issues across our technology stack\n\n - Partner with infrastructure, data, and devops teams to design and deploy solutions that are inherently secure\n\n\n\n\nWHAT YOU NEED\n\n - Minimum 5 years of experience building software\n\n - Minimum 3 years of experience building in AWS (with Terraform)\n\n - A strong sense of ownership: you need to drive projects from inception to scaling it in production\n\n - Desire to work in a fast-paced environment, continuously grow, and master your craft\n\n\n\n\nNICE-TO-HAVES\n\n - Experience with Python (Flask) and Terraform\n\n - Experience with Azure, GCP, and other cloud providers\n\n - Experience improving the developer experience and security properties of a multi-service deployment\n\n\n\n\nBENEFITS AVAILABLE TO ALL FULL-TIME RAMP EMPLOYEES (GLOBAL)\n\n - Flexible PTO\n\n - Centralized home-office equipment ordering\n\n - Health and wellness stipend\n\n - Budget for intra-office travel\n\n - Weekly coffee stipend\n\n\n\n\nUNITED STATES\n\n - 100% medical, dental & vision insurance coverage for you, with partial coverage for dependents\n\n - One Medical annual membership\n\n - 401(k), including employer match on contributions made while employed by Ramp\n\n - Fertility HRA (up to $10,000 per year)\n\n - Parental leave: up to 16 weeks (birthing + bonding) or 8 weeks (bonding only) at 100% pay\n\n - Pet insurance\n\n - In-office perks: lunch, snacks, drinks, and more\n\n - Relocation expense coverage to NYC or SF (if needed)\n   \n   \n\n\nCANADA\n\n - Group medical, dental, and vision coverage through Sun Life\n\n - Life, AD&D, and disability coverage\n\n - Fertility drug coverage (up to $4,000 lifetime)\n\n - Group Retirement Plan with employer match (RRSP + DPSP)\n\n - Parental leave: up to 16 weeks (birthing + bonding) or 8 weeks (bonding only) at 100% pay, with additional time available at reduced pay\n\n - Employee Assistance Program and virtual care through Lumino Health\n\n\n\n\nUNITED KINGDOM\n\n - Private medical insurance through Freedom Elite\n\n - Virtual GP and at-home care via eMed x Livi\n\n - Workplace pension through Penfold, with salary sacrifice option\n\n - Parental leave: up to 16 weeks (birthing + bonding) or 8 weeks (bonding only) at 100% pay with additional time available at reduced pay\n\n\n\n\nREFERRAL INSTRUCTIONS\n\nIf you are being referred for the role, please contact that person to apply on your behalf.\n\n \n\n\nOTHER NOTICES\n\nPursuant to the San Francisco Fair Chance Ordinance, we will consider for employment qualified applicants with arrest and conviction records.\n\n \n\nBeware of recruiting scams: Ramp will only contact you through official @Ramp.com http://Ramp.com email addresses and will never ask for payment or sensitive personal information during the hiring process.\n\n \n\nRamp Applicant Privacy Notice https://ramp.com/legal/applicant-privacy-notice",
+      "compensation": {
+        "compensationTierSummary": "$211.4K – $290.6K • Offers Equity",
+        "scrapeableCompensationSalarySummary": "$211.4K - $290.6K",
+        "compensationTiers": [
+          {
+            "id": "5f7a903e-36e4-492c-ac09-f2745d717daa",
+            "tierSummary": "$211.4K – $290.6K • Offers Equity",
+            "title": null,
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "feaef96f-559f-4df8-a38c-3eee072a8d74",
+                "summary": "Offers Equity",
+                "compensationType": "EquityPercentage",
+                "interval": "NONE",
+                "currencyCode": null,
+                "minValue": null,
+                "maxValue": null
+              },
+              {
+                "id": "3481c194-45fd-4b89-8592-e8f4d4b51f20",
+                "summary": "$211.4K – $290.6K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "USD",
+                "minValue": 211400,
+                "maxValue": 290600
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "EquityPercentage",
+            "interval": "NONE",
+            "currencyCode": null,
+            "minValue": null,
+            "maxValue": null
+          },
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "USD",
+            "minValue": 211400,
+            "maxValue": 290600
+          }
+        ]
+      }
+    },
+    {
+      "id": "3f94674f-6af8-4e10-9631-77b1b0a410bf",
+      "title": "Commercial Account Executive, Canada",
+      "department": "Sales",
+      "team": "Account Executive",
+      "employmentType": "FullTime",
+      "location": "Toronto, ON",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-08-06T16:05:16.694+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "OnSite",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Ontario",
+          "addressCountry": "Canada",
+          "addressLocality": "Toronto"
+        }
+      },
+      "jobUrl": "https://jobs.ashbyhq.com/ramp/3f94674f-6af8-4e10-9631-77b1b0a410bf",
+      "applyUrl": "https://jobs.ashbyhq.com/ramp/3f94674f-6af8-4e10-9631-77b1b0a410bf/application",
+      "descriptionHtml": "<h1><strong>About Ramp</strong></h1><p style=\"min-height:1.5em\">Ramp is building the smart infrastructure for finance teams, embedded in the transaction flow of every dollar a business spends. We automate how over $200B in annualized spend flows in and out of 70,000+ companies: authorizing payments, flagging risk, categorizing spend, and closing books.</p><p style=\"min-height:1.5em\">The problems are high-stakes, data-dense, and unforgiving.</p><p style=\"min-height:1.5em\">We hire people with high agency and high urgency. We look for slope over intercept. We care less about where you trained and more about what you’ve built. At Ramp, everyone is a builder who owns problems end to end and makes consequential decisions that shape the outcome.</p><p style=\"min-height:1.5em\">The median Ramp customer saves 5% and grows revenue 16% in their first year – far in excess of businesses operating without Ramp. We believe every ambitious company deserves the same.</p><p style=\"min-height:1.5em\">If you want to build systems that directly shape how companies move and manage billions, Ramp is the place to do it.</p><p style=\"min-height:1.5em\"></p><h1>About the Role </h1><p style=\"min-height:1.5em\">As an Account Executive focused on high-velocity sales in Canada, you will drive Ramp’s growth by closing a large volume of small, repeatable deals with speed and consistency. This role is designed for sellers who thrive in fast sales cycles, high activity, and a process-drive environment. You’ll primarily sell to small businesses and early-stage companies, running a transactional sales motion that emphasizes quick qualification, clear ROI, and rapid decision-making. You’ll work closely with SDRs, efficiently move deals forward, and help Ramp scale its presence across Canada.</p><p style=\"min-height:1.5em\"></p><h2><strong>What You’ll Do</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Close a high volume of deals by managing opportunities from first contact to signature in short, efficient sales cycles.</p></li><li><p style=\"min-height:1.5em\">Quickly qualify prospects based on firmographics, use case, and urgency, advancing strong-fit deals and disqualifying others early.</p></li><li><p style=\"min-height:1.5em\">Run concise, repeatable demos and sales conversations focused on immediate value, ease of adoption, and clear next steps.</p></li><li><p style=\"min-height:1.5em\">Manage a large pipeline of simultaneous opportunities, maintaining responsiveness and momentum across all accounts.</p></li><li><p style=\"min-height:1.5em\">Hit weekly and monthly activity, pipeline, and revenue targets in a metrics-driven sales environment.</p></li><li><p style=\"min-height:1.5em\">Maintain clean CRM hygiene, accurate forecasting, and disciplined follow-up in Salesforce.</p></li><li><p style=\"min-height:1.5em\">Provide ongoing feedback on SMB objections, competitive trends, and process improvements to help optimize Ramp’s velocity sales motion.</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>What You Need</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">1-2 years of quota-carrying SaaS sales experience in an SMB, transactional, or high-velocity closing role.</p></li></ul><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Proven ability to consistently close a high number of small deals per month (20–30+ deals/month)</p></li><li><p style=\"min-height:1.5em\">Experience selling to founders, owners, and operators at small businesses with straightforward, value-focused messaging.</p></li><li><p style=\"min-height:1.5em\">Ability to stay highly organized while managing dozens of active deals at once.</p></li><li><p style=\"min-height:1.5em\">Comfort working off clear metrics and operating in a fast-paced, high-growth environment.</p></li><li><p style=\"min-height:1.5em\">Strong written and verbal communication skills.</p></li><li><p style=\"min-height:1.5em\"><strong>This is an in-office role in Toronto, 5 days per week. This is not a remote role.</strong></p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>Nice to Haves</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Experience selling into very small businesses or early-stage startups.</p></li><li><p style=\"min-height:1.5em\">Fintech, payments, or financial operations sales experience.</p></li><li><p style=\"min-height:1.5em\">Familiarity with Canadian SMBs and local business requirements.</p></li></ul><h2></h2><p style=\"min-height:1.5em\"></p><p style=\"min-height:1.5em\"></p><h2><strong>Benefits available to all full-time Ramp employees (Global)</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Flexible PTO</p></li><li><p style=\"min-height:1.5em\">Centralized home-office equipment ordering</p></li><li><p style=\"min-height:1.5em\">Health and wellness stipend</p></li><li><p style=\"min-height:1.5em\">Budget for intra-office travel</p></li><li><p style=\"min-height:1.5em\">Weekly coffee stipend</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>United States</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">100% medical, dental &amp; vision insurance coverage for you, with partial coverage for dependents</p></li><li><p style=\"min-height:1.5em\">One Medical annual membership</p></li><li><p style=\"min-height:1.5em\">401(k), including employer match on contributions made while employed by Ramp</p></li><li><p style=\"min-height:1.5em\">Fertility HRA (up to $10,000 per year)</p></li><li><p style=\"min-height:1.5em\">Parental leave: up to 16 weeks (birthing + bonding) or 8 weeks (bonding only) at 100% pay</p></li><li><p style=\"min-height:1.5em\">Pet insurance</p></li><li><p style=\"min-height:1.5em\">In-office perks: lunch, snacks, drinks, and more</p></li><li><p style=\"min-height:1.5em\">Relocation expense coverage to NYC or SF (if needed)</p><p style=\"min-height:1.5em\"></p></li></ul><h2><strong>Canada</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Group medical, dental, and vision coverage through Sun Life</p></li><li><p style=\"min-height:1.5em\">Life, AD&amp;D, and disability coverage</p></li><li><p style=\"min-height:1.5em\">Fertility drug coverage (up to $4,000 lifetime)</p></li><li><p style=\"min-height:1.5em\">Group Retirement Plan with employer match (RRSP + DPSP)</p></li><li><p style=\"min-height:1.5em\">Parental leave: up to 16 weeks (birthing + bonding) or 8 weeks (bonding only) at 100% pay, with additional time available at reduced pay</p></li><li><p style=\"min-height:1.5em\">Employee Assistance Program and virtual care through Lumino Health</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>United Kingdom</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Private medical insurance through Freedom Elite</p></li><li><p style=\"min-height:1.5em\">Virtual GP and at-home care via eMed x Livi</p></li><li><p style=\"min-height:1.5em\">Workplace pension through Penfold, with salary sacrifice option</p></li><li><p style=\"min-height:1.5em\">Parental leave: up to 16 weeks (birthing + bonding) or 8 weeks (bonding only) at 100% pay with additional time available at reduced pay</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>Referral Instructions</strong></h2><p style=\"min-height:1.5em\">If you are being referred for the role, please contact that person to apply on your behalf.</p><div style=\"min-height:1.2em;margin-top:0;margin-bottom:0\"> </div><h2><strong>Other notices</strong></h2><p style=\"min-height:1.5em\">Pursuant to the San Francisco Fair Chance Ordinance, we will consider for employment qualified applicants with arrest and conviction records.</p><div style=\"min-height:1.2em;margin-top:0;margin-bottom:0\"> </div><p style=\"min-height:1.5em\"><em>Beware of recruiting scams: Ramp will only contact you through official @</em><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"http://Ramp.com\"><em>Ramp.com</em></a><em> email addresses and will never ask for payment or sensitive personal information during the hiring process.</em></p><div style=\"min-height:1.2em;margin-top:0;margin-bottom:0\"> </div><p style=\"min-height:1.5em\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://ramp.com/legal/applicant-privacy-notice\">Ramp Applicant Privacy Notice</a></p>",
+      "descriptionPlain": "ABOUT RAMP\n\nRamp is building the smart infrastructure for finance teams, embedded in the transaction flow of every dollar a business spends. We automate how over $200B in annualized spend flows in and out of 70,000+ companies: authorizing payments, flagging risk, categorizing spend, and closing books.\n\nThe problems are high-stakes, data-dense, and unforgiving.\n\nWe hire people with high agency and high urgency. We look for slope over intercept. We care less about where you trained and more about what you’ve built. At Ramp, everyone is a builder who owns problems end to end and makes consequential decisions that shape the outcome.\n\nThe median Ramp customer saves 5% and grows revenue 16% in their first year – far in excess of businesses operating without Ramp. We believe every ambitious company deserves the same.\n\nIf you want to build systems that directly shape how companies move and manage billions, Ramp is the place to do it.\n\n\n\n\nABOUT THE ROLE \n\nAs an Account Executive focused on high-velocity sales in Canada, you will drive Ramp’s growth by closing a large volume of small, repeatable deals with speed and consistency. This role is designed for sellers who thrive in fast sales cycles, high activity, and a process-drive environment. You’ll primarily sell to small businesses and early-stage companies, running a transactional sales motion that emphasizes quick qualification, clear ROI, and rapid decision-making. You’ll work closely with SDRs, efficiently move deals forward, and help Ramp scale its presence across Canada.\n\n\n\n\nWHAT YOU’LL DO\n\n - Close a high volume of deals by managing opportunities from first contact to signature in short, efficient sales cycles.\n\n - Quickly qualify prospects based on firmographics, use case, and urgency, advancing strong-fit deals and disqualifying others early.\n\n - Run concise, repeatable demos and sales conversations focused on immediate value, ease of adoption, and clear next steps.\n\n - Manage a large pipeline of simultaneous opportunities, maintaining responsiveness and momentum across all accounts.\n\n - Hit weekly and monthly activity, pipeline, and revenue targets in a metrics-driven sales environment.\n\n - Maintain clean CRM hygiene, accurate forecasting, and disciplined follow-up in Salesforce.\n\n - Provide ongoing feedback on SMB objections, competitive trends, and process improvements to help optimize Ramp’s velocity sales motion.\n\n\n\n\nWHAT YOU NEED\n\n - 1-2 years of quota-carrying SaaS sales experience in an SMB, transactional, or high-velocity closing role.\n\n - Proven ability to consistently close a high number of small deals per month (20–30+ deals/month)\n\n - Experience selling to founders, owners, and operators at small businesses with straightforward, value-focused messaging.\n\n - Ability to stay highly organized while managing dozens of active deals at once.\n\n - Comfort working off clear metrics and operating in a fast-paced, high-growth environment.\n\n - Strong written and verbal communication skills.\n\n - This is an in-office role in Toronto, 5 days per week. This is not a remote role.\n\n\n\n\nNICE TO HAVES\n\n - Experience selling into very small businesses or early-stage startups.\n\n - Fintech, payments, or financial operations sales experience.\n\n - Familiarity with Canadian SMBs and local business requirements.\n\n\n\n\n\n\n\n\n\nBENEFITS AVAILABLE TO ALL FULL-TIME RAMP EMPLOYEES (GLOBAL)\n\n - Flexible PTO\n\n - Centralized home-office equipment ordering\n\n - Health and wellness stipend\n\n - Budget for intra-office travel\n\n - Weekly coffee stipend\n\n\n\n\nUNITED STATES\n\n - 100% medical, dental & vision insurance coverage for you, with partial coverage for dependents\n\n - One Medical annual membership\n\n - 401(k), including employer match on contributions made while employed by Ramp\n\n - Fertility HRA (up to $10,000 per year)\n\n - Parental leave: up to 16 weeks (birthing + bonding) or 8 weeks (bonding only) at 100% pay\n\n - Pet insurance\n\n - In-office perks: lunch, snacks, drinks, and more\n\n - Relocation expense coverage to NYC or SF (if needed)\n   \n   \n\n\nCANADA\n\n - Group medical, dental, and vision coverage through Sun Life\n\n - Life, AD&D, and disability coverage\n\n - Fertility drug coverage (up to $4,000 lifetime)\n\n - Group Retirement Plan with employer match (RRSP + DPSP)\n\n - Parental leave: up to 16 weeks (birthing + bonding) or 8 weeks (bonding only) at 100% pay, with additional time available at reduced pay\n\n - Employee Assistance Program and virtual care through Lumino Health\n\n\n\n\nUNITED KINGDOM\n\n - Private medical insurance through Freedom Elite\n\n - Virtual GP and at-home care via eMed x Livi\n\n - Workplace pension through Penfold, with salary sacrifice option\n\n - Parental leave: up to 16 weeks (birthing + bonding) or 8 weeks (bonding only) at 100% pay with additional time available at reduced pay\n\n\n\n\nREFERRAL INSTRUCTIONS\n\nIf you are being referred for the role, please contact that person to apply on your behalf.\n\n \n\n\nOTHER NOTICES\n\nPursuant to the San Francisco Fair Chance Ordinance, we will consider for employment qualified applicants with arrest and conviction records.\n\n \n\nBeware of recruiting scams: Ramp will only contact you through official @Ramp.com http://Ramp.com email addresses and will never ask for payment or sensitive personal information during the hiring process.\n\n \n\nRamp Applicant Privacy Notice https://ramp.com/legal/applicant-privacy-notice",
+      "compensation": {
+        "compensationTierSummary": "CA$166.6K – CA$182K • Offers Equity • Offers Commission • 50/50 split",
+        "scrapeableCompensationSalarySummary": "CA$166.6K - CA$182K",
+        "compensationTiers": [
+          {
+            "id": "5b0930f6-45a3-4c8d-b487-cdef35051185",
+            "tierSummary": "OTE CA$166.6K – CA$182K • Offers Equity • Offers Commission • 50/50 split",
+            "title": "Canada",
+            "additionalInformation": "50/50 split",
+            "components": [
+              {
+                "id": "d6344c2f-2464-4295-8bab-bcdcc4dacdb6",
+                "summary": "Offers Equity",
+                "compensationType": "EquityCashValue",
+                "interval": "1 YEAR",
+                "currencyCode": "CAD",
+                "minValue": null,
+                "maxValue": null
+              },
+              {
+                "id": "ae11858b-2930-4c5a-b40b-4d711a04e0ca",
+                "summary": "Offers Commission",
+                "compensationType": "Commission",
+                "interval": "1 YEAR",
+                "currencyCode": "CAD",
+                "minValue": null,
+                "maxValue": null
+              },
+              {
+                "id": "374fa418-672e-4ead-ac96-d79af81a56e0",
+                "summary": "OTE CA$166.6K – CA$182K",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "CAD",
+                "minValue": 166600,
+                "maxValue": 182000
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "EquityCashValue",
+            "interval": "1 YEAR",
+            "currencyCode": "CAD",
+            "minValue": null,
+            "maxValue": null
+          },
+          {
+            "compensationType": "Commission",
+            "interval": "1 YEAR",
+            "currencyCode": "CAD",
+            "minValue": null,
+            "maxValue": null
+          },
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "CAD",
+            "minValue": 166600,
+            "maxValue": 182000
+          }
+        ]
+      }
+    },
+    {
+      "id": "a13ae586-f4cb-4385-8822-c42b9b54ed74",
+      "title": "Software Engineer Internship, Frontend",
+      "department": "Engineering",
+      "team": "Emerging Talent - SWE",
+      "employmentType": "Intern",
+      "location": "New York, NY (HQ)",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-09-24T00:40:15.975+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "NY",
+          "addressCountry": "USA",
+          "addressLocality": "New York City"
+        }
+      },
+      "jobUrl": "https://jobs.ashbyhq.com/ramp/a13ae586-f4cb-4385-8822-c42b9b54ed74",
+      "applyUrl": "https://jobs.ashbyhq.com/ramp/a13ae586-f4cb-4385-8822-c42b9b54ed74/application",
+      "descriptionHtml": "<h1><strong>About Ramp</strong></h1><p style=\"min-height:1.5em\">Ramp is building the smart infrastructure for finance teams, embedded in the transaction flow of every dollar a business spends. We automate how over $200B in annualized spend flows in and out of 70,000+ companies: authorizing payments, flagging risk, categorizing spend, and closing books.</p><p style=\"min-height:1.5em\">The problems are high-stakes, data-dense, and unforgiving.</p><p style=\"min-height:1.5em\">We hire people with high agency and high urgency. We look for slope over intercept. We care less about where you trained and more about what you’ve built. At Ramp, everyone is a builder who owns problems end to end and makes consequential decisions that shape the outcome.</p><p style=\"min-height:1.5em\">The median Ramp customer saves 5% and grows revenue 16% in their first year – far in excess of businesses operating without Ramp. We believe every ambitious company deserves the same.</p><p style=\"min-height:1.5em\">If you want to build systems that directly shape how companies move and manage billions, Ramp is the place to do it.</p><p style=\"min-height:1.5em\"></p><p style=\"min-height:1.5em\">Explore our <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://builders.ramp.com\">Engineering Blog</a> &amp; <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://builders.ramp.com/emerging-talent\">Emerging Talent</a><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"#\"> Blog</a> to learn more about how we build at Ramp and what it’s like to start your career here.</p><p style=\"min-height:1.5em\"></p><h2><strong>About the Role</strong></h2><p style=\"min-height:1.5em\">Ramp is, at its core, an engineering company. We’re looking for frontend and full-stack engineering interns who are excited to build intuitive, high-quality products that solve complex problems for our customers.</p><p style=\"min-height:1.5em\">Our ideal candidate has strong JavaScript fundamentals, an eye for great user experiences, and enjoys turning customer needs into thoughtful engineering solutions. Our frontend stack includes TypeScript, React, Vite, and Ryu, our in-house design system.</p><p style=\"min-height:1.5em\"></p><h2><strong>What You’ll Do</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Build performant, beautiful, and intuitive interfaces for businesses with complex needs</p></li><li><p style=\"min-height:1.5em\">Own meaningful projects and ship products alongside cross-functional teams</p></li><li><p style=\"min-height:1.5em\">Work closely with product, design, and business teams to turn customer feedback into product improvements</p></li><li><p style=\"min-height:1.5em\">Contribute to the tools, systems, and engineering practices that help Ramp scale</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>What You’ll Need</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Currently pursuing a B.S. or higher in Computer Science or a related technical field, graduating December 2027 or later</p></li><li><p style=\"min-height:1.5em\">Strong JavaScript fundamentals and attention to visual and product details</p></li><li><p style=\"min-height:1.5em\">Experience with one or more programming languages</p></li><li><p style=\"min-height:1.5em\">Track record of shipping high-quality products, features, or side projects</p></li><li><p style=\"min-height:1.5em\">Ability to turn product and business ideas into engineering solutions</p></li><li><p style=\"min-height:1.5em\">Desire to learn quickly, take ownership, and work in a fast-paced environment</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>Nice to Haves</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Experience with React</p></li><li><p style=\"min-height:1.5em\">Familiarity with or interest in TypeScript and modern frontend development</p></li><li><p style=\"min-height:1.5em\">Interest in fintech, AI, or building products at scale</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>Compensation</strong></h2><p style=\"min-height:1.5em\">The monthly rate for this internship is $12,500 + a housing stipend.</p><p style=\"min-height:1.5em\"></p><h2><strong>Ramp Benefits</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Apple MacBook</p></li><li><p style=\"min-height:1.5em\">Catered lunches and dinners in our NYC office Monday through Friday</p></li><li><p style=\"min-height:1.5em\">$10/week for Coffee with a Colleague</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>Benefits available to all full-time Ramp employees (Global)</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Flexible PTO</p></li><li><p style=\"min-height:1.5em\">Centralized home-office equipment ordering</p></li><li><p style=\"min-height:1.5em\">Health and wellness stipend</p></li><li><p style=\"min-height:1.5em\">Budget for intra-office travel</p></li><li><p style=\"min-height:1.5em\">Weekly coffee stipend</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>United States</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">100% medical, dental &amp; vision insurance coverage for you, with partial coverage for dependents</p></li><li><p style=\"min-height:1.5em\">One Medical annual membership</p></li><li><p style=\"min-height:1.5em\">401(k), including employer match on contributions made while employed by Ramp</p></li><li><p style=\"min-height:1.5em\">Fertility HRA (up to $10,000 per year)</p></li><li><p style=\"min-height:1.5em\">Parental leave: up to 16 weeks (birthing + bonding) or 8 weeks (bonding only) at 100% pay</p></li><li><p style=\"min-height:1.5em\">Pet insurance</p></li><li><p style=\"min-height:1.5em\">In-office perks: lunch, snacks, drinks, and more</p></li><li><p style=\"min-height:1.5em\">Relocation expense coverage to NYC or SF (if needed)</p><p style=\"min-height:1.5em\"></p></li></ul><h2><strong>Canada</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Group medical, dental, and vision coverage through Sun Life</p></li><li><p style=\"min-height:1.5em\">Life, AD&amp;D, and disability coverage</p></li><li><p style=\"min-height:1.5em\">Fertility drug coverage (up to $4,000 lifetime)</p></li><li><p style=\"min-height:1.5em\">Group Retirement Plan with employer match (RRSP + DPSP)</p></li><li><p style=\"min-height:1.5em\">Parental leave: up to 16 weeks (birthing + bonding) or 8 weeks (bonding only) at 100% pay, with additional time available at reduced pay</p></li><li><p style=\"min-height:1.5em\">Employee Assistance Program and virtual care through Lumino Health</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>United Kingdom</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Private medical insurance through Freedom Elite</p></li><li><p style=\"min-height:1.5em\">Virtual GP and at-home care via eMed x Livi</p></li><li><p style=\"min-height:1.5em\">Workplace pension through Penfold, with salary sacrifice option</p></li><li><p style=\"min-height:1.5em\">Parental leave: up to 16 weeks (birthing + bonding) or 8 weeks (bonding only) at 100% pay with additional time available at reduced pay</p></li></ul><p style=\"min-height:1.5em\"></p><h2><strong>Referral Instructions</strong></h2><p style=\"min-height:1.5em\">If you are being referred for the role, please contact that person to apply on your behalf.</p><div style=\"min-height:1.2em;margin-top:0;margin-bottom:0\"> </div><h2><strong>Other notices</strong></h2><p style=\"min-height:1.5em\">Pursuant to the San Francisco Fair Chance Ordinance, we will consider for employment qualified applicants with arrest and conviction records.</p><div style=\"min-height:1.2em;margin-top:0;margin-bottom:0\"> </div><p style=\"min-height:1.5em\"><em>Beware of recruiting scams: Ramp will only contact you through official @</em><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"http://Ramp.com\"><em>Ramp.com</em></a><em> email addresses and will never ask for payment or sensitive personal information during the hiring process.</em></p><div style=\"min-height:1.2em;margin-top:0;margin-bottom:0\"> </div><p style=\"min-height:1.5em\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://ramp.com/legal/applicant-privacy-notice\">Ramp Applicant Privacy Notice</a></p>",
+      "descriptionPlain": "ABOUT RAMP\n\nRamp is building the smart infrastructure for finance teams, embedded in the transaction flow of every dollar a business spends. We automate how over $200B in annualized spend flows in and out of 70,000+ companies: authorizing payments, flagging risk, categorizing spend, and closing books.\n\nThe problems are high-stakes, data-dense, and unforgiving.\n\nWe hire people with high agency and high urgency. We look for slope over intercept. We care less about where you trained and more about what you’ve built. At Ramp, everyone is a builder who owns problems end to end and makes consequential decisions that shape the outcome.\n\nThe median Ramp customer saves 5% and grows revenue 16% in their first year – far in excess of businesses operating without Ramp. We believe every ambitious company deserves the same.\n\nIf you want to build systems that directly shape how companies move and manage billions, Ramp is the place to do it.\n\n\n\nExplore our Engineering Blog https://builders.ramp.com & Emerging Talent https://builders.ramp.com/emerging-talent Blog to learn more about how we build at Ramp and what it’s like to start your career here.\n\n\n\n\nABOUT THE ROLE\n\nRamp is, at its core, an engineering company. We’re looking for frontend and full-stack engineering interns who are excited to build intuitive, high-quality products that solve complex problems for our customers.\n\nOur ideal candidate has strong JavaScript fundamentals, an eye for great user experiences, and enjoys turning customer needs into thoughtful engineering solutions. Our frontend stack includes TypeScript, React, Vite, and Ryu, our in-house design system.\n\n\n\n\nWHAT YOU’LL DO\n\n - Build performant, beautiful, and intuitive interfaces for businesses with complex needs\n\n - Own meaningful projects and ship products alongside cross-functional teams\n\n - Work closely with product, design, and business teams to turn customer feedback into product improvements\n\n - Contribute to the tools, systems, and engineering practices that help Ramp scale\n\n\n\n\nWHAT YOU’LL NEED\n\n - Currently pursuing a B.S. or higher in Computer Science or a related technical field, graduating December 2027 or later\n\n - Strong JavaScript fundamentals and attention to visual and product details\n\n - Experience with one or more programming languages\n\n - Track record of shipping high-quality products, features, or side projects\n\n - Ability to turn product and business ideas into engineering solutions\n\n - Desire to learn quickly, take ownership, and work in a fast-paced environment\n\n\n\n\nNICE TO HAVES\n\n - Experience with React\n\n - Familiarity with or interest in TypeScript and modern frontend development\n\n - Interest in fintech, AI, or building products at scale\n\n\n\n\nCOMPENSATION\n\nThe monthly rate for this internship is $12,500 + a housing stipend.\n\n\n\n\nRAMP BENEFITS\n\n - Apple MacBook\n\n - Catered lunches and dinners in our NYC office Monday through Friday\n\n - $10/week for Coffee with a Colleague\n\n\n\n\nBENEFITS AVAILABLE TO ALL FULL-TIME RAMP EMPLOYEES (GLOBAL)\n\n - Flexible PTO\n\n - Centralized home-office equipment ordering\n\n - Health and wellness stipend\n\n - Budget for intra-office travel\n\n - Weekly coffee stipend\n\n\n\n\nUNITED STATES\n\n - 100% medical, dental & vision insurance coverage for you, with partial coverage for dependents\n\n - One Medical annual membership\n\n - 401(k), including employer match on contributions made while employed by Ramp\n\n - Fertility HRA (up to $10,000 per year)\n\n - Parental leave: up to 16 weeks (birthing + bonding) or 8 weeks (bonding only) at 100% pay\n\n - Pet insurance\n\n - In-office perks: lunch, snacks, drinks, and more\n\n - Relocation expense coverage to NYC or SF (if needed)\n   \n   \n\n\nCANADA\n\n - Group medical, dental, and vision coverage through Sun Life\n\n - Life, AD&D, and disability coverage\n\n - Fertility drug coverage (up to $4,000 lifetime)\n\n - Group Retirement Plan with employer match (RRSP + DPSP)\n\n - Parental leave: up to 16 weeks (birthing + bonding) or 8 weeks (bonding only) at 100% pay, with additional time available at reduced pay\n\n - Employee Assistance Program and virtual care through Lumino Health\n\n\n\n\nUNITED KINGDOM\n\n - Private medical insurance through Freedom Elite\n\n - Virtual GP and at-home care via eMed x Livi\n\n - Workplace pension through Penfold, with salary sacrifice option\n\n - Parental leave: up to 16 weeks (birthing + bonding) or 8 weeks (bonding only) at 100% pay with additional time available at reduced pay\n\n\n\n\nREFERRAL INSTRUCTIONS\n\nIf you are being referred for the role, please contact that person to apply on your behalf.\n\n \n\n\nOTHER NOTICES\n\nPursuant to the San Francisco Fair Chance Ordinance, we will consider for employment qualified applicants with arrest and conviction records.\n\n \n\nBeware of recruiting scams: Ramp will only contact you through official @Ramp.com http://Ramp.com email addresses and will never ask for payment or sensitive personal information during the hiring process.\n\n \n\nRamp Applicant Privacy Notice https://ramp.com/legal/applicant-privacy-notice",
+      "compensation": {
+        "compensationTierSummary": "$12.5K per month",
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [
+          {
+            "id": "f978518c-c151-4ec7-99fa-0e895f2b442a",
+            "tierSummary": "$12.5K per month",
+            "title": null,
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "1fdc3c25-196e-48bc-9060-62fd10523930",
+                "summary": "$12.5K per month",
+                "compensationType": "Salary",
+                "interval": "1 MONTH",
+                "currencyCode": "USD",
+                "minValue": 12500,
+                "maxValue": 12500
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 MONTH",
+            "currencyCode": "USD",
+            "minValue": 12500,
+            "maxValue": 12500
+          }
+        ]
+      }
+    },
+    {
+      "id": "f04f398b-6320-499d-8a60-290239d62da8",
+      "title": "Design Engineer (Web & Brand)",
+      "department": "GTM",
+      "team": "Magic",
+      "employmentType": "FullTime",
+      "location": "North America",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [
+        {
+          "location": "Europe",
+          "address": {
+            "postalAddress": {
+              "addressCountry": "European Union"
+            }
+          }
+        }
+      ],
+      "publishedAt": "2026-09-15T18:05:31.687+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Remote",
+      "address": {
+        "postalAddress": {
+          "addressCountry": "United States"
+        }
+      },
+      "jobUrl": "https://jobs.ashbyhq.com/linear/f04f398b-6320-499d-8a60-290239d62da8",
+      "applyUrl": "https://jobs.ashbyhq.com/linear/f04f398b-6320-499d-8a60-290239d62da8/application",
+      "descriptionHtml": "<p style=\"min-height:1.5em\">At Linear, we're building the product development system for teams and agents. AI is fundamentally changing how software gets built, and we’re shaping the tools this new era requires.</p><p style=\"min-height:1.5em\">Founded in 2019, Linear has become the platform of choice for more than 40,000 companies (including OpenAI, Coinbase, and Ramp) to plan, build, and ship their products. Today, our team is distributed across North America, Europe, and Australia, and we’re continuing to grow internationally. What unites us is relentless focus, fast execution, and a deep care for software craftsmanship.</p><p style=\"min-height:1.5em\">We're looking for a Design Engineer with strong visual taste to help drive our creative initiatives across web and brand. When it comes to design and code, we’re looking to work with experienced people who can pick up any problem and solve it. For us, it’s both how it works and how it looks. At its core, Linear is a developer tool where speed, interactions, and small details matter. We expect a broad set of design skills and the ability to create high-quality designs, interactions, and prototypes.</p><p style=\"min-height:1.5em\">In this role, you will help communicate Linear's story—what we're building and why it matters—as part of our internal creative agency: the Magic Team.</p><p style=\"min-height:1.5em\"><strong>What you'll do</strong></p><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">You will be responsible for building complex and interactive UI web/app experiences</p></li><li><p style=\"min-height:1.5em\">Build beautiful, responsive websites, landing pages, and internal tools</p></li><li><p style=\"min-height:1.5em\">Implement creative animations and interactions in code</p></li><li><p style=\"min-height:1.5em\">Explore visual design in Figma and translate it to web-native experiences</p></li></ul><p style=\"min-height:1.5em\"><strong>What we're looking for</strong></p><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Eye for good design</p></li><li><p style=\"min-height:1.5em\">Strong frontend engineering skills</p></li><li><p style=\"min-height:1.5em\">Experience building end-to-end websites and landing pages</p></li><li><p style=\"min-height:1.5em\">Experience with React and TypeScript</p></li><li><p style=\"min-height:1.5em\">Experience using agentic coding tools as part of the design process (from exploring ideas to building production-quality interactions)</p></li><li><p style=\"min-height:1.5em\">A portfolio or Twitter profile showcasing a range of technical skills, a creative use of code, and prototyping skills</p></li></ul><p style=\"min-height:1.5em\"><strong>What we offer</strong></p><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Interesting and challenging work</p></li><li><p style=\"min-height:1.5em\">Work life balance</p></li><li><p style=\"min-height:1.5em\">Competitive salary and equity</p></li><li><p style=\"min-height:1.5em\">Employee-friendly equity terms (extended exercise)</p></li><li><p style=\"min-height:1.5em\">Paid lunch and coffee during work days</p></li><li><p style=\"min-height:1.5em\">Work remotely, no commuting to the office</p></li><li><p style=\"min-height:1.5em\">Paid co-working space/desk at an office</p></li><li><p style=\"min-height:1.5em\">Regular team events and offsites</p></li><li><p style=\"min-height:1.5em\">5 weeks paid vacation</p></li><li><p style=\"min-height:1.5em\">4 months paid parental leave</p></li></ul><p style=\"min-height:1.5em\"><strong>Learn how we think and work</strong></p><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://linear.app/blog/a-design-reset\">Part I</a> and <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://linear.app/blog/how-we-redesigned-the-linear-ui\">Part II</a> of how we redesigned the Linear UI</p></li><li><p style=\"min-height:1.5em\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://linear.app/readme\">Read me</a> <em>a story about our mission</em></p></li><li><p style=\"min-height:1.5em\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://linear.app/blog/why-and-how-we-do-work-trials-at-linear\">Why and how we do work trials</a> <em>Linear blog post</em></p></li><li><p style=\"min-height:1.5em\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://designerfund.substack.com/p/ai-design-linear\">How we use AI in design</a> <em>feature of Linear's design team</em></p></li><li><p style=\"min-height:1.5em\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://www.youtube.com/watch?v=pCil7YNhNCU\">Crafting quality that endures</a> <em>Config keynote by our Co-founder &amp; CEO, Karri Saarinen</em></p></li><li><p style=\"min-height:1.5em\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://accel.com/noteworthy/our-investment-in-linear\">Building for quality: Our Investment in Linear</a> <em>Accel Series B blog post</em></p></li></ul>",
+      "descriptionPlain": "At Linear, we're building the product development system for teams and agents. AI is fundamentally changing how software gets built, and we’re shaping the tools this new era requires.\n\nFounded in 2019, Linear has become the platform of choice for more than 40,000 companies (including OpenAI, Coinbase, and Ramp) to plan, build, and ship their products. Today, our team is distributed across North America, Europe, and Australia, and we’re continuing to grow internationally. What unites us is relentless focus, fast execution, and a deep care for software craftsmanship.\n\nWe're looking for a Design Engineer with strong visual taste to help drive our creative initiatives across web and brand. When it comes to design and code, we’re looking to work with experienced people who can pick up any problem and solve it. For us, it’s both how it works and how it looks. At its core, Linear is a developer tool where speed, interactions, and small details matter. We expect a broad set of design skills and the ability to create high-quality designs, interactions, and prototypes.\n\nIn this role, you will help communicate Linear's story—what we're building and why it matters—as part of our internal creative agency: the Magic Team.\n\nWhat you'll do\n\n - You will be responsible for building complex and interactive UI web/app experiences\n\n - Build beautiful, responsive websites, landing pages, and internal tools\n\n - Implement creative animations and interactions in code\n\n - Explore visual design in Figma and translate it to web-native experiences\n\nWhat we're looking for\n\n - Eye for good design\n\n - Strong frontend engineering skills\n\n - Experience building end-to-end websites and landing pages\n\n - Experience with React and TypeScript\n\n - Experience using agentic coding tools as part of the design process (from exploring ideas to building production-quality interactions)\n\n - A portfolio or Twitter profile showcasing a range of technical skills, a creative use of code, and prototyping skills\n\nWhat we offer\n\n - Interesting and challenging work\n\n - Work life balance\n\n - Competitive salary and equity\n\n - Employee-friendly equity terms (extended exercise)\n\n - Paid lunch and coffee during work days\n\n - Work remotely, no commuting to the office\n\n - Paid co-working space/desk at an office\n\n - Regular team events and offsites\n\n - 5 weeks paid vacation\n\n - 4 months paid parental leave\n\nLearn how we think and work\n\n - Part I https://linear.app/blog/a-design-reset and Part II https://linear.app/blog/how-we-redesigned-the-linear-ui of how we redesigned the Linear UI\n\n - Read me https://linear.app/readme a story about our mission\n\n - Why and how we do work trials https://linear.app/blog/why-and-how-we-do-work-trials-at-linear Linear blog post\n\n - How we use AI in design https://designerfund.substack.com/p/ai-design-linear feature of Linear's design team\n\n - Crafting quality that endures https://www.youtube.com/watch?v=pCil7YNhNCU Config keynote by our Co-founder & CEO, Karri Saarinen\n\n - Building for quality: Our Investment in Linear https://accel.com/noteworthy/our-investment-in-linear Accel Series B blog post",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    }
+  ]
+}

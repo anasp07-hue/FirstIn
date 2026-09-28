@@ -81,10 +81,12 @@ anything.** The user applies manually and tracks status in the dashboard.
   terms: rate limits, attribution (Remote OK requires a link back), and a descriptive User-Agent.
 - **FR-4a** Manual add: paste a listing URL and description for a job found anywhere else. This is a
   copy-paste form. It does no scraping.
-- **FR-5** Global search defaults: locations, remote preference, seniority, exclude-keywords, max posting
+- **FR-5** Global search defaults: locations, remote preference, job type (full-time / part-time / internship /
+  contract), seniority, exclude-keywords, max posting
   age. Each dashboard can override them (see FR-5a).
 - **FR-5a** **Dashboards:** a dashboard is a saved keyword search (a name, one or more keywords, optional
-  filter overrides). Refreshing a dashboard searches every enabled source for its keywords and adds matching
+  filter overrides, and a keyword strictness of 1–3: 1 = the exact phrase, 2 = plus close synonyms from
+  keyword groups, 3 = plus related roles). Refreshing a dashboard searches every enabled source for its keywords and adds matching
   jobs to it. The user can create, rename, refresh, and delete dashboards. Deleting a dashboard removes only
   its links to jobs, not the jobs themselves.
 - **FR-6** **Dedupe.** The same job never appears twice in a dashboard, and the database never holds two
@@ -186,7 +188,7 @@ A *retention policy* is the set of rules for when stored data gets deleted.
 ## 5. Data model (initial)
 | Table | Fields |
 |---|---|
-| `Job` | id, canonical_key, title, company, location, remote, employment_type, seniority, salary_min, salary_max, description, posted_at, first_seen_at, last_seen_at, status_open |
+| `Job` | id, canonical_key, title, company, location, remote, employment_type, seniority, salary_min, salary_max, salary_currency, description, posted_at, first_seen_at, last_seen_at, status_open |
 | `JobSourceLink` | id, job_id, source, external_id, url — unique (source, external_id) |
 | `Dashboard` | id, name, keywords_json, filters_json, created_at, last_refreshed_at, last_viewed_at |
 | `DashboardJob` | dashboard_id, job_id, added_at — primary key (dashboard_id, job_id), so no duplicates |
@@ -240,7 +242,7 @@ A *retention policy* is the set of rules for when stored data gets deleted.
   skeleton is always there. Claude never invents, reads, or writes key values: when a stage needs a key,
   Claude stops, tells me which key, why, and where to get it, and waits for me to paste it into `.env`.
   A new key added later goes into `.env.example` (and this list) in the same change.
-- `config.yaml` — global search defaults, company board lists (Greenhouse/Lever/Ashby/SmartRecruiters/Workable),
+- `config.yaml` — global search defaults, company board lists (Greenhouse/Lever/Ashby/SmartRecruiters/Workable; a shared starter list ships in `data/companies.yaml` and `config.yaml` adds to it), keyword groups (related job-title terms searched together; a starter set ships in `data/keyword_groups.yaml` and `config.yaml` adds to it),
   enabled sources, score weights, priority thresholds, `refresh_on_start_after_hours`,
   `closed_job_retention_days`, and N for FR-7 (missed search-API refreshes before a job is closed).
 - Dashboards (name + keywords + filter overrides) are stored in the database, because they are created
@@ -360,6 +362,9 @@ Sub-steps: **4a** keywords + requirements · **4b** embeddings · **4c** evaluat
   them, and tune the weights in config. Write an ADR for the formula."
 - **Done when:** every job has a score, explanation, and priority; labeled "good" jobs mostly rank above "bad"
   ones; recompute works.
+- **Follow-up (semantic title matching, optional):** with embeddings in place, keyword strictness could also be
+  a similarity cutoff between the keyword and each job title (e.g. 1 = 0.9, 2 = 0.8, 3 = 0.7), catching related
+  titles nobody listed. Only if the Stage 7 keyword expansion proves not enough; thresholds tuned on the 4c labels.
 
 ## Stage 5 — API
 - **Learn:** REST design, pagination, OpenAPI, API contracts.
@@ -394,6 +399,14 @@ Sub-steps: **4a** keywords + requirements · **4b** embeddings · **4c** evaluat
   Move the Stage 4b embeddings behind this interface. Tests use a FakeProvider. Explain dependency inversion
   using this code."
 - **Done when:** switching provider needs only an env change; tests run without Ollama.
+- **Follow-up (job-type classifier):** rules decide job type from the title and the source's field (Stage 2);
+  jobs they can't decide (`employment_type = None`, assumed full-time) are sent to the already-installed
+  `qwen3:14b` through `LLMProvider` — a *cascade*: cheap rules first, the LLM only where they fail. Only
+  keyword-matched jobs, one call each, result cached on the job so it's never asked twice. No new model download.
+- **Follow-up (keyword strictness 1–3):** replace `--no-expand` with `--strictness 1|2|3` (and a per-dashboard
+  setting, FR-5a). 1 = exact phrase, 2 = plus keyword groups (Stage 2), 3 = plus related roles suggested by
+  `qwen3:14b` (e.g. software engineer → backend, frontend, full-stack, platform engineer). One LLM call per
+  *keyword*, not per job; the list is cached, shown to the user, and editable, so odd suggestions can be removed.
 
 ## Stage 8 — Resume tailoring
 Sub-steps: **8a** tailoring guide (no LLM) · **8b** auto-tailor generation + validation · **8c** fabrication

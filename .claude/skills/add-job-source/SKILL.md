@@ -12,17 +12,25 @@ description: Add a new job source adapter to auto-job (e.g. a new job board, ATS
 2. **Classify it** (spec FR-4): company ATS board, search API, remote-job feed, or community list. This
    decides how a dashboard's keywords are applied: sent in the query (search APIs) or filtered locally
    after fetching (everything else).
-3. **Capture fixtures:** save one or two real responses to `codebase/backend/tests/fixtures/<source>/` (strip any
-   personal data).
+3. **Capture fixtures:** save a real response to `codebase/backend/tests/sources/fixtures/<source>.json`,
+   trimmed to a few jobs that cover the source's quirks (strip any personal data), and add a row to
+   `tests/sources/fixtures/README.md` saying where it came from.
 4. **Adapter:** create `codebase/backend/app/sources/<source>.py` implementing the `JobSource` protocol:
    `fetch(query) -> list[RawJob]` and `normalize(raw) -> Job`. Always set `source`, `external_id`, and the
-   original listing `url`. For semi-structured sources (HN comments, SimplifyJobs lists), parse tolerantly
+   original listing `url`. Read the payload through a small private Pydantic model listing only the fields
+   you use (see `greenhouse.py`). Keep `normalize()` pure (no I/O). Use the shared helpers:
+   `html_to_text`, `join_locations`, `mentions_remote` (`app/sources/text.py`) and `classify_job_type`
+   (`app/sources/job_type.py`); keep salaries only when yearly. `Job` itself strips control characters and
+   rejects non-http(s) URLs. For semi-structured sources (HN comments, SimplifyJobs lists), parse tolerantly
    and log rows that can't be parsed rather than failing.
-5. **Network hygiene:** shared httpx client with timeouts, retries with exponential backoff, a per-source
-   rate limit, and a descriptive User-Agent. Errors are caught and recorded in the SourceRun — one broken
+5. **Network hygiene:** make every request through the shared `PoliteHttp.get_json` (`app/sources/http.py`):
+   timeouts, retries with backoff, 1 request/s per host, descriptive User-Agent. Pass API keys via `params=`,
+   never in the URL string. Raise `SourceError` for an unexpected response shape; the runner
+   (`app/ingest/run.py`) records it on that board's result (the SourceRun log from Stage 3) — one broken
    source must never stop the others.
-6. **Config:** register the source and its settings (enabled, companies) in `config.yaml` /
-   `config.example.yaml` — nothing hardcoded. API keys go in `.env` / `.env.example`; if a key is missing,
+6. **Config:** register the adapter in `build_sources()` (`app/ingest/run.py`). For a company ATS, add a
+   field to `CompanyBoards` (`app/config.py`) and verified boards to `data/companies.yaml`; other settings go
+   in `config.yaml` / `config.example.yaml` — nothing hardcoded. API keys go in `.env` / `.env.example`; if a key is missing,
    the source is skipped with a clear message, not an error.
 7. **Tests:** `normalize()` against the fixtures (title, company, location, remote, posted date, URL,
    description), a test that a fetch failure is recorded, not raised, and a test that a missing key skips
