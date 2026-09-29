@@ -11,7 +11,7 @@ newest first with a High/Medium/Low priority from the match score, and each link
 Read the relevant section before working on anything.
 
 ## Current stage
-**Stage 2 — First job sources (done).** Greenhouse/Lever/Ashby adapters, `PoliteHttp`, search filters (keywords, keyword groups, location/remote, job type, age), `app.ingest --dry-run` CLI, starter lists in `data/companies.yaml` and `data/keyword_groups.yaml`, and ADR 0006 are in place. LLM job-type classification and keyword strictness 1–3 are noted as Stage 4/7 follow-ups in `spec.md`. Next: Stage 3 — Persistence & dedupe.
+**Stage 2 — First job sources (done).** Greenhouse/Lever/Ashby adapters, `PoliteHttp`, search filters (keywords, keyword groups, location/remote, job type, age), `app.ingest --dry-run` CLI, starter lists in `data/companies.yaml` and `data/keyword_groups.yaml`, and ADR 0006 are in place. LLM job-type classification and LLM-suggested similar listings are noted as Stage 7 follow-ups in `spec.md`; Stage 3 adds the per-dashboard "Include similar listings" toggle and comma-separated keywords. Next: Stage 3 — Persistence & dedupe.
 Update this line when a stage is finished.
 
 ## Working with me (important)
