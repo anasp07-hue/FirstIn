@@ -99,6 +99,8 @@ class AppConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     resume_path: Path = Path("data/private/master_resume.yaml")
+    # The SQLite database with your jobs and dashboards. Created on first use.
+    database_path: Path = Path("data/private/auto_job.db")
     # Shared starter list of company boards, committed to the repo. null = don't use it.
     companies_file: Path | None = Path("data/companies.yaml")
     # Your own extra companies, added on top of companies_file.
@@ -152,6 +154,7 @@ def load_config(root: Path = REPO_ROOT) -> AppConfig:
     except ValidationError as error:
         raise ConfigError(_validation_message(path, error, AppConfig)) from None
     config.resume_path = _resolve(config.resume_path, root)
+    config.database_path = _resolve(config.database_path, root)
     if config.companies_file is not None:
         config.companies_file = _resolve(config.companies_file, root)
     if config.keyword_groups_file is not None:

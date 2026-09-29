@@ -14,6 +14,12 @@ config.yaml
 generated/
 data/cache/
 *.db
+*.db.bak-*
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
 *.log
 
 # Python
