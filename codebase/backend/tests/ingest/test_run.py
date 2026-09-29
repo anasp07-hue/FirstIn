@@ -6,7 +6,7 @@ import httpx
 
 from app.config import CompanyBoards, SearchDefaults
 from app.ingest.run import build_sources, collect
-from app.sources.base import Job, RawJob, SearchQuery
+from app.sources.base import Listing, RawJob, SearchQuery
 from app.sources.http import PoliteHttp, make_client
 from tests.sources.helpers import load_fixture
 
@@ -56,18 +56,26 @@ def test_a_malformed_job_is_skipped_and_the_rest_kept() -> None:
     report = collect(sources, SearchQuery(keywords=["engineer"]), ANYTHING, NOW)
     (result,) = report.results
     assert (result.fetched, result.skipped, result.kept) == (4, 1, 2)
+    # The broken job isn't stored, but its id still counts as "still listed" (FR-7).
+    assert "99" in result.seen_ids and result.unknown_ids == 0
+    assert len(result.listings) == 3  # every job that normalized, matched or not
 
 
 class BuggySource:
     """An adapter with a bug: fetch raises something that isn't a SourceError."""
 
     name = "buggy"
+    board = "acme"
     label = "buggy:acme"
+    full_listing = True
 
     def fetch(self, query: SearchQuery) -> list[RawJob]:
         raise ZeroDivisionError("oops")
 
-    def normalize(self, raw: RawJob) -> Job:
+    def external_id(self, raw: RawJob) -> str:
+        raise AssertionError("never called")
+
+    def normalize(self, raw: RawJob) -> Listing:
         raise AssertionError("never called")
 
 
@@ -75,12 +83,17 @@ class BrokenNormalizeSource:
     """An adapter whose normalize() has a bug that isn't a validation error."""
 
     name = "broken"
+    board = "acme"
     label = "broken:acme"
+    full_listing = True
 
     def fetch(self, query: SearchQuery) -> list[RawJob]:
         return [RawJob(source="broken", board="acme", company="Acme", payload={}, fetched_at=NOW)]
 
-    def normalize(self, raw: RawJob) -> Job:
+    def external_id(self, raw: RawJob) -> str:
+        return "1"
+
+    def normalize(self, raw: RawJob) -> Listing:
         raise AttributeError("'NoneType' object has no attribute 'strip'")
 
 

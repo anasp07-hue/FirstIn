@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
-from app.sources.base import Job, RawJob, SearchQuery, SourceError
+from app.sources.base import Listing, RawJob, SearchQuery, SourceError, payload_id
 from app.sources.http import PoliteHttp
 from app.sources.job_type import classify_job_type
 from app.sources.text import html_to_text, join_locations, mentions_remote
@@ -59,6 +59,7 @@ _POSTINGS = TypeAdapter(list[dict])
 
 class LeverSource:
     name = "lever"
+    full_listing = True  # the board API returns every open job
 
     def __init__(self, http: PoliteHttp, board: str, company: str) -> None:
         self.http = http
@@ -85,12 +86,16 @@ class LeverSource:
             for posting in postings
         ]
 
-    def normalize(self, raw: RawJob) -> Job:
+    def external_id(self, raw: RawJob) -> str:
+        return payload_id(raw.payload)
+
+    def normalize(self, raw: RawJob) -> Listing:
         job = _LeverJob.model_validate(raw.payload)
         locations = job.categories.allLocations or [job.categories.location]
         salary = job.salaryRange if job.salaryRange and job.salaryRange.interval == YEARLY else None
-        return Job(
+        return Listing(
             source=self.name,
+            board=raw.board,
             external_id=job.id,
             url=job.hostedUrl,
             title=job.text.strip(),

@@ -19,7 +19,7 @@ def normalize(index: int):
 def test_fields_are_mapped() -> None:
     job = normalize(0)
     assert job.source == "greenhouse"
-    assert job.external_id == "8700605002"  # an int in the API, always a str in Job
+    assert job.external_id == "8700605002"  # an int in the API, always a str in Listing
     assert job.url == "https://job-boards.greenhouse.io/discord/jobs/8700605002"
     assert job.title == "Staff Software Engineer, Experimentation Platform"
     assert job.company == "Acme"  # the display name from config

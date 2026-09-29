@@ -6,7 +6,7 @@ import pytest
 
 from app.config import SearchDefaults
 from app.ingest.filters import contains_phrase, expand_keywords, reject_reason
-from app.sources.base import Job
+from app.sources.base import Listing
 
 NOW = datetime(2026, 9, 27, 12, 0, tzinfo=UTC)
 
@@ -17,9 +17,10 @@ def make_job(
     remote: bool | None = None,
     posted_days_ago: int | None = 3,
     employment_type: str | None = None,
-) -> Job:
-    return Job(
+) -> Listing:
+    return Listing(
         source="greenhouse",
+        board="acme",
         external_id="1",
         url="https://example.com/jobs/1",
         title=title,
@@ -163,7 +164,7 @@ CASES = [
     [case[1:] for case in CASES],
     ids=[case[0] for case in CASES],
 )
-def test_reject_reason(job: Job, search: SearchDefaults, expected: str | None) -> None:
+def test_reject_reason(job: Listing, search: SearchDefaults, expected: str | None) -> None:
     assert reject_reason(job, ["data engineer"], search, NOW) == expected
 
 

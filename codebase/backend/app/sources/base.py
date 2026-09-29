@@ -1,11 +1,15 @@
 """The shared job types and the `JobSource` protocol every adapter implements (spec FR-3).
 
 This is the adapter pattern: each job board speaks its own format, and each adapter translates
-that format into one shared `Job`. Everything downstream (filters, dedupe, scoring, the dashboard)
-only ever sees `Job`, so adding a source never changes them.
+that format into one shared `Listing`. Everything downstream (filters, dedupe, scoring, the
+dashboard) only ever sees `Listing`, so adding a source never changes them.
 
-    fetch(query)   -> list[RawJob]   does the network I/O, returns the API's objects untouched
-    normalize(raw) -> Job            pure translation, no I/O, so it's tested with saved fixtures
+    fetch(query)       -> list[RawJob]  does the network I/O, returns the API's objects untouched
+    external_id(raw)   -> str           just the job's id; works even when normalize() fails
+    normalize(raw)     -> Listing       pure translation, no I/O, so it's tested with saved fixtures
+
+A `Listing` is one source's copy of a job. The database's `Job` (app/models) is the canonical
+job, which merges the listings of the same real job from several sources.
 """
 
 import re
@@ -16,14 +20,41 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, field_validator
 
 from app.sources.job_type import JobType
 
-# Control characters (except tab and newline). Job text comes from whoever posted the job; an
-# ESC byte (\x1b) in a title could rewrite lines in the terminal, so they're removed here, once,
-# for every source and every later consumer.
-CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+# Control characters (except tab and newline), plus invisible Unicode formatting characters.
+# Listing text comes from whoever posted the job: an ESC byte (\x1b) in a title could rewrite
+# lines in the terminal, and direction overrides (U+202E) or zero-width characters can make a
+# title look like something it isn't. They're removed here, once, for every source and consumer.
+CONTROL_CHARS = re.compile(
+    r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]"
+)
+# Any control or invisible character at all in a URL (including tab, newline and space) means it's
+# broken or hostile. A real URL percent-encodes those.
+URL_BAD_CHARS = re.compile(r"[\x00-\x20\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]")
+
+# Size limits for untrusted text, so one broken or hostile board can't fill the database.
+MAX_ID_CHARS = 200
+MAX_URL_CHARS = 2048
+MAX_SHORT_TEXT_CHARS = 500  # title, company, location, currency
+MAX_DESCRIPTION_CHARS = 50_000  # far longer than any real job description
+# Salaries outside this range are nonsense (or bigger than SQLite can store), so they're dropped.
+MAX_SALARY = 10_000_000
 
 
 class SourceError(Exception):
     """A source couldn't be fetched (network failure, bad status, unreadable response)."""
+
+
+def payload_id(payload: dict[str, Any]) -> str:
+    """The `id` field of a raw job, as the string normalize() would store.
+
+    All three board APIs call it `id` (an int on Greenhouse, a string elsewhere).
+    """
+    value = payload.get("id")
+    if isinstance(value, bool) or not isinstance(value, int | str) or not str(value).strip():
+        raise ValueError(f"job has no usable id: {value!r}")
+    if len(str(value)) > MAX_ID_CHARS:
+        raise ValueError(f"job has no usable id: longer than {MAX_ID_CHARS} characters")
+    return CONTROL_CHARS.sub("", str(value))
 
 
 class SearchQuery(BaseModel):
@@ -46,12 +77,13 @@ class RawJob(BaseModel):
     fetched_at: AwareDatetime
 
 
-class Job(BaseModel):
-    """A job in the shared format every source is normalized into."""
+class Listing(BaseModel):
+    """One source's listing of a job, in the shared format every source is normalized into."""
 
     model_config = ConfigDict(frozen=True)
 
     source: str
+    board: str  # the company's board token, e.g. "stripe"; jobs close per (source, board)
     external_id: str  # the source's own id, always a string
     url: str  # the listing's page, where the user applies
     title: str
@@ -77,10 +109,37 @@ class Job(BaseModel):
     def _no_control_chars(cls, value: str | None) -> str | None:
         return CONTROL_CHARS.sub("", value) if value else value
 
+    @field_validator("external_id")
+    @classmethod
+    def _id_not_too_long(cls, value: str) -> str:
+        # Rejected, not cut: two long ids cut to the same prefix would look like one job.
+        if len(value) > MAX_ID_CHARS:
+            raise ValueError(f"external_id is longer than {MAX_ID_CHARS} characters")
+        return value
+
+    @field_validator("title", "company", "location", "salary_currency")
+    @classmethod
+    def _cap_short_text(cls, value: str | None) -> str | None:
+        return value[:MAX_SHORT_TEXT_CHARS] if value else value
+
+    @field_validator("description")
+    @classmethod
+    def _cap_description(cls, value: str) -> str:
+        return value[:MAX_DESCRIPTION_CHARS]
+
+    @field_validator("salary_min", "salary_max")
+    @classmethod
+    def _sane_salary(cls, value: int | None) -> int | None:
+        # Dropped rather than rejected, so one nonsense number doesn't lose the whole job.
+        return value if value is not None and 0 <= value <= MAX_SALARY else None
+
     @field_validator("url")
     @classmethod
     def _web_url_only(cls, value: str) -> str:
         # The dashboard will render this as a link; "javascript:..." would run code on click.
+        # Escape codes in a URL printed by the CLI could clear the screen or disguise the link.
+        if len(value) > MAX_URL_CHARS or URL_BAD_CHARS.search(value):
+            raise ValueError(f"listing URL is too long or has control characters: {value[:80]!r}")
         parts = urlsplit(value)
         if parts.scheme not in ("http", "https") or not parts.netloc:
             raise ValueError(f"listing URL must be http(s), got {value[:80]!r}")
@@ -95,12 +154,29 @@ class JobSource(Protocol):
     """
 
     name: str  # the source, e.g. "greenhouse"
+    board: str  # the company's board token, e.g. "stripe"
     label: str  # the source and board, e.g. "greenhouse:stripe"; used in logs and summaries
+    # True when fetch() returns the board's *complete* list of open jobs (company boards,
+    # feeds). Only then can a job missing from a fetch be closed (spec FR-7). Search APIs
+    # return a slice of results, so they're False.
+    full_listing: bool
 
     def fetch(self, query: SearchQuery) -> list[RawJob]:
-        """Download jobs. Raises SourceError if the source can't be fetched."""
+        """Download jobs. Raises SourceError if the source can't be fetched.
+
+        A full-listing source returns every open job or raises; it never returns a partial
+        list, because any job left out would be closed.
+        """
         ...
 
-    def normalize(self, raw: RawJob) -> Job:
-        """Translate one RawJob into a Job. Pure: no network, disk, or clock."""
+    def external_id(self, raw: RawJob) -> str:
+        """Just the job's id from the raw payload. Raises if it's missing.
+
+        Much simpler than normalize(), so a job whose other fields are broken still counts as
+        "still listed" and isn't closed by mistake.
+        """
+        ...
+
+    def normalize(self, raw: RawJob) -> Listing:
+        """Translate one RawJob into a Listing. Pure: no network, disk, or clock."""
         ...
