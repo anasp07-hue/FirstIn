@@ -4,6 +4,9 @@
 # Where your master resume lives (see data/master_resume.example.yaml).
 resume_path: data/private/master_resume.yaml
 
+# The SQLite database holding your jobs and dashboards (created on first use).
+database_path: data/private/auto_job.db
+
 # Shared starter list of company job boards (committed to the repo). Set to null to skip it.
 companies_file: data/companies.yaml
 

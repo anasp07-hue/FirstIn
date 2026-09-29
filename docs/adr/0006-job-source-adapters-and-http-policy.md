@@ -1,7 +1,7 @@
 # 0006. Job source adapters, shared HTTP policy, and local filtering
 
 Date: 2026-09-28
-Status: Accepted
+Status: Accepted (`Job` was renamed `Listing` and `--no-expand` became `--exact` in Stage 3; see ADRs 0008 and 0009)
 
 ## Context
 Stage 2 adds the first job sources: Greenhouse, Lever and Ashby. None has a search API, so every job for

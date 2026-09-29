@@ -17,6 +17,7 @@ from app.config import (
 def test_defaults_when_no_config_file(tmp_path: Path) -> None:
     config = load_config(tmp_path)
     assert config.resume_path == tmp_path / "data/private/master_resume.yaml"
+    assert config.database_path == tmp_path / "data/private/auto_job.db"
 
 
 def test_relative_path_resolves_against_root(tmp_path: Path) -> None:

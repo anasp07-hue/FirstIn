@@ -11,8 +11,11 @@ blocked. Every request goes through `get_json`, which adds:
 - **A rate limit** of one request per second per host, so a long company list never hammers
   one API.
 - **A descriptive User-Agent** naming the project (never the user).
+- **A size limit** on responses, read in chunks and stopped once it's passed, so a broken or
+  hostile server can't fill memory or the database.
 """
 
+import json
 import math
 import random
 import time
@@ -28,6 +31,9 @@ USER_AGENT = "auto-job/0.1 (personal job-search assistant; low-volume, respects 
 TIMEOUT = httpx.Timeout(connect=5.0, read=20.0, write=5.0, pool=5.0)
 RETRY_STATUSES = {429, 500, 502, 503, 504}
 MAX_RETRY_AFTER_S = 30.0
+# The largest real board is a few MB (about 900 jobs with descriptions); this leaves lots of room.
+# It counts decompressed bytes, so a small gzip "zip bomb" can't get around it.
+MAX_RESPONSE_BYTES = 50_000_000
 
 
 def make_client(transport: httpx.BaseTransport | None = None) -> httpx.Client:
@@ -63,24 +69,46 @@ class PoliteHttp:
         for attempt in range(1, self._max_attempts + 1):
             is_last = attempt == self._max_attempts
             self._wait_for_rate_limit(url)
+            retry_wait: float | None = None
             try:
-                response = self._client.get(url, params=params)
+                with self._client.stream("GET", url, params=params) as response:
+                    if response.status_code in RETRY_STATUSES and not is_last:
+                        retry_wait = self._retry_after(response) or self._backoff(attempt)
+                    elif response.is_error:
+                        raise SourceError(
+                            f"HTTP {response.status_code} {response.reason_phrase} for {url}"
+                        )
+                    else:
+                        body = self._read_capped(response, url)
             except httpx.TransportError as error:  # timeouts, refused connections, DNS, ...
                 if is_last:
                     raise SourceError(f"{type(error).__name__} for {url}") from error
                 self._sleep(self._backoff(attempt))
                 continue
 
-            if response.status_code in RETRY_STATUSES and not is_last:
-                self._sleep(self._retry_after(response) or self._backoff(attempt))
+            if retry_wait is not None:
+                self._sleep(retry_wait)
                 continue
-            if response.is_error:
-                raise SourceError(f"HTTP {response.status_code} {response.reason_phrase} for {url}")
             try:
-                return response.json()
+                return json.loads(body)
             except ValueError as error:
                 raise SourceError(f"response from {url} isn't valid JSON") from error
         raise AssertionError("unreachable: the last attempt always returns or raises")
+
+    @staticmethod
+    def _read_capped(response: httpx.Response, url: str) -> bytes:
+        too_big = SourceError(f"response from {url} is larger than {MAX_RESPONSE_BYTES:,} bytes")
+        declared = response.headers.get("Content-Length", "")
+        if declared.isdigit() and int(declared) > MAX_RESPONSE_BYTES:
+            raise too_big
+        chunks: list[bytes] = []
+        size = 0
+        for chunk in response.iter_bytes():  # decompressed
+            size += len(chunk)
+            if size > MAX_RESPONSE_BYTES:
+                raise too_big
+            chunks.append(chunk)
+        return b"".join(chunks)
 
     def _wait_for_rate_limit(self, url: str) -> None:
         host = urlsplit(url).netloc

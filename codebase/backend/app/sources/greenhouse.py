@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 
 from pydantic import AwareDatetime, BaseModel, ValidationError
 
-from app.sources.base import Job, RawJob, SearchQuery, SourceError
+from app.sources.base import Listing, RawJob, SearchQuery, SourceError, payload_id
 from app.sources.http import PoliteHttp
 from app.sources.job_type import classify_job_type
 from app.sources.text import html_to_text, join_locations, mentions_remote
@@ -42,6 +42,7 @@ class _Board(BaseModel):
 
 class GreenhouseSource:
     name = "greenhouse"
+    full_listing = True  # the board API returns every open job
 
     def __init__(self, http: PoliteHttp, board: str, company: str) -> None:
         self.http = http
@@ -68,12 +69,16 @@ class GreenhouseSource:
             for job in board.jobs
         ]
 
-    def normalize(self, raw: RawJob) -> Job:
+    def external_id(self, raw: RawJob) -> str:
+        return payload_id(raw.payload)
+
+    def normalize(self, raw: RawJob) -> Listing:
         job = _GreenhouseJob.model_validate(raw.payload)
         location = job.location.name if job.location else None
         posted_at = job.first_published or job.updated_at
-        return Job(
+        return Listing(
             source=self.name,
+            board=raw.board,
             external_id=str(job.id),
             url=job.absolute_url,
             title=job.title.strip(),

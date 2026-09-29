@@ -9,7 +9,7 @@ import re
 from datetime import datetime, timedelta
 
 from app.config import SearchDefaults
-from app.sources.base import Job
+from app.sources.base import Listing
 
 
 def contains_phrase(text: str, phrase: str) -> bool:
@@ -39,7 +39,7 @@ def expand_keywords(keywords: list[str], groups: list[list[str]]) -> list[str]:
 
 
 def reject_reason(
-    job: Job, keywords: list[str], search: SearchDefaults, now: datetime
+    job: Listing, keywords: list[str], search: SearchDefaults, now: datetime
 ) -> str | None:
     """None if the job matches; otherwise a short reason, used to explain what was dropped."""
     # Title only: matching descriptions floods results ("you'll work with data engineers").
@@ -65,7 +65,7 @@ def reject_reason(
     return None
 
 
-def _location_ok(job: Job, search: SearchDefaults) -> bool:
+def _location_ok(job: Listing, search: SearchDefaults) -> bool:
     # Whole words, so "US" matches "Remote (US)" but not "Austin" or "Brussels".
     in_a_location = not search.locations or any(
         contains_phrase(job.location or "", place) for place in search.locations

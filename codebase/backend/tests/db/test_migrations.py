@@ -1,0 +1,54 @@
+"""Migrations upgrade and downgrade cleanly, and build exactly the schema the models describe."""
+
+from pathlib import Path
+
+from alembic import command
+from alembic.autogenerate import compare_metadata
+from alembic.migration import MigrationContext
+from sqlalchemy import create_engine, inspect
+from sqlmodel import SQLModel
+
+import app.models  # noqa: F401
+from app.db import alembic_config, sqlite_url, upgrade_to_head
+
+TABLES = {"job", "job_source_link", "dashboard", "dashboard_job", "source_run"}
+
+
+def _tables(path: Path) -> set[str]:
+    engine = create_engine(sqlite_url(path))
+    try:
+        return set(inspect(engine).get_table_names()) - {"alembic_version"}
+    finally:
+        engine.dispose()
+
+
+def test_upgrade_downgrade_upgrade(tmp_path: Path) -> None:
+    path = tmp_path / "data" / "private" / "auto_job.db"  # folder doesn't exist yet
+    upgrade_to_head(path)
+    assert _tables(path) == TABLES
+
+    command.downgrade(alembic_config(path), "base")
+    assert _tables(path) == set()
+
+    upgrade_to_head(path)
+    assert _tables(path) == TABLES
+
+
+def test_upgrading_twice_is_a_no_op(tmp_path: Path) -> None:
+    path = tmp_path / "auto_job.db"
+    upgrade_to_head(path)
+    upgrade_to_head(path)
+    assert _tables(path) == TABLES
+
+
+def test_migrations_match_the_models(tmp_path: Path) -> None:
+    # Catches a model change that was never given a migration.
+    path = tmp_path / "auto_job.db"
+    upgrade_to_head(path)
+    engine = create_engine(sqlite_url(path))
+    try:
+        with engine.connect() as connection:
+            context = MigrationContext.configure(connection, opts={"compare_type": True})
+            assert compare_metadata(context, SQLModel.metadata) == []
+    finally:
+        engine.dispose()

@@ -1,8 +1,14 @@
-"""`uv run python -m app.ingest --dry-run --keyword "<kw>" [--keyword ...]`: print matching jobs.
+"""Fetch jobs from every company board in the config.
 
-A dry run fetches from every company board in the config, keeps jobs whose title contains any of
-the keywords (expanded with keyword groups, unless --no-expand) and that pass the search
-defaults, and prints them as a table. Nothing is saved (saving arrives in Stage 3).
+    uv run python -m app.ingest --dashboard "<name>"
+        Refresh a dashboard: search for its keywords and save the matching jobs (see
+        app/ingest/refresh.py). Create dashboards with `python -m app.dashboards create`.
+
+    uv run python -m app.ingest --dry-run --keyword "<kw>[, <kw2>]" [--include-similar | --exact]
+        Print the jobs that would match, as a table. Nothing is saved.
+
+A job matches if its title contains any keyword (plus, with --include-similar, the terms
+grouped with it in keyword groups) and it passes the search defaults in config.yaml.
 """
 
 import argparse
@@ -10,7 +16,11 @@ import sys
 from datetime import UTC, datetime
 from typing import TextIO
 
+from sqlalchemy import Engine
+from sqlmodel import Session
+
 from app.config import (
+    AppConfig,
     CompanyBoards,
     ConfigError,
     SearchDefaults,
@@ -18,9 +28,13 @@ from app.config import (
     load_config,
     load_keyword_groups,
 )
+from app.dashboards.keywords import add_similar_flags, parse_keywords
+from app.dashboards.service import DashboardError, get_dashboard
+from app.db import open_database
 from app.ingest.filters import expand_keywords
+from app.ingest.refresh import BoardOutcome, RefreshReport, refresh_dashboard
 from app.ingest.run import BoardResult, IngestReport, build_sources, collect
-from app.sources.base import Job, SearchQuery
+from app.sources.base import JobSource, Listing, SearchQuery
 from app.sources.http import PoliteHttp, make_client
 from app.sources.job_type import JOB_TYPES
 
@@ -42,7 +56,7 @@ def _fit(text: str, width: int) -> str:
     return text if len(text) <= width else text[: width - 1] + "…"
 
 
-def _row(job: Job) -> str:
+def _row(job: Listing) -> str:
     cells = [
         job.posted_at.strftime("%Y-%m-%d") if job.posted_at else "-",
         job.source,
@@ -57,7 +71,7 @@ def _row(job: Job) -> str:
     return "  ".join([*fitted, REMOTE_LABELS[job.remote].ljust(6), job.url])
 
 
-def print_table(jobs: list[Job], out: TextIO) -> None:
+def print_table(jobs: list[Listing], out: TextIO) -> None:
     header = [name.ljust(width) for name, width in COLUMNS]
     print("  ".join([*header, "REMOTE", "URL"]), file=out)
     for job in jobs:
@@ -113,52 +127,132 @@ def dry_run(
     return EXIT_OK if report.boards_ok else EXIT_FAILED
 
 
+def _refresh_line(outcome: BoardOutcome) -> str:
+    result, counts = outcome.result, outcome.counts
+    if result.error:
+        return f"  {result.label:<24} ERROR: {result.error}"
+    line = (
+        f"  {result.label:<24} fetched {result.fetched:>4}  matched {result.kept:>3}  "
+        f"new {counts.new:>3}  updated {counts.updated:>3}  closed {counts.closed:>3}"
+    )
+    if counts.reopened:
+        line += f"  reopened {counts.reopened}"
+    if result.skipped:
+        line += f"  skipped {result.skipped}"
+    if counts.duplicate_ids:
+        line += f"  already stored under another board {counts.duplicate_ids}"
+    if counts.close_skipped_reason and result.full_listing:
+        line += f"  (not closing: {counts.close_skipped_reason})"
+    return line
+
+
+def print_refresh_summary(report: RefreshReport, out: TextIO) -> None:
+    added = sum(board.counts.added for board in report.boards)
+    new = sum(board.counts.new for board in report.boards)
+    updated = sum(board.counts.updated for board in report.boards)
+    closed = sum(board.counts.closed for board in report.boards)
+    failed = len(report.boards) - report.boards_ok
+    print(
+        f"\n{added} jobs added to the dashboard, {new} new overall, "
+        f"{updated} updated, {closed} closed.",
+        file=out,
+    )
+    print(f"Boards: {report.boards_ok} ok, {failed} failed", file=out)
+    for outcome in report.boards:
+        print(_refresh_line(outcome), file=out)
+
+
+def refresh(
+    name: str,
+    engine: Engine,
+    sources: list[JobSource],
+    groups: list[list[str]],
+    search: SearchDefaults,
+    out: TextIO = sys.stdout,
+) -> int:
+    if not sources:
+        print(
+            "No company boards configured; add some to data/companies.yaml or config.yaml.",
+            file=out,
+        )
+        return EXIT_FAILED
+    with Session(engine) as session:
+        dashboard = get_dashboard(session, name)
+        dashboard_id = dashboard.id
+        assert dashboard_id is not None
+    print(f'Refreshing "{name}" from {len(sources)} boards (about 1 request/second)...', file=out)
+    report = refresh_dashboard(
+        engine,
+        dashboard_id,
+        sources,
+        groups,
+        search,
+        on_board=lambda outcome: print(f"  done {outcome.result.label}", file=sys.stderr),
+    )
+    print(f"Searched job titles for: {', '.join(report.keywords)}", file=out)
+    print_refresh_summary(report, out)
+    return EXIT_OK if report.boards_ok else EXIT_FAILED
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.ingest")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--dashboard", metavar="NAME", help="refresh this dashboard and save jobs")
+    mode.add_argument(
+        "--dry-run", action="store_true", help="print matching jobs for --keyword without saving"
+    )
     parser.add_argument(
         "--keyword",
         action="append",
-        required=True,
-        help='e.g. "data engineer"; repeat it to search several (a job matches any of them)',
+        help='dry run only; e.g. "data engineer, analytics engineer" (a job matches any)',
     )
-    parser.add_argument(
-        "--no-expand",
-        action="store_true",
-        help="search only the exact keywords given, without their keyword groups",
-    )
+    add_similar_flags(parser)
     parser.add_argument(
         "--job-type",
         action="append",
         choices=JOB_TYPES,
         help="keep only this job type (repeatable); overrides search.job_types in config.yaml",
     )
-    parser.add_argument(
-        "--dry-run", action="store_true", help="print matching jobs without saving them"
-    )
     args = parser.parse_args(argv)
-    if any(not keyword.strip() for keyword in args.keyword):
-        parser.error("--keyword can't be blank")
-    if not args.dry_run:
-        print("Only --dry-run is supported for now; saving jobs arrives in Stage 3.")
-        return EXIT_FAILED
+    keywords: list[str] = []
+    if args.dry_run:
+        try:
+            keywords = parse_keywords(",".join(args.keyword or []))
+        except ValueError as error:
+            parser.error(f"--keyword: {error}")
+    elif args.keyword:
+        parser.error("--keyword is for --dry-run; a dashboard uses its own keywords")
+
     try:
         config = load_config()
         companies = load_companies(config)
-        groups = [] if args.no_expand else load_keyword_groups(config)
+        groups = load_keyword_groups(config)
     except ConfigError as error:
         print(error, file=sys.stderr)
         return EXIT_FAILED
-    search = config.search
-    if args.job_type:
-        search = search.model_copy(update={"job_types": args.job_type})
+    search = _search(config, args.job_type)
     with make_client() as client:
-        return dry_run(
-            expand_keywords(args.keyword, groups),
-            companies,
-            search,
-            PoliteHttp(client),
-            datetime.now(UTC),
-        )
+        sources = build_sources(companies, PoliteHttp(client))
+        if args.dry_run:
+            return dry_run(
+                expand_keywords(keywords, groups if args.include_similar else []),
+                companies,
+                search,
+                PoliteHttp(client),
+                datetime.now(UTC),
+            )
+        try:
+            engine = open_database(config.database_path)
+            return refresh(args.dashboard, engine, sources, groups, search)
+        except DashboardError as error:
+            print(error, file=sys.stderr)
+            return EXIT_FAILED
+
+
+def _search(config: AppConfig, job_types: list[str] | None) -> SearchDefaults:
+    if job_types:
+        return config.search.model_copy(update={"job_types": job_types})
+    return config.search
 
 
 if __name__ == "__main__":

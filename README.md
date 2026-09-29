@@ -35,11 +35,19 @@ cd codebase/backend
 # Check your master resume (copy data/master_resume.example.yaml to data/private/master_resume.yaml first)
 uv run python -m app.resume check
 
-# Search company job boards (Greenhouse, Lever, Ashby) and print matching jobs — nothing is saved yet
+# Preview matching jobs from company job boards (Greenhouse, Lever, Ashby) without saving anything
 uv run python -m app.ingest --dry-run --keyword "software engineer"
-uv run python -m app.ingest --dry-run --keyword "data engineer" --keyword "analytics engineer" --job-type full-time
+uv run python -m app.ingest --dry-run --keyword "data engineer, analytics engineer" --job-type full-time
+
+# Save a search as a dashboard, then refresh it to store the matching jobs
+uv run python -m app.dashboards create "Data jobs" --keywords "data engineer, analytics engineer"
+uv run python -m app.ingest --dashboard "Data jobs"
+uv run python -m app.dashboards list
 ```
-Searches expand each keyword with close synonyms from `data/keyword_groups.yaml` (`--no-expand` to turn off).
+Keywords are comma-separated, and a job matches if its title contains any of them. By default each keyword
+also matches its close synonyms from `data/keyword_groups.yaml` (`--include-similar`); `--exact` turns that
+off. Jobs are saved in `data/private/auto_job.db` (created and upgraded automatically). Refreshing again never
+adds duplicates, and a job is marked closed only when a successful fetch no longer lists it.
 To change search defaults (locations, remote, max age, job types) or add companies and keyword groups, copy
 `config.example.yaml` to `config.yaml` and edit it; `config.yaml` is gitignored.
 

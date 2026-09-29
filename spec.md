@@ -85,8 +85,11 @@ anything.** The user applies manually and tracks status in the dashboard.
   contract), seniority, exclude-keywords, max posting
   age. Each dashboard can override them (see FR-5a).
 - **FR-5a** **Dashboards:** a dashboard is a saved keyword search (a name, one or more keywords, optional
-  filter overrides, and a keyword strictness of 1–3: 1 = the exact phrase, 2 = plus close synonyms from
-  keyword groups, 3 = plus related roles). Refreshing a dashboard searches every enabled source for its keywords and adds matching
+  filter overrides, and an **"Include similar listings"** toggle, on by default). Keywords are entered in one
+  box separated by commas (`software engineer, data engineer`); blanks and repeats are dropped, and a job
+  matches if its title contains **any** of them. With the toggle off, only the exact keywords match; with it
+  on, each keyword also matches its close synonyms from keyword groups and, from Stage 7, related roles
+  suggested by the local LLM (cached, shown to the user, and editable). Refreshing a dashboard searches every enabled source for its keywords and adds matching
   jobs to it. The user can create, rename, refresh, and delete dashboards. Deleting a dashboard removes only
   its links to jobs, not the jobs themselves.
 - **FR-6** **Dedupe.** The same job never appears twice in a dashboard, and the database never holds two
@@ -188,15 +191,18 @@ A *retention policy* is the set of rules for when stored data gets deleted.
 ## 5. Data model (initial)
 | Table | Fields |
 |---|---|
-| `Job` | id, canonical_key, title, company, location, remote, employment_type, seniority, salary_min, salary_max, salary_currency, description, posted_at, first_seen_at, last_seen_at, status_open |
-| `JobSourceLink` | id, job_id, source, external_id, url — unique (source, external_id) |
-| `Dashboard` | id, name, keywords_json, filters_json, created_at, last_refreshed_at, last_viewed_at |
+| `Job` | id, canonical_key (unique), title, company, location, remote, employment_type, salary_min, salary_max, salary_currency, description, posted_at, first_seen_at, closed_at (null = open; closed when all its links are) |
+| `JobSourceLink` | id, job_id, source, board, external_id, url, first_seen_at, last_seen_at, closed_at — unique (source, external_id) |
+| `Dashboard` | id, name (unique), keywords (JSON list), include_similar, created_at, last_refreshed_at; filters_json and last_viewed_at arrive with Stages 5–6 |
 | `DashboardJob` | dashboard_id, job_id, added_at — primary key (dashboard_id, job_id), so no duplicates |
 | `MatchScore` | id, job_id, total, priority, semantic, keyword, requirements, explanation_json, resume_version, created_at |
 | `TailoredResume` | id, job_id, version, content_json, docx_path, pdf_path, coverage_before, coverage_after, provider, model, created_at |
 | `Application` | id, job_id, status, applied_at, notes, updated_at |
-| `SourceRun` | id, source, started_at, finished_at, fetched, new, updated, errors_json |
+| `SourceRun` | id, dashboard_id, source, board, started_at, finished_at, fetched, matched, skipped, new, updated, closed, reopened, error (null = success), close_skipped_reason |
 | `LLMCall` | id, purpose, provider, model, input_tokens, output_tokens, cost_usd, latency_ms, created_at |
+
+Stage 3 decisions behind these tables are in ADRs 0007–0009. `seniority` is added when a source provides it;
+the FR-7 "missed N search-API refreshes" counter is added to `JobSourceLink` in Stage 9.
 
 ## 6. API (FastAPI, JSON)
 | Method | Path | Purpose |
@@ -242,7 +248,7 @@ A *retention policy* is the set of rules for when stored data gets deleted.
   skeleton is always there. Claude never invents, reads, or writes key values: when a stage needs a key,
   Claude stops, tells me which key, why, and where to get it, and waits for me to paste it into `.env`.
   A new key added later goes into `.env.example` (and this list) in the same change.
-- `config.yaml` — global search defaults, company board lists (Greenhouse/Lever/Ashby/SmartRecruiters/Workable; a shared starter list ships in `data/companies.yaml` and `config.yaml` adds to it), keyword groups (related job-title terms searched together; a starter set ships in `data/keyword_groups.yaml` and `config.yaml` adds to it),
+- `config.yaml` — `resume_path`, `database_path` (default `data/private/auto_job.db`), global search defaults, company board lists (Greenhouse/Lever/Ashby/SmartRecruiters/Workable; a shared starter list ships in `data/companies.yaml` and `config.yaml` adds to it), keyword groups (related job-title terms searched together; a starter set ships in `data/keyword_groups.yaml` and `config.yaml` adds to it),
   enabled sources, score weights, priority thresholds, `refresh_on_start_after_hours`,
   `closed_job_retention_days`, and N for FR-7 (missed search-API refreshes before a job is closed).
 - Dashboards (name + keywords + filter overrides) are stored in the database, because they are created
@@ -337,7 +343,9 @@ Each stage lists: **Learn** (concepts) · **Prompt** (paste into Claude Code) ·
 - **Learn:** relational modeling, migrations, idempotency, upserts.
 - **Prompt:** "Stage 3 of spec.md. Read spec FR-5a to FR-8 and §5. Add SQLModel tables Job, JobSourceLink,
   Dashboard, DashboardJob, SourceRun with SQLite and Alembic migrations. A dashboard is a saved keyword
-  search; add a CLI to create one and `uv run python -m app.ingest --dashboard <name>` to refresh it. Make
+  search (FR-5a): one or more keywords (the create CLI takes them comma-separated) and an `include_similar`
+  flag (default on) that decides whether keyword groups expand the search; replace `--no-expand` with
+  `--include-similar/--exact`. Add a CLI to create one and `uv run python -m app.ingest --dashboard <name>` to refresh it. Make
   ingest idempotent: upsert on (source, external_id), cross-source dedupe via a normalized canonical key,
   unique (dashboard, job) pairs, update last_seen_at, and close jobs using the FR-7 rule (successful fetches,
   not elapsed days). Record a SourceRun per source. The database lives at `data/private/auto_job.db`.
@@ -362,8 +370,8 @@ Sub-steps: **4a** keywords + requirements · **4b** embeddings · **4c** evaluat
   them, and tune the weights in config. Write an ADR for the formula."
 - **Done when:** every job has a score, explanation, and priority; labeled "good" jobs mostly rank above "bad"
   ones; recompute works.
-- **Follow-up (semantic title matching, optional):** with embeddings in place, keyword strictness could also be
-  a similarity cutoff between the keyword and each job title (e.g. 1 = 0.9, 2 = 0.8, 3 = 0.7), catching related
+- **Follow-up (semantic title matching, optional):** with embeddings in place, "Include similar listings" could
+  also match titles whose embedding is close to a keyword's (a similarity cutoff, e.g. 0.8), catching related
   titles nobody listed. Only if the Stage 7 keyword expansion proves not enough; thresholds tuned on the 4c labels.
 
 ## Stage 5 — API
@@ -382,10 +390,12 @@ Sub-steps: **4a** keywords + requirements · **4b** embeddings · **4c** evaluat
 - **Prompt:** "Stage 6 of spec.md. Read spec §4.5 and the sketches in `docs/design/`. Use the
   frontend-designer agent and build from the sketches. Generate TS types from the
   backend OpenAPI schema (`npm run gen:api` via openapi-typescript). Build: a dashboard switcher (create,
-  rename, refresh, delete; job counts; an 'All jobs' view), a jobs table per dashboard (title, company,
+  rename, refresh, delete; job counts; an 'All jobs' view), a create/edit form with one comma-separated
+  keywords box and an 'Include similar listings' toggle (FR-5a), a jobs table per dashboard (title, company,
   location, sources, posted, score, priority badge, status dropdown, 'Open listing' link opening the original
   URL in a new tab) sorted newest first by default, a priority filter (High/Medium/Low) plus other filters
-  and sorting synced to the URL, a job detail page with sanitized description and score breakdown, and a
+  and sorting synced to the URL, a job detail page with the description rendered as plain text (it can contain literal `<script>` text;
+  never `dangerouslySetInnerHTML` or raw-HTML markdown) and score breakdown, and a
   stats overview page. Handle loading, empty, and error states; keyboard accessible; light/dark. Explain the
   data flow from database to UI."
 - **Done when:** I can create two dashboards, browse each newest-first, filter by priority, open listings,
@@ -403,10 +413,11 @@ Sub-steps: **4a** keywords + requirements · **4b** embeddings · **4c** evaluat
   jobs they can't decide (`employment_type = None`, assumed full-time) are sent to the already-installed
   `qwen3:14b` through `LLMProvider` — a *cascade*: cheap rules first, the LLM only where they fail. Only
   keyword-matched jobs, one call each, result cached on the job so it's never asked twice. No new model download.
-- **Follow-up (keyword strictness 1–3):** replace `--no-expand` with `--strictness 1|2|3` (and a per-dashboard
-  setting, FR-5a). 1 = exact phrase, 2 = plus keyword groups (Stage 2), 3 = plus related roles suggested by
-  `qwen3:14b` (e.g. software engineer → backend, frontend, full-stack, platform engineer). One LLM call per
-  *keyword*, not per job; the list is cached, shown to the user, and editable, so odd suggestions can be removed.
+- **Follow-up (similar listings via LLM):** when a dashboard's "Include similar listings" toggle is on (FR-5a,
+  Stage 3), also match related roles suggested by `qwen3:14b` on top of the keyword groups (e.g. software
+  engineer → backend, frontend, full-stack, platform engineer). No new setting: the same toggle just finds more.
+  One LLM call per *keyword*, not per job; the list is cached, shown to the user, and editable, so odd
+  suggestions can be removed.
 
 ## Stage 8 — Resume tailoring
 Sub-steps: **8a** tailoring guide (no LLM) · **8b** auto-tailor generation + validation · **8c** fabrication

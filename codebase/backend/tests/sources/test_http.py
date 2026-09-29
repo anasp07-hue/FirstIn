@@ -160,3 +160,20 @@ def test_nonsense_retry_after_falls_back_to_backoff(value: str) -> None:
     http, _ = make_http([httpx.Response(503, headers={"Retry-After": value}), ok()], time)
     assert http.get_json(URL) == {"jobs": []}
     assert 1.0 <= time.sleeps[0] <= 1.1
+
+
+def test_a_response_over_the_size_limit_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("app.sources.http.MAX_RESPONSE_BYTES", 100)
+    http, _ = make_http([httpx.Response(200, json={"jobs": ["x" * 200]})], FakeTime())
+    with pytest.raises(SourceError, match="larger than 100 bytes"):
+        http.get_json(URL)
+
+
+def test_a_declared_length_over_the_limit_is_refused_before_reading(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("app.sources.http.MAX_RESPONSE_BYTES", 100)
+    response = httpx.Response(200, headers={"Content-Length": "5000000000"}, content=b"{}")
+    http, _ = make_http([response], FakeTime())
+    with pytest.raises(SourceError, match="larger than"):
+        http.get_json(URL)

@@ -4,6 +4,9 @@ Failures are isolated at two levels:
 - per board: a fetch that fails (404 for a mistyped token, a server down, even a bug in an
   adapter) is recorded on that board's result and the loop moves on;
 - per job: one malformed job is counted as skipped, and the rest of that company's jobs are kept.
+
+`process_board` does one board's fetch, normalize and filter, with no database. The dry run
+(`collect`) and the dashboard refresh (app/ingest/refresh.py) both build on it.
 """
 
 import logging
@@ -15,7 +18,7 @@ from datetime import datetime
 from app.config import CompanyBoards, SearchDefaults
 from app.ingest.filters import reject_reason
 from app.sources.ashby import AshbySource
-from app.sources.base import Job, JobSource, SearchQuery, SourceError
+from app.sources.base import JobSource, Listing, RawJob, SearchQuery, SourceError
 from app.sources.greenhouse import GreenhouseSource
 from app.sources.http import PoliteHttp
 from app.sources.lever import LeverSource
@@ -25,18 +28,31 @@ log = logging.getLogger(__name__)
 
 @dataclass
 class BoardResult:
-    """How one board did. Stage 3 stores these as the per-source run log."""
+    """What one board returned and how it went. The refresh stores the counts as a SourceRun."""
 
     label: str  # e.g. "greenhouse:stripe"
+    source: str = ""
+    board: str = ""
+    full_listing: bool = False
     fetched: int = 0
-    kept: int = 0  # matched a keyword and the search defaults
-    skipped: int = 0  # couldn't be normalized
-    error: str | None = None
+    skipped: int = 0  # couldn't be normalized, so not stored
+    error: str | None = None  # the fetch failed; nothing else in this result is meaningful
+    listings: list[Listing] = field(default_factory=list)  # every job that normalized
+    matched: list[Listing] = field(default_factory=list)  # the ones that passed the filters
+    # The id of every fetched job, including skipped ones (read with source.external_id), so
+    # a job whose other fields are broken still counts as "still listed" and isn't closed.
+    seen_ids: set[str] = field(default_factory=set)
+    unknown_ids: int = 0  # fetched jobs whose id couldn't even be read
+    rejected: Counter[str] = field(default_factory=Counter)  # reason -> number of jobs
+
+    @property
+    def kept(self) -> int:
+        return len(self.matched)
 
 
 @dataclass
 class IngestReport:
-    jobs: list[Job]  # newest posted first; jobs without a date last
+    jobs: list[Listing]  # newest posted first; jobs without a date last
     results: list[BoardResult]
     rejected: Counter[str] = field(default_factory=Counter)  # reason -> number of jobs
 
@@ -54,6 +70,51 @@ def build_sources(companies: CompanyBoards, http: PoliteHttp) -> list[JobSource]
     return sources
 
 
+def process_board(
+    source: JobSource, query: SearchQuery, search: SearchDefaults, now: datetime
+) -> BoardResult:
+    """Fetch, normalize and filter one board. Never raises: failures go into the result."""
+    result = BoardResult(
+        label=source.label,
+        source=source.name,
+        board=source.board,
+        full_listing=source.full_listing,
+    )
+    try:
+        raws = source.fetch(query)
+    except SourceError as error:
+        result.error = str(error)
+        return result
+    except Exception as error:  # a bug in one adapter must not stop the others
+        log.exception("unexpected error fetching %s", source.label)
+        result.error = f"unexpected {type(error).__name__}: {error}"
+        return result
+
+    result.fetched = len(raws)
+    for raw in raws:
+        _read_id(source, raw, result)
+        try:
+            listing = source.normalize(raw)
+        except Exception as error:  # a malformed job (or adapter bug) skips only this job
+            log.warning("skipped a job from %s: %s: %s", source.label, type(error).__name__, error)
+            result.skipped += 1
+            continue
+        result.listings.append(listing)
+        reason = reject_reason(listing, query.keywords, search, now)
+        if reason:
+            result.rejected[reason] += 1
+        else:
+            result.matched.append(listing)
+    return result
+
+
+def _read_id(source: JobSource, raw: RawJob, result: BoardResult) -> None:
+    try:
+        result.seen_ids.add(source.external_id(raw))
+    except Exception:
+        result.unknown_ids += 1
+
+
 def collect(
     sources: list[JobSource],
     query: SearchQuery,
@@ -63,39 +124,14 @@ def collect(
 ) -> IngestReport:
     """Fetch, normalize and filter every source. `on_result` is called after each board, so the
     CLI can show progress."""
-    jobs: list[Job] = []
+    jobs: list[Listing] = []
     results: list[BoardResult] = []
     rejected: Counter[str] = Counter()
 
     for source in sources:
-        result = BoardResult(label=source.label)
-        try:
-            raws = source.fetch(query)
-        except SourceError as error:
-            result.error = str(error)
-            raws = []
-        except Exception as error:  # a bug in one adapter must not stop the others
-            log.exception("unexpected error fetching %s", source.label)
-            result.error = f"unexpected {type(error).__name__}: {error}"
-            raws = []
-
-        result.fetched = len(raws)
-        for raw in raws:
-            try:
-                job = source.normalize(raw)
-            except Exception as error:  # a malformed job (or adapter bug) skips only this job
-                log.warning(
-                    "skipped a job from %s: %s: %s", source.label, type(error).__name__, error
-                )
-                result.skipped += 1
-                continue
-            reason = reject_reason(job, query.keywords, search, now)
-            if reason:
-                rejected[reason] += 1
-            else:
-                jobs.append(job)
-                result.kept += 1
-
+        result = process_board(source, query, search, now)
+        jobs += result.matched
+        rejected += result.rejected
         results.append(result)
         if on_result:
             on_result(result)
