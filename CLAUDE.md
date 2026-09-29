@@ -11,7 +11,7 @@ newest first with a High/Medium/Low priority from the match score, and each link
 Read the relevant section before working on anything.
 
 ## Current stage
-**Stage 2 — First job sources (done).** Greenhouse/Lever/Ashby adapters, `PoliteHttp`, search filters (keywords, keyword groups, location/remote, job type, age), `app.ingest --dry-run` CLI, starter lists in `data/companies.yaml` and `data/keyword_groups.yaml`, and ADR 0006 are in place. LLM job-type classification and LLM-suggested similar listings are noted as Stage 7 follow-ups in `spec.md`; Stage 3 adds the per-dashboard "Include similar listings" toggle and comma-separated keywords. Next: Stage 3 — Persistence & dedupe.
+**Stage 3 — Persistence & dedupe (done).** SQLite at `data/private/auto_job.db` with Alembic migrations (auto-applied by the CLIs), tables Job / JobSourceLink / Dashboard / DashboardJob / SourceRun, idempotent per-board ingest with cross-source dedupe on a canonical key, per-link closing that follows FR-7, the `app.dashboards` CLI, `app.ingest --dashboard`, and ADRs 0007–0009 are in place. The Stage 2 Pydantic `Job` is now `Listing` (one source's copy); `app.models.Job` is the canonical job. Next: Stage 4 — Match scoring.
 Update this line when a stage is finished.
 
 ## Working with me (important)
@@ -110,7 +110,10 @@ broken source must never break the whole run.
 (Fill in as they are created during Stage 0 and later.)
 - Backend: `cd codebase/backend && uv run fastapi dev app/main.py` · tests: `uv run pytest` · lint: `uv run ruff check .`
 - Resume check: `cd codebase/backend && uv run python -m app.resume check [path]` (default path from `config.yaml` → `resume_path`)
-- Job dry run: `cd codebase/backend && uv run python -m app.ingest --dry-run --keyword "<kw>" [--keyword "<kw2>"] [--no-expand] [--job-type internship]` (companies from `data/companies.yaml`, keyword groups from `data/keyword_groups.yaml`, both extended in `config.yaml`)
+- Job dry run: `cd codebase/backend && uv run python -m app.ingest --dry-run --keyword "<kw>[, <kw2>]" [--include-similar | --exact] [--job-type internship]` (companies from `data/companies.yaml`, keyword groups from `data/keyword_groups.yaml`, both extended in `config.yaml`)
+- Dashboards: `uv run python -m app.dashboards create "<name>" --keywords "<kw>, <kw2>" [--include-similar | --exact]` · `list` · `delete "<name>"`
+- Refresh a dashboard (saves jobs): `uv run python -m app.ingest --dashboard "<name>"`
+- Migrations: `uv run alembic upgrade head` · `uv run alembic downgrade -1` · new: `uv run alembic revision --autogenerate --rev-id 000N -m "..."` (CLIs upgrade automatically)
 - Frontend: `cd codebase/frontend && npm run dev` · API types: `npm run gen:api`
 - Models: `ollama pull qwen3:14b && ollama pull nomic-embed-text`
 

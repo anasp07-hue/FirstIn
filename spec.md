@@ -191,15 +191,18 @@ A *retention policy* is the set of rules for when stored data gets deleted.
 ## 5. Data model (initial)
 | Table | Fields |
 |---|---|
-| `Job` | id, canonical_key, title, company, location, remote, employment_type, seniority, salary_min, salary_max, salary_currency, description, posted_at, first_seen_at, last_seen_at, status_open |
-| `JobSourceLink` | id, job_id, source, external_id, url — unique (source, external_id) |
-| `Dashboard` | id, name, keywords_json, include_similar, filters_json, created_at, last_refreshed_at, last_viewed_at |
+| `Job` | id, canonical_key (unique), title, company, location, remote, employment_type, salary_min, salary_max, salary_currency, description, posted_at, first_seen_at, closed_at (null = open; closed when all its links are) |
+| `JobSourceLink` | id, job_id, source, board, external_id, url, first_seen_at, last_seen_at, closed_at — unique (source, external_id) |
+| `Dashboard` | id, name (unique), keywords (JSON list), include_similar, created_at, last_refreshed_at; filters_json and last_viewed_at arrive with Stages 5–6 |
 | `DashboardJob` | dashboard_id, job_id, added_at — primary key (dashboard_id, job_id), so no duplicates |
 | `MatchScore` | id, job_id, total, priority, semantic, keyword, requirements, explanation_json, resume_version, created_at |
 | `TailoredResume` | id, job_id, version, content_json, docx_path, pdf_path, coverage_before, coverage_after, provider, model, created_at |
 | `Application` | id, job_id, status, applied_at, notes, updated_at |
-| `SourceRun` | id, source, started_at, finished_at, fetched, new, updated, errors_json |
+| `SourceRun` | id, dashboard_id, source, board, started_at, finished_at, fetched, matched, skipped, new, updated, closed, reopened, error (null = success), close_skipped_reason |
 | `LLMCall` | id, purpose, provider, model, input_tokens, output_tokens, cost_usd, latency_ms, created_at |
+
+Stage 3 decisions behind these tables are in ADRs 0007–0009. `seniority` is added when a source provides it;
+the FR-7 "missed N search-API refreshes" counter is added to `JobSourceLink` in Stage 9.
 
 ## 6. API (FastAPI, JSON)
 | Method | Path | Purpose |
@@ -245,7 +248,7 @@ A *retention policy* is the set of rules for when stored data gets deleted.
   skeleton is always there. Claude never invents, reads, or writes key values: when a stage needs a key,
   Claude stops, tells me which key, why, and where to get it, and waits for me to paste it into `.env`.
   A new key added later goes into `.env.example` (and this list) in the same change.
-- `config.yaml` — global search defaults, company board lists (Greenhouse/Lever/Ashby/SmartRecruiters/Workable; a shared starter list ships in `data/companies.yaml` and `config.yaml` adds to it), keyword groups (related job-title terms searched together; a starter set ships in `data/keyword_groups.yaml` and `config.yaml` adds to it),
+- `config.yaml` — `resume_path`, `database_path` (default `data/private/auto_job.db`), global search defaults, company board lists (Greenhouse/Lever/Ashby/SmartRecruiters/Workable; a shared starter list ships in `data/companies.yaml` and `config.yaml` adds to it), keyword groups (related job-title terms searched together; a starter set ships in `data/keyword_groups.yaml` and `config.yaml` adds to it),
   enabled sources, score weights, priority thresholds, `refresh_on_start_after_hours`,
   `closed_job_retention_days`, and N for FR-7 (missed search-API refreshes before a job is closed).
 - Dashboards (name + keywords + filter overrides) are stored in the database, because they are created
@@ -391,7 +394,8 @@ Sub-steps: **4a** keywords + requirements · **4b** embeddings · **4c** evaluat
   keywords box and an 'Include similar listings' toggle (FR-5a), a jobs table per dashboard (title, company,
   location, sources, posted, score, priority badge, status dropdown, 'Open listing' link opening the original
   URL in a new tab) sorted newest first by default, a priority filter (High/Medium/Low) plus other filters
-  and sorting synced to the URL, a job detail page with sanitized description and score breakdown, and a
+  and sorting synced to the URL, a job detail page with the description rendered as plain text (it can contain literal `<script>` text;
+  never `dangerouslySetInnerHTML` or raw-HTML markdown) and score breakdown, and a
   stats overview page. Handle loading, empty, and error states; keyboard accessible; light/dark. Explain the
   data flow from database to UI."
 - **Done when:** I can create two dashboards, browse each newest-first, filter by priority, open listings,
