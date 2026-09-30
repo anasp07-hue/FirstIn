@@ -156,3 +156,6 @@ Built-ins also used: `/code-review`, `/security-review`, `/simplify`, `claude-ap
   spec §8 in the same change.
 - Per stage: branch `stage-N-name` → tests → `/code-review` → commit → PR → merge.
 - Small, focused commits.
+- **No Claude attribution anywhere.** Never add `Co-Authored-By: Claude ...` trailers to commits, or
+  "Generated with Claude Code" / "Created with Claude Code" lines to PR descriptions, issues, comments,
+  docs, or code.
