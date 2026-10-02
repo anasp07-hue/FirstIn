@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from app.sources.job_type import JobType
 
@@ -95,6 +95,67 @@ class KeywordGroups(BaseModel):
     _check = field_validator("groups")(_check_keyword_groups)
 
 
+class ScoreWeights(BaseModel):
+    """How much each component counts toward the 0-100 match score (spec FR-10).
+
+    Only the ratios matter: a component that couldn't be computed (no embeddings yet, a job
+    with no stated requirements) is left out and the others are rescaled to fill its share.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    semantic: float = Field(default=0.2, ge=0)
+    keyword: float = Field(default=0.2, ge=0)
+    requirements: float = Field(default=0.6, ge=0)
+
+
+class PriorityThresholds(BaseModel):
+    """Lowest total score for each priority (FR-13a). Below `medium` is Low."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    high: int = Field(default=65, ge=1, le=100)
+    medium: int = Field(default=55, ge=0, le=99)
+
+    @model_validator(mode="after")
+    def _high_above_medium(self) -> "PriorityThresholds":
+        if self.high <= self.medium:
+            raise ValueError(f"high ({self.high}) must be above medium ({self.medium})")
+        return self
+
+
+class ScoringConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    weights: ScoreWeights = ScoreWeights()
+    priority_thresholds: PriorityThresholds = PriorityThresholds()
+    # Within keyword coverage: how much required skills count versus nice-to-have ones.
+    required_skill_share: float = Field(default=0.75, ge=0, le=1)
+    # Shared starter skills dictionary, committed to the repo. Your own extras go in `extra_skills`.
+    skills_file: Path = Path("data/skills.yaml")
+    # Extra skills, added to the dictionary. Format: `Name: [alias, alias]`.
+    extra_skills: dict[str, list[str]] = {}
+    # Ollama model for the semantic component. Embeddings always stay local (ADR 0003).
+    embed_model: str = "nomic-embed-text"
+    # Cosine similarity is rescaled to 0-1: at or below `floor` scores 0, at or above `ceiling` 1.
+    # nomic-embed-text rarely goes below ~0.4 or above ~0.8 for resume-vs-job text; 4c tunes these.
+    similarity_floor: float = Field(default=0.40, ge=0, lt=1)
+    similarity_ceiling: float = Field(default=0.80, gt=0, le=1)
+
+    @model_validator(mode="after")
+    def _ceiling_above_floor(self) -> "ScoringConfig":
+        if self.similarity_ceiling <= self.similarity_floor:
+            raise ValueError("similarity_ceiling must be above similarity_floor")
+        return self
+
+    @model_validator(mode="after")
+    def _some_weight(self) -> "ScoringConfig":
+        w = self.weights
+        if w.semantic + w.keyword + w.requirements <= 0:
+            raise ValueError("weights: at least one weight must be above 0")
+        return self
+
+
 class AppConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -110,6 +171,9 @@ class AppConfig(BaseModel):
     keyword_groups_file: Path | None = Path("data/keyword_groups.yaml")
     # Your own extra groups, added to keyword_groups_file's.
     keyword_groups: list[list[str]] = []
+    scoring: ScoringConfig = ScoringConfig()
+    # Your hand-labelled jobs for checking score quality (Stage 4c). Personal, so it stays private.
+    labels_path: Path = Path("data/private/labels.yaml")
 
     _check_groups = field_validator("keyword_groups")(_check_keyword_groups)
 
@@ -155,10 +219,12 @@ def load_config(root: Path = REPO_ROOT) -> AppConfig:
         raise ConfigError(_validation_message(path, error, AppConfig)) from None
     config.resume_path = _resolve(config.resume_path, root)
     config.database_path = _resolve(config.database_path, root)
+    config.labels_path = _resolve(config.labels_path, root)
     if config.companies_file is not None:
         config.companies_file = _resolve(config.companies_file, root)
     if config.keyword_groups_file is not None:
         config.keyword_groups_file = _resolve(config.keyword_groups_file, root)
+    config.scoring.skills_file = _resolve(config.scoring.skills_file, root)
     return config
 
 

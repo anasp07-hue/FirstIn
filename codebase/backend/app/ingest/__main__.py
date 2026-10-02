@@ -34,6 +34,8 @@ from app.db import open_database
 from app.ingest.filters import expand_keywords
 from app.ingest.refresh import BoardOutcome, RefreshReport, refresh_dashboard
 from app.ingest.run import BoardResult, IngestReport, build_sources, collect
+from app.resume.errors import ResumeError
+from app.scoring.service import describe_run, load_context, score_all
 from app.sources.base import JobSource, Listing, SearchQuery
 from app.sources.http import PoliteHttp, make_client
 from app.sources.job_type import JOB_TYPES
@@ -162,6 +164,16 @@ def print_refresh_summary(report: RefreshReport, out: TextIO) -> None:
         print(_refresh_line(outcome), file=out)
 
 
+def score_new_jobs(engine: Engine, config: AppConfig, out: TextIO) -> None:
+    """Score what the refresh stored (FR-9). A missing resume skips scoring; it isn't a failure."""
+    try:
+        run = score_all(engine, load_context(config))
+    except (ConfigError, ResumeError) as error:
+        print(f"\nNot scoring jobs: {error}", file=out)
+        return
+    print(f"\n{describe_run(run)}", file=out)
+
+
 def refresh(
     name: str,
     engine: Engine,
@@ -169,6 +181,7 @@ def refresh(
     groups: list[list[str]],
     search: SearchDefaults,
     out: TextIO = sys.stdout,
+    config: AppConfig | None = None,
 ) -> int:
     if not sources:
         print(
@@ -191,6 +204,8 @@ def refresh(
     )
     print(f"Searched job titles for: {', '.join(report.keywords)}", file=out)
     print_refresh_summary(report, out)
+    if config is not None:
+        score_new_jobs(engine, config, out)
     return EXIT_OK if report.boards_ok else EXIT_FAILED
 
 
@@ -243,7 +258,7 @@ def main(argv: list[str] | None = None) -> int:
             )
         try:
             engine = open_database(config.database_path)
-            return refresh(args.dashboard, engine, sources, groups, search)
+            return refresh(args.dashboard, engine, sources, groups, search, config=config)
         except DashboardError as error:
             print(error, file=sys.stderr)
             return EXIT_FAILED

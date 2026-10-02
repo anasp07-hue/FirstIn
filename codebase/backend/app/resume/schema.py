@@ -72,6 +72,26 @@ class Project(StrictModel):
     bullets: list[NonEmptyStr] = Field(default_factory=list)
 
 
+class ApplicationInfo(StrictModel):
+    """Facts about you that job listings ask about (spec FR-1a). Everything is optional.
+
+    Scoring reads these for the work-authorization and location checks; a blank means
+    "unknown", which scores neutrally instead of counting against the job.
+    """
+
+    # Free text, as you'd answer a form: "US citizen", "F-1 OPT", "Permanent resident".
+    work_authorization: NonEmptyStr | None = None
+    # Countries where you can work without employer sponsorship, e.g. ["US"].
+    authorized_countries: list[NonEmptyStr] = Field(default_factory=list)
+    needs_sponsorship: bool | None = None
+    open_to_remote: bool | None = None
+    willing_to_relocate: bool | None = None
+    preferred_locations: list[NonEmptyStr] = Field(default_factory=list)
+    earliest_start: NonEmptyStr | None = None
+    # Your own answers to standard form questions, e.g. {"How did you hear about us?": "A friend"}.
+    answers: dict[NonEmptyStr, NonEmptyStr] = Field(default_factory=dict)
+
+
 class MasterResume(StrictModel):
     contact: Contact
     summary: NonEmptyStr | None = None
@@ -82,3 +102,4 @@ class MasterResume(StrictModel):
     # Free-form categories chosen by the user, e.g. {"languages": ["Python", "SQL"]}.
     skills: dict[NonEmptyStr, list[NonEmptyStr]] = Field(default_factory=dict)
     certifications: list[NonEmptyStr] = Field(default_factory=list)
+    application_info: ApplicationInfo | None = None

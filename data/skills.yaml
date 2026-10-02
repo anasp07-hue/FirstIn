@@ -1,0 +1,171 @@
+# Skills dictionary for match scoring (Stage 4). Each entry is `Canonical name: [aliases]`.
+# The canonical name is always matched too (case-insensitive, whole words). Use the long form
+# `Name: {aliases: [...], exact_case: [...]}` for words that are also plain English, so "Go" only
+# matches the capitalised word (never "go ahead") and "Rust" is not "rust".
+# Your own extras go in config.yaml under scoring.extra_skills.
+
+# Languages
+Python: [python3]
+JavaScript: [js, ecmascript, es6]
+TypeScript: [ts]
+Java: {aliases: [], exact_case: [Java]}
+C++: [cpp]
+C#: [csharp, c sharp]
+C: [c programming, c language, c/c++]
+Go: {aliases: [golang], exact_case: [Go]}
+Rust: {aliases: [], exact_case: [Rust]}
+Ruby: {aliases: [], exact_case: [Ruby]}
+PHP: []
+Swift: {aliases: [], exact_case: [Swift]}
+Kotlin: []
+Scala: {aliases: [], exact_case: [Scala]}
+R: [r programming, rstudio]
+MATLAB: []
+SQL: [t-sql, pl/sql, plsql]
+Bash: [shell scripting, shell script]
+Perl: {aliases: [], exact_case: [Perl]}
+Dart: {aliases: [], exact_case: [Dart]}
+Objective-C: [objc]
+Julia: {aliases: [], exact_case: [Julia]}
+HTML: [html5]
+CSS: [css3]
+SAS: {aliases: [], exact_case: [SAS]}
+
+# Web & frameworks
+React: [react.js, reactjs]
+Next.js: [nextjs]
+Vue: [vue.js, vuejs]
+Angular: [angularjs]
+Svelte: []
+Node.js: [node, nodejs]
+Express: [express.js, expressjs]
+Django: []
+Flask: []
+FastAPI: []
+Spring Boot: [spring framework]
+Ruby on Rails: [rails]
+.NET: [dotnet, asp.net, .net core]
+Laravel: []
+Tailwind CSS: [tailwind]
+Redux: []
+GraphQL: []
+REST APIs: [restful, rest api, restful apis, restful api]
+gRPC: []
+WebSockets: [websocket]
+jQuery: []
+Webpack: []
+
+# Data & databases
+PostgreSQL: [postgres]
+MySQL: []
+SQLite: []
+MongoDB: [mongo]
+Redis: []
+Elasticsearch: [opensearch]
+DynamoDB: []
+Cassandra: {aliases: [], exact_case: [Cassandra]}
+Snowflake: {aliases: [snowflake db, snowflake data warehouse], exact_case: [Snowflake]}
+BigQuery: []
+Redshift: []
+Databricks: []
+Apache Spark: [spark, pyspark]
+Apache Kafka: [kafka]
+Apache Airflow: [airflow]
+dbt: []
+Hadoop: []
+ETL: [elt, data pipelines, data pipeline]
+Data Warehousing: [data warehouse, data warehouses]
+Data Modeling: [data modelling]
+Tableau: []
+Power BI: [powerbi]
+Looker: []
+Excel: [microsoft excel]
+Pandas: []
+NumPy: []
+Data Visualization: [data visualisation]
+A/B Testing: [ab testing, a/b tests, experimentation]
+Statistics: [statistical analysis, statistical modeling]
+
+# Machine learning & AI
+Machine Learning: [ml]
+Deep Learning: []
+NLP: [natural language processing]
+Computer Vision: []
+LLMs: [llm, large language models, large language model]
+Generative AI: [genai, gen ai]
+PyTorch: []
+TensorFlow: []
+scikit-learn: [sklearn, scikit learn]
+Hugging Face: [huggingface]
+LangChain: []
+RAG: [retrieval augmented generation, retrieval-augmented generation]
+MLOps: []
+Reinforcement Learning: []
+Keras: []
+XGBoost: []
+Prompt Engineering: []
+
+# Cloud & infrastructure
+AWS: [amazon web services]
+Azure: [microsoft azure]
+GCP: [google cloud, google cloud platform]
+Docker: [containers, containerization, containerisation]
+Kubernetes: [k8s]
+Terraform: []
+Ansible: []
+CI/CD: [continuous integration, continuous delivery, continuous deployment, cicd]
+GitHub Actions: []
+Jenkins: []
+Linux: [unix]
+Git: {aliases: [github, gitlab, version control], exact_case: [Git]}
+Nginx: []
+Serverless: [aws lambda, lambda functions]
+Microservices: [microservice, micro-services]
+Distributed Systems: [distributed computing]
+System Design: [systems design]
+Monitoring: [observability, prometheus, grafana, datadog]
+Networking: [tcp/ip, dns]
+Cloud Computing: [cloud infrastructure, cloud platforms]
+DevOps: [site reliability, sre]
+Infrastructure as Code: [iac, cloudformation]
+
+# Mobile
+iOS: []
+Android: []
+React Native: []
+Flutter: []
+SwiftUI: []
+Jetpack Compose: []
+
+# Practices & tools
+Agile: [scrum, kanban]
+Unit Testing: [unit tests, test-driven development, tdd]
+Integration Testing: [integration tests]
+Pytest: []
+Jest: []
+Selenium: []
+Cypress: []
+Playwright: []
+Code Review: [code reviews]
+Object-Oriented Programming: [oop, object oriented programming, object-oriented design]
+Data Structures: [data structures and algorithms, algorithms]
+API Design: [api development, apis]
+Jira: []
+Figma: []
+Postman: []
+Security: [application security, cybersecurity, secure coding, owasp]
+Cryptography: []
+Embedded Systems: [firmware, rtos]
+Robotics: [ros]
+Unity: {aliases: [], exact_case: [Unity]}
+Blockchain: [solidity, smart contracts]
+
+# Business & soft skills
+Communication: [written communication, verbal communication, communication skills]
+Collaboration: [teamwork, cross-functional]
+Leadership: [mentoring, team lead]
+Problem Solving: [problem-solving, analytical skills]
+Project Management: [program management]
+Product Management: [product roadmap]
+Stakeholder Management: [stakeholders]
+Customer Support: [customer service]

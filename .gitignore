@@ -37,3 +37,8 @@ node_modules
 
 # macOS
 .DS_Store
+.Rhistory
+
+# Local code-review notes
+code-reviews/
+labels.yaml*

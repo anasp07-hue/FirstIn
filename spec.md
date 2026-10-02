@@ -11,8 +11,10 @@ it in, one stage at a time, with a ready-to-paste prompt and acceptance criteria
 A local tool that collects job listings from public job-board APIs and feeds, scores how well each fits
 the user, and **tells the user how to tailor their resume** for each listing. If the user wants, it can also
 **auto-tailor** the resume with the local model (Qwen). Jobs are grouped into **dashboards**, one per
-keyword search the user creates. Every job links to its original listing. **The tool never applies to
-anything.** The user applies manually and tracks status in the dashboard.
+keyword search the user creates. Every job links to its original listing. **The tool never submits an
+application.** The user applies manually and tracks status in the dashboard. An optional, opt-in
+**auto-fill** button (FR-24b, Stage 8.5) can pre-fill a public application form from data the app already
+holds, but the user reviews it and clicks Submit.
 
 ## 2. Goals / Non-goals
 **Goals**
@@ -27,7 +29,7 @@ anything.** The user applies manually and tracks status in the dashboard.
 - Serve as a learning project for systems design (ADRs, staged build).
 
 **Non-goals**
-- Auto-applying or submitting anything on the user's behalf.
+- Submitting an application on the user's behalf. (Opt-in form auto-fill that stops before Submit is a feature, FR-24b; see ADR 0010.)
 - Scraping LinkedIn, Handshake, Indeed, Glassdoor, or any site that needs a login or forbids automated access.
 - Logging into job sites with the user's accounts or bypassing CAPTCHAs/bot protection.
 - A hosted/cloud multi-tenant service or user accounts (each person runs their own local copy).
@@ -51,6 +53,11 @@ anything.** The user applies manually and tracks status in the dashboard.
   certifications[]). It is a **career inventory**: no length limit, so it may hold more bullets and projects
   than fit on one page, and tailoring selects the most relevant ones per job.
 - **FR-2** Validate it with a Pydantic schema; clear errors on invalid fields.
+- **FR-1a** Optional `application_info` block in the master resume: `work_authorization`, `authorized_countries`, `needs_sponsorship`,
+  `open_to_remote`, `willing_to_relocate`, `preferred_locations`, `earliest_start`, and optional standard
+  answers (e.g. how you heard about us). Everything is optional and sensitive items (demographics) are never
+  required. Scoring (FR-10) reads it for the work-authorization and location checks; a missing value counts
+  as "unknown" and is neutral. Auto-fill (FR-24b) reads it too. It lives in the resume file, not `config.yaml`.
 - **FR-2a** Import: convert an existing PDF/DOCX resume into that YAML (text extraction + LLM-assisted
   structuring), then show it for review and correction before saving. The YAML stays the source of truth.
 - **FR-2d** Build from scratch: a Profile page where the user writes free-form notes about their experience and
@@ -121,7 +128,7 @@ anything.** The user applies manually and tracks status in the dashboard.
 - **FR-12** Re-score all jobs when the master resume or weights change.
 - **FR-13** A small hand-labeled evaluation set (~30 jobs rated good/ok/bad) to check score quality.
 - **FR-13a** **Priority** is derived from the total score in three levels: **High**, **Medium**, **Low**.
-  The thresholds live in config (default: High ≥ 75, Medium 50–74, Low < 50). Priority is recalculated
+  The thresholds live in config (default: High ≥ 65, Medium 55–64, Low < 55; tuned in Stage 4c, see ADR 0011). Priority is recalculated
   whenever the score changes.
 
 ### 4.4 Resume tailoring
@@ -170,6 +177,13 @@ clicks the button.
 - **FR-23** Job detail page: full description, score breakdown and explanation, **tailoring guide**,
   auto-tailor button, versions, notes.
 - **FR-24** Status workflow: new → saved → applied → interviewing → offer | rejected | archived; applied date, notes.
+- **FR-24a** Never-submit rule: the app never clicks Submit/Apply for the user, never logs into job sites, and never
+  bypasses CAPTCHAs or bot checks.
+- **FR-24b** **Auto-fill application (opt-in, Stage 8.5).** A per-job "Auto-fill application" button on the job
+  detail page. The default stays manual. It opens the public application form (Greenhouse, Lever, Ashby; no
+  login) in a visible local browser window and fills fields from the master resume, `application_info` and the
+  job's tailored resume file (upload). It never invents answers: fields it has no data for are left blank and
+  listed. It stops before Submit; the user reviews and submits. The action is logged. See ADR 0010.
 - **FR-25** Overview stats: jobs found per source/day, applications by status, average score, source health.
 
 ### 4.6 LLM providers
@@ -195,13 +209,13 @@ A *retention policy* is the set of rules for when stored data gets deleted.
 | `JobSourceLink` | id, job_id, source, board, external_id, url, first_seen_at, last_seen_at, closed_at — unique (source, external_id) |
 | `Dashboard` | id, name (unique), keywords (JSON list), include_similar, created_at, last_refreshed_at; filters_json and last_viewed_at arrive with Stages 5–6 |
 | `DashboardJob` | dashboard_id, job_id, added_at — primary key (dashboard_id, job_id), so no duplicates |
-| `MatchScore` | id, job_id, total, priority, semantic, keyword, requirements, explanation_json, resume_version, created_at |
+| `MatchScore` | id, job_id (unique: one current score per job), total (0–100 int), priority, semantic, keyword, requirements (components 0–1, null = not computable), explanation_json, resume_version, config_version, job_version (what it was computed from; any change makes it stale, FR-12), scored_at |
 | `TailoredResume` | id, job_id, version, content_json, docx_path, pdf_path, coverage_before, coverage_after, provider, model, created_at |
 | `Application` | id, job_id, status, applied_at, notes, updated_at |
 | `SourceRun` | id, dashboard_id, source, board, started_at, finished_at, fetched, matched, skipped, new, updated, closed, reopened, error (null = success), close_skipped_reason |
 | `LLMCall` | id, purpose, provider, model, input_tokens, output_tokens, cost_usd, latency_ms, created_at |
 
-Stage 3 decisions behind these tables are in ADRs 0007–0009. `seniority` is added when a source provides it;
+Stage 3 decisions behind these tables are in ADRs 0007–0009; the score formula is in ADR 0011. `seniority` is added when a source provides it;
 the FR-7 "missed N search-API refreshes" counter is added to `JobSourceLink` in Stage 9.
 
 ## 6. API (FastAPI, JSON)
@@ -218,6 +232,7 @@ the FR-7 "missed N search-API refreshes" counter is added to `JobSourceLink` in 
 | GET | `/jobs/{id}/tailoring-guide` | Tailoring guide (no LLM) |
 | POST | `/jobs/{id}/tailoring-guide/explain` | Optional LLM-written suggestions |
 | POST | `/jobs/{id}/tailor` | Auto-tailor: generate a tailored resume |
+| POST | `/jobs/{id}/autofill` | Opt-in: open the application form locally and fill it; never submits (Stage 8.5) |
 | GET | `/jobs/{id}/resumes` | List tailored versions |
 | GET | `/resumes/{id}/download?format=pdf\|docx` | Download a tailored resume |
 | POST | `/ingest/run?source=` | Run ingest now |
@@ -249,7 +264,7 @@ the FR-7 "missed N search-API refreshes" counter is added to `JobSourceLink` in 
   Claude stops, tells me which key, why, and where to get it, and waits for me to paste it into `.env`.
   A new key added later goes into `.env.example` (and this list) in the same change.
 - `config.yaml` — `resume_path`, `database_path` (default `data/private/auto_job.db`), global search defaults, company board lists (Greenhouse/Lever/Ashby/SmartRecruiters/Workable; a shared starter list ships in `data/companies.yaml` and `config.yaml` adds to it), keyword groups (related job-title terms searched together; a starter set ships in `data/keyword_groups.yaml` and `config.yaml` adds to it),
-  enabled sources, score weights, priority thresholds, `refresh_on_start_after_hours`,
+  enabled sources, `scoring` (weights and priority thresholds; a committed `config.example.yaml` shows the shape), `refresh_on_start_after_hours`,
   `closed_job_retention_days`, and N for FR-7 (missed search-API refreshes before a job is closed).
 - Dashboards (name + keywords + filter overrides) are stored in the database, because they are created
   and edited from the UI.
@@ -441,6 +456,18 @@ check · **8d** rendering · **8e** dashboard integration.
 - **Done when:** every job shows a useful tailoring guide; tailored PDFs pass a manual ATS check
   (copy-pasted text is clean); the automated ATS check passes on the 10 fixtures; zero fabrication on the
   10 fixtures; keyword coverage improves.
+
+## Stage 8.5 — Auto-fill application (opt-in)
+Not built before Stage 8: it needs the dashboard (Stage 6) and the tailored resume files (Stage 8).
+- **Learn:** browser automation, human-in-the-loop design, least privilege, form-field mapping.
+- **Prompt:** "Stage 8.5 of spec.md. Read spec FR-24a/24b and ADR 0010. Build `codebase/backend/app/autofill/`
+  and an 'Auto-fill application' button on the job detail page. Map Greenhouse/Lever/Ashby form fields to the
+  master resume, `application_info` and the tailored resume file; open a visible local browser (Playwright),
+  fill, and stop before Submit. Unknown or sensitive fields stay blank and are listed. No login, no CAPTCHA
+  handling, no submit click, enforced in code and tested on saved form fixtures (no live HTTP). Add
+  POST /jobs/{id}/autofill, a log of each use, and docs. Run the security-analyst agent on this stage."
+- **Done when:** the button fills a fixture form of each ATS with correct values; nothing is ever submitted
+  (a test asserts no submit click); blank-and-listed works for unknown fields; security review has no high findings.
 
 ## Stage 9 — More sources
 Sub-steps: **9a** SmartRecruiters + Workable · **9b** search APIs (Adzuna, USAJOBS, The Muse, Jooble) ·

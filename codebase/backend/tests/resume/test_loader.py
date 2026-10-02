@@ -120,3 +120,29 @@ def test_blank_required_field_says_fill_it_in() -> None:
     errors = errors_for("blank_field.yaml")
     assert "is empty" in errors["contact.email"]
     assert "quotes" not in errors["contact.email"]
+
+
+def test_example_application_info_is_read() -> None:
+    info = load_resume(EXAMPLE).application_info
+    assert info is not None
+    assert info.authorized_countries == ["US"]
+    assert info.needs_sponsorship is False
+    assert info.answers["How did you hear about us?"] == "Company careers page"
+
+
+def test_application_info_is_optional(tmp_path: Path) -> None:
+    text = "\n".join(
+        line for line in EXAMPLE.read_text().split("\napplication_info:")[0].splitlines()
+    )
+    path = tmp_path / "resume.yaml"
+    path.write_text(text)
+    assert load_resume(path).application_info is None
+
+
+def test_application_info_rejects_unknown_keys_with_the_field_named(tmp_path: Path) -> None:
+    base = EXAMPLE.read_text().split("\napplication_info:")[0]
+    path = tmp_path / "resume.yaml"
+    path.write_text(base + "\napplication_info:\n  needs_sponsership: true\n")
+    with pytest.raises(ResumeValidationError) as caught:
+        load_resume(path)
+    assert "application_info.needs_sponsership" in {e.loc for e in caught.value.errors}
