@@ -172,6 +172,8 @@ class AppConfig(BaseModel):
     # Your own extra groups, added to keyword_groups_file's.
     keyword_groups: list[list[str]] = []
     scoring: ScoringConfig = ScoringConfig()
+    # Your hand-labelled jobs for checking score quality (Stage 4c). Personal, so it stays private.
+    labels_path: Path = Path("data/private/labels.yaml")
 
     _check_groups = field_validator("keyword_groups")(_check_keyword_groups)
 
@@ -217,6 +219,7 @@ def load_config(root: Path = REPO_ROOT) -> AppConfig:
         raise ConfigError(_validation_message(path, error, AppConfig)) from None
     config.resume_path = _resolve(config.resume_path, root)
     config.database_path = _resolve(config.database_path, root)
+    config.labels_path = _resolve(config.labels_path, root)
     if config.companies_file is not None:
         config.companies_file = _resolve(config.companies_file, root)
     if config.keyword_groups_file is not None:
