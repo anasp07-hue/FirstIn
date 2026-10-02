@@ -5,6 +5,7 @@ import pytest
 from app.scoring.requirements import (
     build_candidate,
     check_degree,
+    check_job_type,
     check_location,
     check_seniority,
     check_work_authorization,
@@ -344,3 +345,27 @@ def test_citizenship_wording_that_welcomes_others_is_not_a_restriction() -> None
     assert auth("Open to non-U.S. citizens.", work_authorization="F-1 OPT").status == "n/a"
     assert auth("We focus citizen engagement.", work_authorization="F-1 OPT").status == "n/a"
     assert auth("Must be a U.S. citizen.", work_authorization="F-1 OPT").status == "fail"
+
+
+def wants(*job_types: str):  # type: ignore[no-untyped-def]
+    return build_candidate(make_resume(), [], TODAY, list(job_types))
+
+
+def test_job_type_does_not_apply_without_a_preference() -> None:
+    check = check_job_type(make_job(employment_type="full-time"), wants())
+    assert (check.status, check.fit) == ("n/a", None)
+
+
+def test_job_type_matches_and_mismatches() -> None:
+    intern = make_job(employment_type="internship")
+    full = make_job(employment_type="full-time")
+    assert check_job_type(intern, wants("internship")).fit == 1.0
+    assert check_job_type(full, wants("internship")).fit == 0.0
+    assert check_job_type(full, wants("internship", "full-time")).fit == 1.0
+
+
+def test_an_undecided_job_type_counts_as_full_time() -> None:
+    job = make_job(employment_type=None)
+    assert check_job_type(job, wants("full-time")).fit == 1.0
+    missed = check_job_type(job, wants("internship"))
+    assert missed.fit == 0.0 and "assumed" in missed.detail

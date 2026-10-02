@@ -40,6 +40,7 @@ def build_context(
     search_locations: list[str],
     today: date,
     embedder: Embedder | None = None,
+    job_types: list[str] | None = None,
 ) -> ScoringContext:
     # `today` is deliberately not in either version: years of experience drift by a day at a time,
     # and re-scoring everything daily would be noise. Run `rescore --force` after a long gap.
@@ -47,7 +48,7 @@ def build_context(
         config=config,
         matcher=matcher,
         have=resume_skills(resume, matcher),
-        candidate=build_candidate(resume, search_locations, today),
+        candidate=build_candidate(resume, search_locations, today, job_types),
         resume_version=_digest(resume.model_dump(mode="json")),
         resume_text=resume_text(resume),
         embedder=embedder,
@@ -56,6 +57,7 @@ def build_context(
                 "scoring": config.model_dump(mode="json", exclude={"skills_file"}),
                 "dictionary": sorted((skill.name, skill.signature) for skill in matcher.skills),
                 "locations": search_locations,
+                "job_types": sorted(job_types or []),
             }
         ),
     )

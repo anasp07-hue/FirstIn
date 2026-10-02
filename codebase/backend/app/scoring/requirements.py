@@ -1,4 +1,4 @@
-"""Hard-requirement checks: years, degree, location/remote, work authorization, seniority.
+"""Hard-requirement checks: years, degree, location/remote, work authorization, seniority, job type.
 
 Each check compares what the listing asks for with what the master resume says and returns a
 `Check` with a 0-1 fit. When the listing doesn't ask, or the resume doesn't say, the check is
@@ -41,6 +41,7 @@ class Candidate:
     info: ApplicationInfo | None
     is_student: bool
     preferred_locations: list[str] = field(default_factory=list)
+    job_types: list[str] = field(default_factory=list)  # types you're looking for; empty = any
 
 
 def years_of_experience(resume: MasterResume, today: date) -> float:
@@ -84,7 +85,12 @@ def degree_level_of(degree: str) -> int:
     return 0
 
 
-def build_candidate(resume: MasterResume, search_locations: list[str], today: date) -> Candidate:
+def build_candidate(
+    resume: MasterResume,
+    search_locations: list[str],
+    today: date,
+    job_types: list[str] | None = None,
+) -> Candidate:
     done = pending = 0
     for entry in resume.education:
         level = degree_level_of(entry.degree)
@@ -102,6 +108,7 @@ def build_candidate(resume: MasterResume, search_locations: list[str], today: da
         info=info,
         is_student=pending > 0,
         preferred_locations=list(dict.fromkeys(places)),
+        job_types=list(job_types or []),
     )
 
 
@@ -407,6 +414,27 @@ def _names(levels: set[int]) -> str:
     return " or ".join(LEVELS[level] for level in sorted(levels))
 
 
+# --- job type --------------------------------------------------------------------------------
+
+
+def check_job_type(job: Job, candidate: Candidate) -> Check:
+    """Is this the kind of job (internship, full-time, ...) the search is for?
+
+    Without `search.job_types` there is no preference, so the check doesn't apply. A job whose
+    type can't be told counts as full-time, the same assumption the search filter makes.
+    """
+    if not candidate.job_types:
+        return Check(name="job type", status="n/a", fit=None, detail="no job type preference set")
+    kind = job.employment_type or "full-time"
+    stated = "" if job.employment_type else " (assumed: not stated)"
+    wanted = ", ".join(candidate.job_types)
+    if kind in candidate.job_types:
+        return Check(name="job type", status="pass", fit=1.0, detail=f"{kind}{stated}: wanted")
+    return Check(
+        name="job type", status="fail", fit=0.0, detail=f"{kind}{stated}; you want {wanted}"
+    )
+
+
 # --- all together ----------------------------------------------------------------------------
 
 
@@ -417,6 +445,7 @@ def run_checks(job: Job, candidate: Candidate) -> list[Check]:
         check_location(job, candidate),
         check_work_authorization(job, candidate),
         check_seniority(job, candidate),
+        check_job_type(job, candidate),
     ]
 
 

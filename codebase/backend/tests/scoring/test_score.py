@@ -122,6 +122,7 @@ def test_the_explanation_names_unknowns_and_the_weights_used() -> None:
         "location",
         "work authorization",
         "seniority",
+        "job type",
     }
 
 

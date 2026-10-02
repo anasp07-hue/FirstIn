@@ -12,7 +12,7 @@ newest first with a High/Medium/Low priority from the match score, and each link
 Read the relevant section before working on anything.
 
 ## Current stage
-**Stage 4b — Embeddings (done); 4c evaluation/tuning next.** 4a scoring (`app/scoring/`: skills dictionary, keyword coverage, five hard-requirement checks, `MatchScore`, priority from `config.yaml`) now has the semantic term: `app/scoring/embeddings.py` embeds the resume and each job with `nomic-embed-text` via Ollama behind an `Embedder` protocol, caches vectors in the `embedding` table (migration 0003), and rescales cosine similarity to 0-1 with `scoring.similarity_floor/ceiling`. If Ollama is down, scoring continues without the semantic part and redoes it later. ADR 0012 (embeddings) and draft ADR 0011 (formula, finalised in 4c). ADR 0010 (opt-in auto-fill) is built in Stage 8.5. Stage 3 (persistence, dedupe, dashboards) is done.
+**Stage 4b — Embeddings (done); 4c evaluation/tuning next.** 4a scoring (`app/scoring/`: skills dictionary, keyword coverage, six hard-requirement checks, `MatchScore`, priority from `config.yaml`) now has the semantic term: `app/scoring/embeddings.py` embeds the resume and each job with `nomic-embed-text` via Ollama behind an `Embedder` protocol, caches vectors in the `embedding` table (migration 0003), and rescales cosine similarity to 0-1 with `scoring.similarity_floor/ceiling`. If Ollama is down, scoring continues without the semantic part and redoes it later. ADR 0012 (embeddings) and draft ADR 0011 (formula, finalised in 4c). ADR 0010 (opt-in auto-fill) is built in Stage 8.5. Stage 3 (persistence, dedupe, dashboards) is done.
 Update this line when a stage is finished.
 
 ## Polish list (do after the first full build, before Stage 12)

@@ -17,7 +17,7 @@ locally and for free, recomputed when the resume or weights change.
 - **keyword** (0-1): `required_share × required coverage + (1 − required_share) × nice-to-have coverage`
   (default 0.75). Skills come from a curated dictionary (`data/skills.yaml`, aliases such as JS → JavaScript)
   and section detection (requirements vs preferred vs benefits/about-us, plus "a plus"-style cues).
-- **requirements** (0-1): five checks (years, degree, location/remote, work authorization, seniority), each
+- **requirements** (0-1): six checks (years, degree, location/remote, work authorization, seniority, job type), each
   0-1 or *unknown*. The result is `0.5 × mean + 0.5 × worst`, so one clear miss (say "no sponsorship" when
   you need it) is not averaged away.
 - **Unknown is neutral.** A check the listing doesn't ask, or the resume doesn't answer, carries no fit. A

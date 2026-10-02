@@ -63,6 +63,7 @@ def load_context(config: AppConfig, today: date | None = None) -> ScoringContext
         config.search.locations,
         today or date.today(),
         embedder=OllamaEmbedder(config.scoring.embed_model),
+        job_types=list(config.search.job_types),
     )
 
 

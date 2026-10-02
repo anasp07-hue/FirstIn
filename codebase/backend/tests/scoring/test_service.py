@@ -110,3 +110,10 @@ def test_closed_jobs_are_scored_too(session: Session, closed: bool) -> None:
     )
     session.commit()
     assert score_jobs(session, make_ctx(), now=NOW).scored == 1
+
+
+def test_changing_the_wanted_job_types_makes_scores_stale(session: Session) -> None:
+    add_jobs(session)
+    score_jobs(session, make_ctx(), now=NOW)
+    run = score_jobs(session, make_ctx(job_types=["internship"]), now=NOW)
+    assert run.scored == 2

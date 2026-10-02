@@ -65,6 +65,7 @@ def make_ctx(
     config: ScoringConfig | None = None,
     locations: list[str] | None = None,
     embedder: Embedder | None = None,
+    job_types: list[str] | None = None,
 ) -> ScoringContext:
     return build_context(
         resume or make_resume(),
@@ -73,4 +74,5 @@ def make_ctx(
         locations or [],
         TODAY,
         embedder,
+        job_types,
     )
