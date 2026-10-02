@@ -196,7 +196,7 @@ def test_job_types_are_read_and_checked(tmp_path: Path) -> None:
 
 def test_scoring_defaults_match_the_spec(tmp_path: Path) -> None:
     scoring = load_config(tmp_path).scoring
-    assert (scoring.priority_thresholds.high, scoring.priority_thresholds.medium) == (75, 50)
+    assert (scoring.priority_thresholds.high, scoring.priority_thresholds.medium) == (65, 55)
     assert scoring.weights.semantic + scoring.weights.keyword + scoring.weights.requirements == (
         pytest.approx(1.0)
     )
@@ -233,4 +233,4 @@ def test_example_config_loads() -> None:
     example = yaml.safe_load((REPO_ROOT / "config.example.yaml").read_text())
     from app.config import AppConfig
 
-    assert AppConfig.model_validate(example).scoring.priority_thresholds.high == 75
+    assert AppConfig.model_validate(example).scoring.priority_thresholds.high == 65

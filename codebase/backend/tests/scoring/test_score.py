@@ -6,7 +6,7 @@ from app.scoring.score import score_job
 from app.scoring.types import Priority
 from tests.scoring.helpers import make_ctx, make_job, make_resume
 
-THRESHOLDS = PriorityThresholds()  # high 75, medium 50
+THRESHOLDS = PriorityThresholds(high=75, medium=50)  # pinned: the defaults get tuned
 
 
 @pytest.mark.parametrize(

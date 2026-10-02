@@ -128,7 +128,7 @@ holds, but the user reviews it and clicks Submit.
 - **FR-12** Re-score all jobs when the master resume or weights change.
 - **FR-13** A small hand-labeled evaluation set (~30 jobs rated good/ok/bad) to check score quality.
 - **FR-13a** **Priority** is derived from the total score in three levels: **High**, **Medium**, **Low**.
-  The thresholds live in config (default: High ≥ 75, Medium 50–74, Low < 50). Priority is recalculated
+  The thresholds live in config (default: High ≥ 65, Medium 55–64, Low < 55; tuned in Stage 4c, see ADR 0011). Priority is recalculated
   whenever the score changes.
 
 ### 4.4 Resume tailoring

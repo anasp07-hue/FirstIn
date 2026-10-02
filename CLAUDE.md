@@ -12,7 +12,7 @@ newest first with a High/Medium/Low priority from the match score, and each link
 Read the relevant section before working on anything.
 
 ## Current stage
-**Stage 4b — Embeddings (done); 4c evaluation/tuning next.** 4a scoring (`app/scoring/`: skills dictionary, keyword coverage, six hard-requirement checks, `MatchScore`, priority from `config.yaml`) now has the semantic term: `app/scoring/embeddings.py` embeds the resume and each job with `nomic-embed-text` via Ollama behind an `Embedder` protocol, caches vectors in the `embedding` table (migration 0003), and rescales cosine similarity to 0-1 with `scoring.similarity_floor/ceiling`. If Ollama is down, scoring continues without the semantic part and redoes it later. ADR 0012 (embeddings) and draft ADR 0011 (formula, finalised in 4c). ADR 0010 (opt-in auto-fill) is built in Stage 8.5. Stage 3 (persistence, dedupe, dashboards) is done.
+**Stage 4 — Match scoring (done: 4a rules, 4b embeddings, 4c evaluation/tuning); Stage 5 (API) next.** `app/scoring/` extracts skills (`data/skills.yaml`), computes keyword coverage, six hard-requirement checks (incl. job type vs `search.job_types`) and a semantic score (`nomic-embed-text` via Ollama behind an `Embedder`, cached in the `embedding` table), stores a `MatchScore` and a priority. 4c: `label-sheet` / `evaluate` / `tune` check scores against your labels in `data/private/labels.yaml`; weights are now 0.2/0.2/0.6 and thresholds 65/55 (provisional, ADR 0011). ADR 0012 covers embeddings; ADR 0010 (opt-in auto-fill) is built in Stage 8.5.
 Update this line when a stage is finished.
 
 ## Polish list (do after the first full build, before Stage 12)
@@ -27,7 +27,8 @@ Known rough edges, not blocking. Add to this list as they come up; delete items 
 - Scoring: embeddings truncate long descriptions (no chunking), and old vectors are never pruned from the `embedding` table.
 - Scoring: `EMBED_MODEL` in spec §8 is `scoring.embed_model` in `config.yaml` for now; Stage 7 adds `.env` loading.
 - Scoring: favourite companies. A `preferred_companies` list in `config.yaml` that boosts a company's jobs (a small bonus or its own component). Only if labels show company matters; a dashboard company filter belongs to Stage 5.
-- Placeholder weights/thresholds and the similarity floor/ceiling until Stage 4c tunes them on hand-labelled jobs.
+- Scoring: weights (0.2/0.2/0.6) and thresholds (65/55) come from 28 labels; re-run `evaluate`/`tune` once there are more jobs and labels. The similarity floor/ceiling is untuned.
+- Scoring: requirements checks can't see role fit (a rejected Data Engineer Intern scores 80); consider a cap when job type fails.
 
 ## Working with me (important)
 This is also a learning project — I want to get better at building systems.

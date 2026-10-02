@@ -64,6 +64,6 @@ def test_tuning_prefers_the_current_weights_on_a_tie() -> None:
         rated(1, "good", 0, semantic=0.9, keyword=0.9, requirements=0.9),
         rated(2, "bad", 0, semantic=0.1, keyword=0.1, requirements=0.1),
     ]
-    current = ScoreWeights()  # 0.4 / 0.4 / 0.2
+    current = ScoreWeights(semantic=0.4, keyword=0.4, requirements=0.2)
     best = try_weights(jobs, weight_grid(), current)[0]
     assert (best.weights.semantic, best.weights.keyword) == (0.4, 0.4)

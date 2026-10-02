@@ -104,9 +104,9 @@ class ScoreWeights(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    semantic: float = Field(default=0.4, ge=0)
-    keyword: float = Field(default=0.4, ge=0)
-    requirements: float = Field(default=0.2, ge=0)
+    semantic: float = Field(default=0.2, ge=0)
+    keyword: float = Field(default=0.2, ge=0)
+    requirements: float = Field(default=0.6, ge=0)
 
 
 class PriorityThresholds(BaseModel):
@@ -114,8 +114,8 @@ class PriorityThresholds(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    high: int = Field(default=75, ge=1, le=100)
-    medium: int = Field(default=50, ge=0, le=99)
+    high: int = Field(default=65, ge=1, le=100)
+    medium: int = Field(default=55, ge=0, le=99)
 
     @model_validator(mode="after")
     def _high_above_medium(self) -> "PriorityThresholds":
