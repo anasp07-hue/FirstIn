@@ -26,6 +26,7 @@ Known rough edges, not blocking. Add to this list as they come up; delete items 
 - Scoring: add `application_info.acceptable_locations` (e.g. `[US]`) as a looser tier between preferred cities (1.0) and everywhere else; needs US state/city recognition. Today every non-preferred place gets the same relocation score.
 - Scoring: embeddings truncate long descriptions (no chunking), and old vectors are never pruned from the `embedding` table.
 - Scoring: `EMBED_MODEL` in spec §8 is `scoring.embed_model` in `config.yaml` for now; Stage 7 adds `.env` loading.
+- Scoring: favourite companies. A `preferred_companies` list in `config.yaml` that boosts a company's jobs (a small bonus or its own component). Only if labels show company matters; a dashboard company filter belongs to Stage 5.
 - Placeholder weights/thresholds and the similarity floor/ceiling until Stage 4c tunes them on hand-labelled jobs.
 
 ## Working with me (important)
