@@ -1,7 +1,7 @@
 # 0004. Never auto-apply or log into job sites
 
 Date: 2026-09-27
-Status: Accepted
+Status: Accepted, amended by [0010](0010-opt-in-form-autofill.md) (opt-in form auto-fill; the never-submit rule stands)
 
 ## Context
 Tools that submit applications automatically can spam employers, submit inaccurate information, break
