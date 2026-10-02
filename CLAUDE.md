@@ -134,7 +134,7 @@ broken source must never break the whole run.
 - Job dry run: `cd codebase/backend && uv run python -m app.ingest --dry-run --keyword "<kw>[, <kw2>]" [--include-similar | --exact] [--job-type internship]` (companies from `data/companies.yaml`, keyword groups from `data/keyword_groups.yaml`, both extended in `config.yaml`)
 - Dashboards: `uv run python -m app.dashboards create "<name>" --keywords "<kw>, <kw2>" [--include-similar | --exact]` · `list` · `delete "<name>"`
 - Refresh a dashboard (saves jobs, then scores them): `uv run python -m app.ingest --dashboard "<name>"`
-- Scoring (needs Ollama running for the semantic part; the first run embeds every job, later runs hit the cache): `uv run python -m app.scoring rescore [--force]` · `show <job_id>` · `top [--dashboard "<name>"] [--limit N]`
+- Scoring (needs Ollama running for the semantic part; the first run embeds every job, later runs hit the cache): `uv run python -m app.scoring rescore [--force]` · `show <job_id>` · `top [--dashboard "<name>"] [--limit N]` · `label-sheet [--count N] [--force]` · `evaluate` · `tune` (compare scores with your labels; tune only prints)
 - Migrations: `uv run alembic upgrade head` · `uv run alembic downgrade -1` · new: `uv run alembic revision --autogenerate --rev-id 000N -m "..."` (CLIs upgrade automatically)
 - Frontend: `cd codebase/frontend && npm run dev` · API types: `npm run gen:api`
 - Models: `ollama pull qwen3:14b && ollama pull nomic-embed-text`
