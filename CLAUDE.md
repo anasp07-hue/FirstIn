@@ -27,6 +27,7 @@ Known rough edges, not blocking. Add to this list as they come up; delete items 
 - Scoring: embeddings truncate long descriptions (no chunking), and old vectors are never pruned from the `embedding` table.
 - Scoring: `EMBED_MODEL` in spec §8 is `scoring.embed_model` in `config.yaml` for now; Stage 7 adds `.env` loading.
 - Scoring: favourite companies. A `preferred_companies` list in `config.yaml` that boosts a company's jobs (a small bonus or its own component). Only if labels show company matters; a dashboard company filter belongs to Stage 5.
+- Sources: the job pool is small (20 boards, about 28 open internships). Add more companies to `data/companies.yaml` (config only) and build the planned sources in Stage 9: SimplifyJobs internship lists (9d, no key) and the search APIs (9b, free keys in `.env`). Re-run `evaluate`/`tune` once the pool and the label set are bigger.
 - Scoring: weights (0.2/0.2/0.6) and thresholds (65/55) come from 28 labels; re-run `evaluate`/`tune` once there are more jobs and labels. The similarity floor/ceiling is untuned.
 - Scoring: requirements checks can't see role fit (a rejected Data Engineer Intern scores 80); consider a cap when job type fails.
 
