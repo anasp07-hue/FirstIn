@@ -2,17 +2,19 @@
 
 import io
 from datetime import UTC, datetime
+from pathlib import Path
 
 import httpx
 import pytest
 from sqlalchemy import Engine
 from sqlmodel import Session
 
-from app.config import CompanyBoards, SearchDefaults
+from app.config import AppConfig, CompanyBoards, SearchDefaults
 from app.dashboards.service import DashboardError, create_dashboard
 from app.ingest.__main__ import EXIT_FAILED, EXIT_OK, dry_run, main, refresh
 from app.ingest.run import build_sources
 from app.sources.http import PoliteHttp, make_client
+from tests.scoring.helpers import SKILLS_FILE
 from tests.sources.helpers import load_fixture
 
 NOW = datetime(2026, 9, 27, 12, 0, tzinfo=UTC)
@@ -137,3 +139,50 @@ def test_refreshing_an_unknown_dashboard_is_an_error(engine: Engine) -> None:
     sources = build_sources(CompanyBoards(greenhouse={"d": "D"}), http_for({}))
     with pytest.raises(DashboardError, match='no dashboard named "Nope"'):
         refresh("Nope", engine, sources, [], SearchDefaults(), io.StringIO())
+
+
+def test_refresh_scores_the_jobs_it_stored(engine: Engine, tmp_path: Path) -> None:
+    from sqlmodel import select
+
+    from app.models import MatchScore
+
+    resume = tmp_path / "resume.yaml"
+    resume.write_text("contact: {name: A B, email: a@b.co}\nskills: {languages: [Python]}\n")
+    config = AppConfig(resume_path=resume)
+    config.scoring.skills_file = SKILLS_FILE
+    http = http_for(
+        {"/v1/boards/discord/jobs": httpx.Response(200, json=load_fixture("greenhouse.json"))}
+    )
+    sources = build_sources(CompanyBoards(greenhouse={"discord": "Discord"}), http)
+    with Session(engine) as session:
+        create_dashboard(session, "Eng", "engineer", True, NOW)
+
+    out = io.StringIO()
+    search = SearchDefaults(max_age_days=None)
+    refresh("Eng", engine, sources, [], search, out, config=config)
+    assert "Scored 2 jobs (0 already up to date)." in out.getvalue()
+    with Session(engine) as session:
+        assert len(session.exec(select(MatchScore)).all()) == 2
+
+    out = io.StringIO()
+    refresh("Eng", engine, sources, [], search, out, config=config)
+    assert "Scored 0 jobs (2 already up to date)." in out.getvalue()
+
+
+def test_a_missing_resume_skips_scoring_without_failing_the_refresh(
+    engine: Engine, tmp_path: Path
+) -> None:
+    config = AppConfig(resume_path=tmp_path / "missing.yaml")
+    config.scoring.skills_file = SKILLS_FILE
+    http = http_for(
+        {"/v1/boards/discord/jobs": httpx.Response(200, json=load_fixture("greenhouse.json"))}
+    )
+    sources = build_sources(CompanyBoards(greenhouse={"discord": "Discord"}), http)
+    with Session(engine) as session:
+        create_dashboard(session, "Eng", "engineer", True, NOW)
+    out = io.StringIO()
+    code = refresh(
+        "Eng", engine, sources, [], SearchDefaults(max_age_days=None), out, config=config
+    )
+    assert code == EXIT_OK
+    assert "Not scoring jobs" in out.getvalue()

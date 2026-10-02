@@ -192,3 +192,45 @@ def test_job_types_are_read_and_checked(tmp_path: Path) -> None:
     (tmp_path / "config.yaml").write_text("search:\n  job_types: [fulltime]\n")
     with pytest.raises(ConfigError, match=r"search\.job_types"):
         load_config(tmp_path)
+
+
+def test_scoring_defaults_match_the_spec(tmp_path: Path) -> None:
+    scoring = load_config(tmp_path).scoring
+    assert (scoring.priority_thresholds.high, scoring.priority_thresholds.medium) == (75, 50)
+    assert scoring.weights.semantic + scoring.weights.keyword + scoring.weights.requirements == (
+        pytest.approx(1.0)
+    )
+    assert scoring.skills_file == tmp_path / "data/skills.yaml"
+
+
+def test_scoring_settings_are_read(tmp_path: Path) -> None:
+    (tmp_path / "config.yaml").write_text(
+        "scoring:\n  weights: {keyword: 1, semantic: 0, requirements: 0}\n"
+        "  priority_thresholds: {high: 80, medium: 40}\n"
+    )
+    scoring = load_config(tmp_path).scoring
+    assert scoring.weights.keyword == 1
+    assert scoring.priority_thresholds.high == 80
+
+
+def test_thresholds_out_of_order_are_a_config_error(tmp_path: Path) -> None:
+    (tmp_path / "config.yaml").write_text(
+        "scoring:\n  priority_thresholds: {high: 40, medium: 60}\n"
+    )
+    with pytest.raises(ConfigError, match="above medium"):
+        load_config(tmp_path)
+
+
+def test_negative_weight_is_a_config_error(tmp_path: Path) -> None:
+    (tmp_path / "config.yaml").write_text("scoring:\n  weights: {keyword: -1}\n")
+    with pytest.raises(ConfigError, match="scoring.weights.keyword"):
+        load_config(tmp_path)
+
+
+def test_example_config_loads() -> None:
+    from app.config import REPO_ROOT
+
+    example = yaml.safe_load((REPO_ROOT / "config.example.yaml").read_text())
+    from app.config import AppConfig
+
+    assert AppConfig.model_validate(example).scoring.priority_thresholds.high == 75

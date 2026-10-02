@@ -53,3 +53,16 @@ skills:
 
 certifications:
   - AWS Certified Cloud Practitioner (2023)
+
+# Optional. Facts that job listings ask about. Match scoring uses them for its work-authorization and
+# location checks; anything you leave out counts as "unknown" (neutral), never as a mismatch.
+application_info:
+  work_authorization: US citizen
+  authorized_countries: [US]
+  needs_sponsorship: false
+  open_to_remote: true
+  willing_to_relocate: false
+  preferred_locations: [Springfield, Chicago]
+  earliest_start: "2 weeks after an offer"
+  answers:
+    "How did you hear about us?": "Company careers page"

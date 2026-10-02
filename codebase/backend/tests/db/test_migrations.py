@@ -11,7 +11,7 @@ from sqlmodel import SQLModel
 import app.models  # noqa: F401
 from app.db import alembic_config, sqlite_url, upgrade_to_head
 
-TABLES = {"job", "job_source_link", "dashboard", "dashboard_job", "source_run"}
+TABLES = {"job", "job_source_link", "dashboard", "dashboard_job", "source_run", "match_score"}
 
 
 def _tables(path: Path) -> set[str]:
@@ -52,3 +52,10 @@ def test_migrations_match_the_models(tmp_path: Path) -> None:
             assert compare_metadata(context, SQLModel.metadata) == []
     finally:
         engine.dispose()
+
+
+def test_one_step_down_drops_only_match_scores(tmp_path: Path) -> None:
+    path = tmp_path / "auto_job.db"
+    upgrade_to_head(path)
+    command.downgrade(alembic_config(path), "-1")
+    assert _tables(path) == TABLES - {"match_score"}
