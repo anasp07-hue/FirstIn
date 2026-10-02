@@ -16,7 +16,7 @@ NICE_HEADING = re.compile(
 IGNORE_HEADING = re.compile(
     r"benefit|perk|compensation|salary|pay\b|about us|about the company|who we are|"
     r"equal opportunity|eeo|our (?:culture|values|mission|team)|why (?:join|us)|how to apply|"
-    r"what we offer|diversity|privacy|legal|about \w+$",
+    r"what we offer|diversity|privacy|legal|about (?!you\b)\w+$",
     re.IGNORECASE,
 )
 REQUIRED_HEADING = re.compile(

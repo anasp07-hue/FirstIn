@@ -89,3 +89,23 @@ def test_load_labels_reports_mistakes(tmp_path: Path) -> None:
         load_labels(write(tmp_path / "l.yaml", "maybe"))
     with pytest.raises(LabelsError, match="label-sheet"):
         load_labels(tmp_path / "missing.yaml")
+
+
+def test_load_labels_rejects_non_mapping_items(tmp_path: Path) -> None:
+    path = tmp_path / "l.yaml"
+    path.write_text("- just a string\n")
+    with pytest.raises(LabelsError, match="job_id and label"):
+        load_labels(path)
+
+
+def test_overwriting_a_sheet_keeps_a_backup_of_your_labels(
+    session: Session, tmp_path: Path
+) -> None:
+    add_scored(session, 12)
+    path = tmp_path / "labels.yaml"
+    write_sheet(session, path, 5)
+    path.write_text("# my hand-made labels\n")
+    write_sheet(session, path, 5)
+    assert (tmp_path / "labels.yaml.bak").read_text() == "# my hand-made labels\n"
+    assert not (tmp_path / "labels.yaml.tmp").exists()
+    assert yaml.safe_load(path.read_text())

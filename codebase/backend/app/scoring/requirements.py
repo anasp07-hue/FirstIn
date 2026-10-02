@@ -23,8 +23,13 @@ def _round(fit: float) -> float:
     return round(fit, 2)
 
 
+MAX_TEXT_CHARS = 100_000  # a real listing is a few thousand; this bounds regex work on junk
+MAX_SENTENCE_CHARS = 1_000
+
+
 def _sentences(text: str) -> list[str]:
-    return [part.strip() for part in re.split(r"[;\n]|(?<=[a-z\)])\.\s", text) if part.strip()]
+    parts = re.split(r"[;\n]|(?<=[a-z\)])\.\s", text[:MAX_TEXT_CHARS])
+    return [part.strip()[:MAX_SENTENCE_CHARS] for part in parts if part.strip()]
 
 
 # --- the candidate, derived from the resume --------------------------------------------------
@@ -47,7 +52,7 @@ class Candidate:
 def years_of_experience(resume: MasterResume, today: date) -> float:
     """Total time in the experience list, with overlapping jobs counted once."""
     spans = sorted(
-        (job.dates.start, job.dates.end or today)
+        (job.dates.start, min(job.dates.end or today, today))
         for job in resume.experience
         if job.dates.start <= today
     )
@@ -115,7 +120,7 @@ def build_candidate(
 # --- years -----------------------------------------------------------------------------------
 
 YEARS = re.compile(
-    r"(\d{1,2})\s*(?:\+|(?:-|–|to)\s*\d{1,2}\s*\+?)?\s*(?:years?|yrs?)\b", re.IGNORECASE
+    r"(\d{1,2})(?:\s*(?:-|–|to)\s*\d{1,2})?\s*(?:\+\s*)?(?:years?|yrs?)\b", re.IGNORECASE
 )
 EXPERIENCE_WORDS = re.compile(
     r"experience|professional|hands[- ]on|working|industry", re.IGNORECASE
@@ -154,7 +159,8 @@ JOB_DEGREE = [
         re.compile(
             r"(?i:master['’]s\b|masters\b|master\s+(?:of|degree)\b|"
             r"graduate degree|advanced degree)|"
-            r"\b(?:M\.S\.?|MSc|MEng|MBA|MS|MA)(?=\s+(?:in|degree|or|and)\b|[,/)])"
+            r"\b(?:M\.S\.?|MSc|MEng|MBA)(?=\s+(?:in|degree|or|and)\b|[,/)])|"
+            r"\b(?:MS|MA)(?=\s+(?:in|degree)\b|/(?:BS|BA|MS|MA)\b|\s+(?:or|and)\s+(?:BS|BA|MS|MA|PhD|master|bachelor)\b)"
         ),
     ),
     (
@@ -162,7 +168,8 @@ JOB_DEGREE = [
         re.compile(
             r"(?i:bachelor['’]?s?\b|undergraduate degree|college degree|university degree|"
             r"four[- ]year degree|4[- ]year degree)|"
-            r"\b(?:B\.S\.?|B\.A\.?|BSc|BEng|BS|BA)(?=\s+(?:in|degree|or|and)\b|[,/)])"
+            r"\b(?:B\.S\.?|B\.A\.?|BSc|BEng)(?=\s+(?:in|degree|or|and)\b|[,/)])|"
+            r"\b(?:BS|BA)(?=\s+(?:in|degree)\b|/(?:BS|BA|MS|MA)\b|\s+(?:or|and)\s+(?:BS|BA|MS|MA|PhD|master|bachelor)\b)"
         ),
     ),
     (1, re.compile(r"associate['’]?s?\s+degree", re.IGNORECASE)),

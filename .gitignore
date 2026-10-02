@@ -41,3 +41,4 @@ node_modules
 
 # Local code-review notes
 code-reviews/
+labels.yaml*

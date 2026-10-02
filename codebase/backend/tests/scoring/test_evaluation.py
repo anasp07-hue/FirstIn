@@ -67,3 +67,7 @@ def test_tuning_prefers_the_current_weights_on_a_tie() -> None:
     current = ScoreWeights(semantic=0.4, keyword=0.4, requirements=0.2)
     best = try_weights(jobs, weight_grid(), current)[0]
     assert (best.weights.semantic, best.weights.keyword) == (0.4, 0.4)
+
+
+def test_the_default_weights_are_on_the_grid() -> None:
+    assert ScoreWeights(semantic=0.2, keyword=0.2, requirements=0.6) in weight_grid()

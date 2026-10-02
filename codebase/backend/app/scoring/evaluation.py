@@ -89,7 +89,11 @@ def weight_grid(step: float = 0.1) -> list[ScoreWeights]:
     """Every weight triple in multiples of `step` that sums to 1 (ratios are all that matter)."""
     n = round(1 / step)
     return [
-        ScoreWeights(semantic=a * step, keyword=b * step, requirements=(n - a - b) * step)
+        ScoreWeights(
+            semantic=round(a * step, 6),
+            keyword=round(b * step, 6),
+            requirements=round((n - a - b) * step, 6),
+        )
         for a in range(n + 1)
         for b in range(n + 1 - a)
     ]

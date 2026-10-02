@@ -84,7 +84,11 @@ def write_sheet(session: Session, path: Path, count: int, seed: int = 0) -> int:
         )
     path.parent.mkdir(parents=True, exist_ok=True)
     body = yaml.safe_dump(entries, sort_keys=False, allow_unicode=True, width=100)
-    path.write_text(HEADER + "\n" + body, encoding="utf-8")
+    if path.exists():  # --force: keep the labels you wrote by hand
+        path.replace(path.with_name(path.name + ".bak"))
+    temp = path.with_name(path.name + ".tmp")
+    temp.write_text(HEADER + "\n" + body, encoding="utf-8")
+    temp.replace(path)  # atomic: never a half-written sheet
     return len(entries)
 
 
@@ -100,6 +104,10 @@ def load_labels(path: Path) -> list[Labelled]:
         raise LabelsError(f"{path} should be a list of jobs.")
     out: list[Labelled] = []
     for entry in data:
+        if not isinstance(entry, dict):
+            raise LabelsError(
+                f"{path}: every item should be a job with job_id and label: {entry!r}"
+            )
         job_id, label = entry.get("job_id"), str(entry.get("label") or "").strip().lower()
         if not isinstance(job_id, int):
             raise LabelsError(f"{path}: an entry has no numeric job_id: {entry}")

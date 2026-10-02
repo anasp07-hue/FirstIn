@@ -149,3 +149,12 @@ def test_short_requirement_lines_are_not_swallowed_as_headings() -> None:
 def test_a_bare_heading_without_a_colon_still_works() -> None:
     skills = extract_skills("Requirements\nPython\nBenefits\nKubernetes perks", matcher())
     assert skills.required == ["Python"]
+
+
+def test_about_you_is_a_requirements_section_not_company_blurb() -> None:
+    from app.scoring.sections import split_tiers
+
+    tiers = {s.text: s.tier for s in split_tiers("About You\n- Python\n- SQL")}
+    assert tiers["- Python"] != "ignore"
+    ignored = [s.tier for s in split_tiers("About Ramp\nWe build things")]
+    assert "ignore" in ignored

@@ -369,3 +369,32 @@ def test_an_undecided_job_type_counts_as_full_time() -> None:
     assert check_job_type(job, wants("full-time")).fit == 1.0
     missed = check_job_type(job, wants("internship"))
     assert missed.fit == 0.0 and "assumed" in missed.detail
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Location: Cambridge, MA, hybrid", "Jackson, MS, remote", "Boston, BA, hybrid"],
+)
+def test_state_codes_are_not_degrees(text: str) -> None:
+    assert required_degree(text) is None
+
+
+def test_slash_and_or_degree_lists_still_count() -> None:
+    assert required_degree("BS/MS in Computer Science")[0] == 2  # type: ignore[index]
+    assert required_degree("MS in Statistics required")[0] == 3  # type: ignore[index]
+
+
+def test_a_job_that_ends_in_the_future_only_counts_up_to_today() -> None:
+    resume = make_resume(
+        experience=[{"company": "A", "title": "Eng", "dates": "Jun 2026 – Mar 2027"}]
+    )
+    assert years_of_experience(resume, date(2026, 10, 1)) == pytest.approx(4 / 12 + 1 / 12)
+
+
+def test_years_pattern_is_not_quadratic_on_whitespace() -> None:
+    import time
+
+    start = time.perf_counter()
+    required_years("experience 3-5" + " " * 60_000 + "x")
+    required_years("experience 1" + " " * 60_000 + "x")
+    assert time.perf_counter() - start < 1.0
