@@ -12,19 +12,21 @@ newest first with a High/Medium/Low priority from the match score, and each link
 Read the relevant section before working on anything.
 
 ## Current stage
-**Stage 4a — Rule-based scoring (done); 4b embeddings and 4c evaluation/tuning next.** `app/scoring/` extracts required/nice-to-have skills (dictionary in `data/skills.yaml` + section detection), computes keyword coverage and the five hard-requirement checks, stores a `MatchScore` (migration 0002) with components, explanation and a priority from `config.yaml` thresholds, scores new/stale jobs after `app.ingest --dashboard`, and `app.scoring rescore|show|top`. The optional `application_info` block in the master resume feeds the work-authorization/location checks. ADR 0010 (opt-in auto-fill, built in Stage 8.5) and draft ADR 0011 (formula, finalised in 4c) are written. Stage 3 (persistence, dedupe, dashboards, ADRs 0007–0009) is done.
+**Stage 4b — Embeddings (done); 4c evaluation/tuning next.** 4a scoring (`app/scoring/`: skills dictionary, keyword coverage, five hard-requirement checks, `MatchScore`, priority from `config.yaml`) now has the semantic term: `app/scoring/embeddings.py` embeds the resume and each job with `nomic-embed-text` via Ollama behind an `Embedder` protocol, caches vectors in the `embedding` table (migration 0003), and rescales cosine similarity to 0-1 with `scoring.similarity_floor/ceiling`. If Ollama is down, scoring continues without the semantic part and redoes it later. ADR 0012 (embeddings) and draft ADR 0011 (formula, finalised in 4c). ADR 0010 (opt-in auto-fill) is built in Stage 8.5. Stage 3 (persistence, dedupe, dashboards) is done.
 Update this line when a stage is finished.
 
 ## Polish list (do after the first full build, before Stage 12)
 Known rough edges, not blocking. Add to this list as they come up; delete items when done.
 - Scoring: cap or flag the score when a listing gives little evidence (e.g. #165 scored 100 from one matched skill).
 - Scoring: don't count the hiring company's own name as a skill (Figma's listings match "Figma").
-- Scoring: grow `data/skills.yaml` (hand-written, ~220 skills); skills outside it are invisible until 4b.
+- Scoring: grow `data/skills.yaml` (hand-written, ~220 skills); skills outside it only count through the semantic term.
 - Scoring: years/degree/sponsorship are regexes and miss unusual phrasing (they degrade to "unknown").
 - Scoring: reword explanations; the summary reads dense. Decide whether closed jobs should be scored.
 - Scoring: `today` isn't part of the staleness hash, so years of experience go stale; use `rescore --force` after long gaps.
 - Scoring: add `application_info.acceptable_locations` (e.g. `[US]`) as a looser tier between preferred cities (1.0) and everywhere else; needs US state/city recognition. Today every non-preferred place gets the same relocation score.
-- Placeholder weights/thresholds until Stage 4c tunes them on hand-labelled jobs.
+- Scoring: embeddings truncate long descriptions (no chunking), and old vectors are never pruned from the `embedding` table.
+- Scoring: `EMBED_MODEL` in spec §8 is `scoring.embed_model` in `config.yaml` for now; Stage 7 adds `.env` loading.
+- Placeholder weights/thresholds and the similarity floor/ceiling until Stage 4c tunes them on hand-labelled jobs.
 
 ## Working with me (important)
 This is also a learning project — I want to get better at building systems.
@@ -130,7 +132,7 @@ broken source must never break the whole run.
 - Job dry run: `cd codebase/backend && uv run python -m app.ingest --dry-run --keyword "<kw>[, <kw2>]" [--include-similar | --exact] [--job-type internship]` (companies from `data/companies.yaml`, keyword groups from `data/keyword_groups.yaml`, both extended in `config.yaml`)
 - Dashboards: `uv run python -m app.dashboards create "<name>" --keywords "<kw>, <kw2>" [--include-similar | --exact]` · `list` · `delete "<name>"`
 - Refresh a dashboard (saves jobs, then scores them): `uv run python -m app.ingest --dashboard "<name>"`
-- Scoring: `uv run python -m app.scoring rescore [--force]` · `show <job_id>` · `top [--dashboard "<name>"] [--limit N]`
+- Scoring (needs Ollama running for the semantic part; the first run embeds every job, later runs hit the cache): `uv run python -m app.scoring rescore [--force]` · `show <job_id>` · `top [--dashboard "<name>"] [--limit N]`
 - Migrations: `uv run alembic upgrade head` · `uv run alembic downgrade -1` · new: `uv run alembic revision --autogenerate --rev-id 000N -m "..."` (CLIs upgrade automatically)
 - Frontend: `cd codebase/frontend && npm run dev` · API types: `npm run gen:api`
 - Models: `ollama pull qwen3:14b && ollama pull nomic-embed-text`

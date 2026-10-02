@@ -8,6 +8,7 @@ from datetime import date
 from app.config import ScoringConfig
 from app.models import Job
 from app.resume.schema import MasterResume
+from app.scoring.embeddings import Embedder, resume_text
 from app.scoring.keywords import resume_skills
 from app.scoring.requirements import Candidate, build_candidate
 from app.scoring.skills import SkillMatcher
@@ -25,7 +26,11 @@ class ScoringContext:
     have: set[str]  # dictionary skills the resume shows
     candidate: Candidate
     resume_version: str  # changes when the resume changes (FR-12)
-    config_version: str  # changes when weights, thresholds, skills or locations change (FR-12)
+    config_version: (
+        str  # changes when weights, thresholds, skills, locations or embed settings change (FR-12)
+    )
+    resume_text: str  # what gets embedded for the semantic component
+    embedder: Embedder | None = None  # None: score without the semantic component
 
 
 def build_context(
@@ -34,6 +39,7 @@ def build_context(
     matcher: SkillMatcher,
     search_locations: list[str],
     today: date,
+    embedder: Embedder | None = None,
 ) -> ScoringContext:
     # `today` is deliberately not in either version: years of experience drift by a day at a time,
     # and re-scoring everything daily would be noise. Run `rescore --force` after a long gap.
@@ -43,6 +49,8 @@ def build_context(
         have=resume_skills(resume, matcher),
         candidate=build_candidate(resume, search_locations, today),
         resume_version=_digest(resume.model_dump(mode="json")),
+        resume_text=resume_text(resume),
+        embedder=embedder,
         config_version=_digest(
             {
                 "scoring": config.model_dump(mode="json", exclude={"skills_file"}),

@@ -36,7 +36,7 @@ keyword_groups: []   # e.g. [[rust engineer, rust developer]]
 # `application_info`, not here.
 scoring:
   weights:               # only the ratios matter; a component that can't be computed is left out
-    semantic: 0.4        # embedding similarity (added in Stage 4b)
+    semantic: 0.4        # embedding similarity (needs Ollama; left out if it isn't running)
     keyword: 0.4         # share of the listing's skills your resume has
     requirements: 0.2    # years, degree, location/remote, work authorization, seniority
   priority_thresholds:   # lowest total score for each priority; below medium is Low
@@ -44,4 +44,7 @@ scoring:
     medium: 50
   required_skill_share: 0.75   # within keyword coverage: required vs nice-to-have skills
   skills_file: data/skills.yaml
+  embed_model: nomic-embed-text   # Ollama model for the semantic part (`ollama pull` it first)
+  similarity_floor: 0.40     # cosine similarity that counts as 0% (placeholder until Stage 4c)
+  similarity_ceiling: 0.80   # cosine similarity that counts as 100%
   extra_skills: {}       # e.g. {Snowflake: [snowflake db]}

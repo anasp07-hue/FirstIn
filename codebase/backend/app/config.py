@@ -135,6 +135,18 @@ class ScoringConfig(BaseModel):
     skills_file: Path = Path("data/skills.yaml")
     # Extra skills, added to the dictionary. Format: `Name: [alias, alias]`.
     extra_skills: dict[str, list[str]] = {}
+    # Ollama model for the semantic component. Embeddings always stay local (ADR 0003).
+    embed_model: str = "nomic-embed-text"
+    # Cosine similarity is rescaled to 0-1: at or below `floor` scores 0, at or above `ceiling` 1.
+    # nomic-embed-text rarely goes below ~0.4 or above ~0.8 for resume-vs-job text; 4c tunes these.
+    similarity_floor: float = Field(default=0.40, ge=0, lt=1)
+    similarity_ceiling: float = Field(default=0.80, gt=0, le=1)
+
+    @model_validator(mode="after")
+    def _ceiling_above_floor(self) -> "ScoringConfig":
+        if self.similarity_ceiling <= self.similarity_floor:
+            raise ValueError("similarity_ceiling must be above similarity_floor")
+        return self
 
     @model_validator(mode="after")
     def _some_weight(self) -> "ScoringConfig":

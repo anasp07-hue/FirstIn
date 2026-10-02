@@ -8,6 +8,7 @@ from app.config import ScoringConfig
 from app.models import Job
 from app.resume.schema import MasterResume
 from app.scoring.context import ScoringContext, build_context
+from app.scoring.embeddings import Embedder
 from app.scoring.skills import SkillMatcher, load_matcher
 
 TODAY = date(2026, 10, 1)
@@ -63,7 +64,13 @@ def make_ctx(
     resume: MasterResume | None = None,
     config: ScoringConfig | None = None,
     locations: list[str] | None = None,
+    embedder: Embedder | None = None,
 ) -> ScoringContext:
     return build_context(
-        resume or make_resume(), config or ScoringConfig(), matcher(), locations or [], TODAY
+        resume or make_resume(),
+        config or ScoringConfig(),
+        matcher(),
+        locations or [],
+        TODAY,
+        embedder,
     )

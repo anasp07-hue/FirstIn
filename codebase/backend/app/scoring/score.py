@@ -11,7 +11,7 @@ from app.scoring.types import Explanation, ScoreResult
 
 
 def score_job(job: Job, ctx: ScoringContext, semantic: float | None = None) -> ScoreResult:
-    """`semantic` is the embedding similarity (0-1) when Stage 4b supplies it; until then None."""
+    """`semantic` is the rescaled embedding similarity (0-1); None: embeddings unavailable."""
     config = ctx.config
     wanted = extract_skills(job.description, ctx.matcher)
     coverage = keyword_coverage(wanted, ctx.have, config.required_skill_share)
