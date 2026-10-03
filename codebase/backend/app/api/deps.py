@@ -65,13 +65,25 @@ def get_refresher(engine: EngineDep, config: ConfigDep) -> Refresher:
 
 def get_scorer(engine: EngineDep, config: ConfigDep) -> Scorer:
     def score() -> str | None:
+        # Not blocking: a second pass would repeat the embedding work, and waiting would hold a
+        # server thread for as long as the first one takes. The first pass scores every stale job.
+        if not _scoring_lock.acquire(blocking=False):
+            return "scoring is already running; new jobs will be scored by that pass"
         try:
             run = score_all(engine, load_context(config))
-        except (ConfigError, ResumeError) as error:
-            return f"not scored: {error}"
-        return (
-            f"scored without embeddings: {run.embedding_problem}" if run.embedding_problem else None
-        )
+        except (ConfigError, ResumeError):
+            # These messages name file paths and can quote resume values: log, don't return.
+            log.exception("jobs not scored: resume or config can't be read")
+            return (
+                "not scored: the resume or config couldn't be read "
+                "(run `python -m app.resume check` for details)"
+            )
+        finally:
+            _scoring_lock.release()
+        if run.embedding_problem:
+            log.warning("scored without embeddings: %s", run.embedding_problem)
+            return "scored without embeddings (is Ollama running?)"
+        return None
 
     return score
 

@@ -30,8 +30,8 @@ from app.ingest.refresh import RefreshReport, utc_now
 from app.models import Dashboard
 
 log = logging.getLogger(__name__)
-# Dashboards being refreshed right now. A second refresh of the same one would repeat the requests
-# to every board and fight over the database, so it is refused instead.
+# Dashboards being refreshed right now. Only one refresh runs at a time: a second would repeat the
+# requests to every board and fight over the database, so it is refused instead.
 _refreshing: set[int] = set()
 _refreshing_lock = threading.Lock()
 
@@ -159,7 +159,7 @@ def delete(dashboard_id: int, session: SessionDep) -> None:
     ),
     responses={
         **NOT_FOUND,
-        409: {"model": Message, "description": "It is already refreshing."},
+        409: {"model": Message, "description": "A refresh is already running."},
         503: {"model": Message, "description": "The config can't be read."},
     },
 )
@@ -169,8 +169,10 @@ def refresh(
     _get(session, dashboard_id)
     session.close()  # release the connection; the refresh opens its own sessions
     with _refreshing_lock:
-        if dashboard_id in _refreshing:
-            raise HTTPException(status.HTTP_409_CONFLICT, "this dashboard is already refreshing")
+        if (
+            _refreshing
+        ):  # any dashboard: they all fetch the same boards, so overlap doubles the load
+            raise HTTPException(status.HTTP_409_CONFLICT, "a refresh is already running")
         _refreshing.add(dashboard_id)
     try:
         report = refresher(dashboard_id)

@@ -28,11 +28,12 @@ answer in under 300 ms with 5k jobs, and tests must not need the network or Olla
   an existing job when the canonical key matches (ADR 0008). The URL is never fetched.
 - **Local-API hardening** (security review): CORS stops a page *reading* a response, not *sending* a
   request, so the app also refuses other `Host` names (DNS rebinding) and state-changing requests whose
-  `Origin` isn't the frontend. Requests with no `Origin` (curl, scripts) are allowed. A dashboard can't be
-  refreshed twice at once (409), scoring runs one pass at a time, list inputs have size limits, and error
+  `Origin` isn't the frontend. Requests with no `Origin` (curl, scripts) are allowed. Only one refresh runs
+  at a time (a second gets 409), a scoring pass that finds another running skips itself, list inputs have size limits, and error
   messages that contain file paths or resume values go to the log, not the response. Run the server on
   127.0.0.1 (the `fastapi dev` default).
-- **Manual import** never rewrites an existing job's details; it only attaches its link.
+- **Manual import** never rewrites an existing job's details; it only attaches its link, and a
+  simultaneous import of the same URL is retried instead of failing.
 - **CORS** allows only `http://localhost:3000` and `127.0.0.1:3000`, with the methods the API uses.
 
 ## Alternatives considered

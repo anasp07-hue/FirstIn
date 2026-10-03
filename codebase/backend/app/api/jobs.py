@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from typing import Annotated, get_args
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
-from pydantic import ValidationError
+from pydantic import StringConstraints, ValidationError
 from sqlmodel import Session, col, select
 
 from app.api.deps import ScorerDep, SessionDep
@@ -26,6 +26,8 @@ from app.ingest.refresh import utc_now
 from app.models import Application, Dashboard, DashboardJob, Job, JobSourceLink, MatchScore
 from app.scoring.types import Explanation, Priority
 
+ShortText = Annotated[str, StringConstraints(max_length=50)]
+
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 NOT_FOUND = {404: {"model": Message, "description": "No job with that id."}}
 SORT_FIELDS = get_args(SortField)
@@ -41,10 +43,10 @@ def list_all(
     min_score: Annotated[int | None, Query(ge=0, le=100)] = None,
     max_score: Annotated[int | None, Query(ge=0, le=100)] = None,
     source: Annotated[
-        list[str] | None, Query(max_length=50, description="e.g. greenhouse; repeatable.")
+        list[ShortText] | None, Query(max_length=50, description="e.g. greenhouse; repeatable.")
     ] = None,
     app_status: Annotated[
-        list[str] | None,
+        list[ShortText] | None,
         Query(
             alias="status", description="Application status; repeatable. Untouched jobs are 'new'."
         ),
@@ -67,7 +69,7 @@ def list_all(
             description="A field, with a leading '-' for descending: " + ", ".join(SORT_FIELDS),
         ),
     ] = "-posted_at",
-    page: Annotated[int, Query(ge=1)] = 1,
+    page: Annotated[int, Query(ge=1, le=100_000)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 25,
 ) -> JobPage:
     if posted_after is not None and posted_after.tzinfo is None:

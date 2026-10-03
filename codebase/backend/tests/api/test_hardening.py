@@ -115,3 +115,95 @@ def test_manual_import_does_not_overwrite_a_board_job(client: TestClient, sessio
     body = client.post("/jobs/import", json=IMPORT).json()
     assert body["job"]["id"] == job_id
     assert body["job"]["description"] == "The board's own description"
+
+
+def test_any_refresh_blocks_another_dashboard(
+    client: TestClient, app: FastAPI, session: Session
+) -> None:
+    first_id, second_id = add_dashboard(session, "A"), add_dashboard(session, "B")
+    started, release = threading.Event(), threading.Event()
+
+    def slow() -> object:
+        def refresh(_: int) -> RefreshReport:
+            started.set()
+            release.wait(5)
+            return RefreshReport(keywords=[])
+
+        return refresh
+
+    app.dependency_overrides[get_refresher] = slow
+    thread = threading.Thread(target=lambda: client.post(f"/dashboards/{first_id}/refresh"))
+    thread.start()
+    assert started.wait(5)
+    other = client.post(f"/dashboards/{second_id}/refresh")
+    release.set()
+    thread.join()
+    assert other.status_code == 409
+
+
+def test_scorer_serializes_and_hides_error_text(app: FastAPI, engine: object) -> None:
+    from unittest.mock import patch
+
+    from app.api import deps
+    from app.config import AppConfig
+    from app.resume.errors import ResumeNotFoundError
+
+    score = deps.get_scorer(engine, AppConfig())  # type: ignore[arg-type]
+    boom = ResumeNotFoundError("/Users/someone/private/resume.yaml")
+    with patch.object(deps, "load_context", side_effect=boom):
+        message = score()
+    assert message is not None and "/Users" not in message
+
+    with deps._scoring_lock:  # a pass is already running
+        busy = score()
+    assert busy is not None and "already running" in busy
+    # The failed pass released the lock, so a later one can run.
+    with patch.object(deps, "load_context", side_effect=boom):
+        assert score() is not None
+
+
+def test_embedding_problem_text_is_not_returned(engine: object) -> None:
+    from unittest.mock import patch
+
+    from app.api import deps
+    from app.config import AppConfig
+    from app.scoring.service import ScoreRun
+
+    run = ScoreRun(embedding_problem="connect to http://localhost:11434 failed")
+    with (
+        patch.object(deps, "load_context", return_value=object()),
+        patch.object(deps, "score_all", return_value=run),
+    ):
+        message = deps.get_scorer(engine, AppConfig())()  # type: ignore[arg-type]
+    assert message is not None and "11434" not in message
+
+
+def test_more_input_bounds(client: TestClient) -> None:
+    assert client.get("/jobs", params={"source": "x" * 51}).status_code == 422
+    assert client.get("/jobs", params={"status": "x" * 51}).status_code == 422
+    assert client.get("/jobs", params={"page": 10**20}).status_code == 422
+
+
+def test_simultaneous_import_of_one_url_is_retried(session: Session) -> None:
+    from datetime import UTC, datetime
+    from unittest.mock import patch
+
+    from sqlalchemy.exc import IntegrityError
+
+    from app.ingest import manual
+
+    now = datetime(2026, 10, 3, tzinfo=UTC)
+    listing = manual.manual_listing("https://e.com/1", "T", "C", "d", None, None, now)
+    manual.import_listing(session, listing, None, now)  # the "other request" got there first
+    real = manual._import_listing
+    calls = []
+
+    def flaky(*args: object) -> object:
+        calls.append(1)
+        if len(calls) == 1:
+            raise IntegrityError("insert", {}, Exception("UNIQUE constraint failed"))
+        return real(*args)  # type: ignore[arg-type]
+
+    with patch.object(manual, "_import_listing", side_effect=flaky):
+        result = manual.import_listing(session, listing, None, now)
+    assert len(calls) == 2 and result.created is False

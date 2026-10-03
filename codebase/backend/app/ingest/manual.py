@@ -9,6 +9,7 @@ import hashlib
 from dataclasses import dataclass
 from datetime import datetime
 
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from app.ingest.dedupe import canonical_key
@@ -29,7 +30,21 @@ class ImportResult:
 def import_listing(
     session: Session, listing: Listing, dashboard_id: int | None, now: datetime
 ) -> ImportResult:
-    """Store the listing, add it to the dashboard if one is given, and commit."""
+    """Store the listing, add it to the dashboard if one is given, and commit.
+
+    Two requests importing the same URL at once can both miss the existing link; the database's
+    unique constraint then rejects the second, which retries and finds the first one's job.
+    """
+    try:
+        return _import_listing(session, listing, dashboard_id, now)
+    except IntegrityError:
+        session.rollback()
+        return _import_listing(session, listing, dashboard_id, now)
+
+
+def _import_listing(
+    session: Session, listing: Listing, dashboard_id: int | None, now: datetime
+) -> ImportResult:
     existing = session.exec(
         select(JobSourceLink).where(
             JobSourceLink.source == listing.source,
