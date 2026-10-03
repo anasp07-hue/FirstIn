@@ -207,11 +207,11 @@ A *retention policy* is the set of rules for when stored data gets deleted.
 |---|---|
 | `Job` | id, canonical_key (unique), title, company, location, remote, employment_type, salary_min, salary_max, salary_currency, description, posted_at, first_seen_at, closed_at (null = open; closed when all its links are) |
 | `JobSourceLink` | id, job_id, source, board, external_id, url, first_seen_at, last_seen_at, closed_at — unique (source, external_id) |
-| `Dashboard` | id, name (unique), keywords (JSON list), include_similar, created_at, last_refreshed_at; filters_json and last_viewed_at arrive with Stages 5–6 |
+| `Dashboard` | id, name (unique), keywords (JSON list), include_similar, created_at, last_refreshed_at, filters_json (saved view of the jobs table), last_viewed_at (drives "new since last visit") |
 | `DashboardJob` | dashboard_id, job_id, added_at — primary key (dashboard_id, job_id), so no duplicates |
 | `MatchScore` | id, job_id (unique: one current score per job), total (0–100 int), priority, semantic, keyword, requirements (components 0–1, null = not computable), explanation_json, resume_version, config_version, job_version (what it was computed from; any change makes it stale, FR-12), scored_at |
 | `TailoredResume` | id, job_id, version, content_json, docx_path, pdf_path, coverage_before, coverage_after, provider, model, created_at |
-| `Application` | id, job_id, status, applied_at, notes, updated_at |
+| `Application` | id, job_id (unique; no row = status `new`), status, applied_at, notes, updated_at |
 | `SourceRun` | id, dashboard_id, source, board, started_at, finished_at, fetched, matched, skipped, new, updated, closed, reopened, error (null = success), close_skipped_reason |
 | `LLMCall` | id, purpose, provider, model, input_tokens, output_tokens, cost_usd, latency_ms, created_at |
 
@@ -223,11 +223,12 @@ the FR-7 "missed N search-API refreshes" counter is added to `JobSourceLink` in 
 |---|---|---|
 | GET | `/health` | Liveness check |
 | GET / POST | `/dashboards` | List / create dashboards |
-| PATCH / DELETE | `/dashboards/{id}` | Rename, edit keywords/filters / delete |
+| PATCH / DELETE | `/dashboards/{id}` | Rename, edit keywords/filters / delete (jobs stay) |
+| POST | `/dashboards/{id}/viewed` | Mark viewed now (resets the dashboard's `new_jobs` count) |
 | POST | `/dashboards/{id}/refresh` | Search all sources for this dashboard's keywords |
-| GET | `/jobs?dashboard&priority&min_score&source&status&remote&q&sort&page` | List/filter jobs (default `sort=-posted_at`) |
+| GET | `/jobs?dashboard&priority&min_score&max_score&source&status&remote&posted_after&q&include_closed&sort&page&page_size` | List/filter jobs (default `sort=-posted_at`; `priority`, `source`, `status` repeat; closed jobs hidden unless asked) |
 | GET | `/jobs/{id}` | Job detail with score breakdown |
-| PATCH | `/jobs/{id}/application` | Update status/notes |
+| PATCH | `/jobs/{id}/application` | Update status/notes/applied date (moving to `applied` stamps the date) |
 | POST | `/jobs/import` | Manual add: url + description (+ optional dashboard) |
 | GET | `/jobs/{id}/tailoring-guide` | Tailoring guide (no LLM) |
 | POST | `/jobs/{id}/tailoring-guide/explain` | Optional LLM-written suggestions |
@@ -239,6 +240,8 @@ the FR-7 "missed N search-API refreshes" counter is added to `JobSourceLink` in 
 | GET | `/sources/runs` | Source run history/health |
 | POST | `/scores/recompute` | Re-score all jobs |
 | GET | `/stats` | Dashboard overview numbers |
+
+**Built in Stage 5** (ADR 0013): `/health`, `/dashboards` (+ `/{id}`, `/refresh`, `/viewed`), `/jobs` (+ `/{id}`, `/application`, `/import`), `/sources/runs`, `/stats`. Responses are Pydantic models; errors are `{"detail": ...}` (404, 409, 422, 503). **Still to build:** `/jobs/{id}/tailoring-guide`, `/tailoring-guide/explain`, `/tailor`, `/resumes` and downloads (Stage 8), `/autofill` (Stage 8.5), `/ingest/run` and `/scores/recompute` (Stage 10; the CLIs cover them until then). The API accepts only `localhost`/`127.0.0.1` hosts and refuses state-changing requests from other origins, so a website you visit can't drive it.
 
 ## 7. Non-functional requirements
 - **Privacy:** resume and job data stay local; only sent to Claude when `LLM_PROVIDER=claude` (each user
@@ -397,6 +400,7 @@ Sub-steps: **4a** keywords + requirements · **4b** embeddings · **4c** evaluat
   source runs, and manual job add. Pydantic response models only — never return ORM objects directly. Add CORS
   for localhost:3000. Tests with FastAPI TestClient. Show me the OpenAPI docs at /docs and explain the contract."
 - **Done when:** all endpoints tested; /docs complete; the list endpoint responds in < 300 ms with 5k fake jobs.
+- **Status: done** (PR #6, ADR 0013). The list takes about 10–20 ms with 5k jobs. Stage 6 notes: types come from `/openapi.json`; dashboards carry `filters` and `new_jobs`, so apply a dashboard's saved filters when it opens and call `POST /dashboards/{id}/viewed` then; the list omits the description (use `GET /jobs/{id}`); render links with `rel="noopener noreferrer"` and check for `http(s)` first.
 
 ## Stage 6 — Dashboard
 - **Learn:** frontend/backend boundary, generated types, server vs client components, UX states.
