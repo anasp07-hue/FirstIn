@@ -9,8 +9,15 @@ def parse_keywords(text: str) -> list[str]:
     "data engineer, Analytics Engineer, , DATA ENGINEER" -> ["data engineer", "Analytics Engineer"]
     Raises ValueError when nothing is left.
     """
+    return clean_keywords(text.split(","))
+
+
+def clean_keywords(parts: list[str]) -> list[str]:
+    """Trim each keyword and drop blanks and repeats, without splitting on commas again (the API
+    receives a list, so "Software Engineer, Backend" stays one keyword). Raises ValueError when
+    nothing is left."""
     keywords: dict[str, str] = {}  # lowercased -> as written; a dict keeps insertion order
-    for part in text.split(","):
+    for part in parts:
         keyword = " ".join(part.split())  # also collapses runs of spaces inside a keyword
         if keyword:
             keywords.setdefault(keyword.casefold(), keyword)
