@@ -19,6 +19,7 @@ TABLES = {
     "source_run",
     "match_score",
     "embedding",
+    "application",
 }
 
 
@@ -62,8 +63,25 @@ def test_migrations_match_the_models(tmp_path: Path) -> None:
         engine.dispose()
 
 
-def test_one_step_down_drops_only_embeddings(tmp_path: Path) -> None:
+def _dashboard_columns(path: Path) -> set[str]:
+    engine = create_engine(sqlite_url(path))
+    try:
+        return {column["name"] for column in inspect(engine).get_columns("dashboard")}
+    finally:
+        engine.dispose()
+
+
+def test_one_step_down_drops_only_the_dashboard_columns(tmp_path: Path) -> None:
     path = tmp_path / "auto_job.db"
     upgrade_to_head(path)
+    assert {"filters_json", "last_viewed_at"} <= _dashboard_columns(path)
     command.downgrade(alembic_config(path), "-1")
-    assert _tables(path) == TABLES - {"embedding"}
+    assert _tables(path) == TABLES
+    assert not {"filters_json", "last_viewed_at"} & _dashboard_columns(path)
+
+
+def test_two_steps_down_drops_applications(tmp_path: Path) -> None:
+    path = tmp_path / "auto_job.db"
+    upgrade_to_head(path)
+    command.downgrade(alembic_config(path), "-2")
+    assert _tables(path) == TABLES - {"application"}

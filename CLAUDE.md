@@ -12,7 +12,7 @@ newest first with a High/Medium/Low priority from the match score, and each link
 Read the relevant section before working on anything.
 
 ## Current stage
-**Stage 4 — Match scoring (done: 4a rules, 4b embeddings, 4c evaluation/tuning); Stage 5 (API) next.** `app/scoring/` extracts skills (`data/skills.yaml`), computes keyword coverage, six hard-requirement checks (incl. job type vs `search.job_types`) and a semantic score (`nomic-embed-text` via Ollama behind an `Embedder`, cached in the `embedding` table), stores a `MatchScore` and a priority. 4c: `label-sheet` / `evaluate` / `tune` check scores against your labels in `data/private/labels.yaml`; weights are now 0.2/0.2/0.6 and thresholds 65/55 (provisional, ADR 0011). ADR 0012 covers embeddings; ADR 0010 (opt-in auto-fill) is built in Stage 8.5.
+**Stage 5 — API (built, awaiting review/merge); Stage 6 (dashboard UI) next.** `app/api/` serves dashboards, jobs list/detail, application status, manual add, source runs and stats with Pydantic response models (ADR 0013). Earlier: Stage 4 — Match scoring (done: 4a rules, 4b embeddings, 4c evaluation/tuning). `app/scoring/` extracts skills (`data/skills.yaml`), computes keyword coverage, six hard-requirement checks (incl. job type vs `search.job_types`) and a semantic score (`nomic-embed-text` via Ollama behind an `Embedder`, cached in the `embedding` table), stores a `MatchScore` and a priority. 4c: `label-sheet` / `evaluate` / `tune` check scores against your labels in `data/private/labels.yaml`; weights are now 0.2/0.2/0.6 and thresholds 65/55 (provisional, ADR 0011). ADR 0012 covers embeddings; ADR 0010 (opt-in auto-fill) is built in Stage 8.5.
 Update this line when a stage is finished.
 
 ## Polish list (do after the first full build, before Stage 12)
@@ -27,6 +27,7 @@ Known rough edges, not blocking. Add to this list as they come up; delete items 
 - Scoring: embeddings truncate long descriptions (no chunking), and old vectors are never pruned from the `embedding` table.
 - Scoring: `EMBED_MODEL` in spec §8 is `scoring.embed_model` in `config.yaml` for now; Stage 7 adds `.env` loading.
 - Scoring: favourite companies. A `preferred_companies` list in `config.yaml` that boosts a company's jobs (a small bonus or its own component). Only if labels show company matters; a dashboard company filter belongs to Stage 5.
+- Sources: the job pool is small (20 boards, about 28 open internships). Add more companies to `data/companies.yaml` (config only) and build the planned sources in Stage 9: SimplifyJobs internship lists (9d, no key) and the search APIs (9b, free keys in `.env`). Re-run `evaluate`/`tune` once the pool and the label set are bigger.
 - Scoring: weights (0.2/0.2/0.6) and thresholds (65/55) come from 28 labels; re-run `evaluate`/`tune` once there are more jobs and labels. The similarity floor/ceiling is untuned.
 - Scoring: requirements checks can't see role fit (a rejected Data Engineer Intern scores 80); consider a cap when job type fails.
 
@@ -136,6 +137,7 @@ broken source must never break the whole run.
 - Refresh a dashboard (saves jobs, then scores them): `uv run python -m app.ingest --dashboard "<name>"`
 - Scoring (needs Ollama running for the semantic part; the first run embeds every job, later runs hit the cache): `uv run python -m app.scoring rescore [--force]` · `show <job_id>` · `top [--dashboard "<name>"] [--limit N]` · `label-sheet [--count N] [--force]` · `evaluate` · `tune` (compare scores with your labels; tune only prints)
 - Migrations: `uv run alembic upgrade head` · `uv run alembic downgrade -1` · new: `uv run alembic revision --autogenerate --rev-id 000N -m "..."` (CLIs upgrade automatically)
+- API: `cd codebase/backend && uv run fastapi dev app/main.py` then open http://localhost:8000/docs (starts on your real database and upgrades it)
 - Frontend: `cd codebase/frontend && npm run dev` · API types: `npm run gen:api`
 - Models: `ollama pull qwen3:14b && ollama pull nomic-embed-text`
 

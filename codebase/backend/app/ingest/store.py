@@ -105,7 +105,7 @@ def _new_job(listing: Listing, key: str, now: datetime) -> Job:
     return job
 
 
-def _job_for_new_listing(
+def job_for_new_listing(
     session: Session, listing: Listing, now: datetime, counts: BoardCounts
 ) -> Job:
     """The same real job from another board (by canonical key), or a newly stored one."""
@@ -135,7 +135,7 @@ def _job_for_new_listing(
     return job
 
 
-def _add_to_dashboard(session: Session, dashboard_id: int, job_id: int, now: datetime) -> bool:
+def add_to_dashboard(session: Session, dashboard_id: int, job_id: int, now: datetime) -> bool:
     """Add the pair if it isn't there yet. True if it was added.
 
     INSERT ... ON CONFLICT DO NOTHING is SQLite's one-statement upsert: the primary key on
@@ -190,7 +190,7 @@ def save_board(
                 )
                 counts.duplicate_ids += 1
                 continue
-            job = _job_for_new_listing(session, listing, now, counts)
+            job = job_for_new_listing(session, listing, now, counts)
             assert job.id is not None
             link = JobSourceLink(
                 job_id=job.id,
@@ -207,7 +207,7 @@ def save_board(
         else:
             continue  # not stored and not a match: nothing to do
 
-        if listing.external_id in matched_ids and _add_to_dashboard(
+        if listing.external_id in matched_ids and add_to_dashboard(
             session, dashboard_id, link.job_id, now
         ):
             counts.added += 1
