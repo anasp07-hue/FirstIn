@@ -2,6 +2,7 @@
 SQLModel.metadata, which Alembic and the tests rely on."""
 
 from app.models import base  # noqa: F401  (sets the naming convention first)
+from app.models.applications import Application
 from app.models.dashboards import Dashboard, DashboardJob
 from app.models.embeddings import Embedding
 from app.models.jobs import Job, JobSourceLink
@@ -9,6 +10,7 @@ from app.models.runs import SourceRun
 from app.models.scores import MatchScore
 
 __all__ = [
+    "Application",
     "Dashboard",
     "DashboardJob",
     "Embedding",

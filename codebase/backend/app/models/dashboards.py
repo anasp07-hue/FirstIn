@@ -9,6 +9,7 @@ one `job` row with two `dashboard_job` rows. Deleting a dashboard deletes only i
 """
 
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import JSON, Column, ForeignKey, Integer
 from sqlmodel import Field, SQLModel
@@ -29,6 +30,13 @@ class Dashboard(SQLModel, table=True):
     include_similar: bool = True
     created_at: datetime = Field(sa_type=UTCDateTime)
     last_refreshed_at: datetime | None = Field(default=None, sa_type=UTCDateTime)
+    # The dashboard's saved view of the jobs table (see app/api/schemas.py DashboardFilters),
+    # stored as JSON so the UI can add a filter without a migration.
+    filters_json: dict[str, Any] = Field(
+        default_factory=dict, sa_column=Column(JSON, nullable=False)
+    )
+    # When the user last opened it; jobs added after this are "new since last visit".
+    last_viewed_at: datetime | None = Field(default=None, sa_type=UTCDateTime)
 
 
 class DashboardJob(SQLModel, table=True):
