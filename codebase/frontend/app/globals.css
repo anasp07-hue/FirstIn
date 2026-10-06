@@ -1,26 +1,205 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens. Warm neutral grays plus one accent (a muted ink blue). Semantic colours are used
+ * only for meaning: priority (high / medium / low) and danger. Dark mode is its own set of values,
+ * chosen for contrast on the dark surfaces, not an inversion of the light ones.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --bg: #faf9f7;
+  --surface: #ffffff;
+  --sunken: #f2f0ec;
+  --border: #e3e0da;
+  --border-strong: #c9c4bb;
+  --text: #1f1d1a;
+  --muted: #655f57;
+  --accent: #2c5a96;
+  --accent-text: #ffffff;
+  --accent-soft: #e6edf6;
+  --danger: #b0281c;
+  --danger-soft: #fbeae8;
+  --high: #1d6f46;
+  --high-soft: #e3f1e9;
+  --medium: #8a5a00;
+  --medium-soft: #f8edd3;
+  --low: #5d5850;
+  --low-soft: #ebe8e3;
+  --bar: #2c5a96;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --bg: #141311;
+    --surface: #1b1a18;
+    --sunken: #11100f;
+    --border: #2d2b28;
+    --border-strong: #433f3a;
+    --text: #ece9e3;
+    --muted: #a49e95;
+    --accent: #86aee0;
+    --accent-text: #11100f;
+    --accent-soft: #1d2836;
+    --danger: #f08a7e;
+    --danger-soft: #35201d;
+    --high: #6fcf9b;
+    --high-soft: #1a2c22;
+    --medium: #e6b75c;
+    --medium-soft: #332a14;
+    --low: #aaa49a;
+    --low-soft: #2a2825;
+    --bar: #86aee0;
   }
 }
 
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-ink: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-high: var(--high);
+  --color-high-soft: var(--high-soft);
+  --color-medium: var(--medium);
+  --color-medium-soft: var(--medium-soft);
+  --color-low: var(--low);
+  --color-low-soft: var(--low-soft);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* One small radius everywhere (the score badge is the only circle). */
+  --radius-xs: 4px;
+  --radius-sm: 4px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
+}
+
+html {
+  color-scheme: light dark;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: 4px;
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 120ms;
+  }
+  .btn:hover:not(:disabled) {
+    background: var(--sunken);
+  }
+  .btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .btn-primary {
+    background: var(--text);
+    border-color: var(--text);
+    color: var(--bg);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--text);
+    opacity: 0.88;
+  }
+  .btn-danger {
+    color: var(--danger);
+    border-color: var(--danger);
+    background: transparent;
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: var(--danger-soft);
+  }
+  .btn-quiet {
+    border-color: transparent;
+    background: transparent;
+    color: var(--muted);
+  }
+  .field {
+    height: 32px;
+    padding: 0 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: 4px;
+    background: var(--surface);
+    color: var(--text);
+    min-width: 0;
+  }
+  textarea.field {
+    height: auto;
+    padding: 8px;
+  }
+  .field::placeholder {
+    color: var(--muted);
+    opacity: 0.8;
+  }
+  .label {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+}
+
+dialog {
+  color: var(--text);
+}
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes pulse-soft {
+  50% {
+    opacity: 0.5;
+  }
+}
+.spin {
+  animation: spin 900ms linear infinite;
+}
+.skeleton {
+  background: var(--sunken);
+  border-radius: 4px;
+  animation: pulse-soft 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
