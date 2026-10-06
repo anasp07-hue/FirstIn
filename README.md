@@ -6,8 +6,8 @@ Optionally it can auto-tailor your resume with a local LLM.
 
 **It never applies on your behalf.** You apply yourself and track status in the dashboard.
 
-> Status: early development — see the roadmap in [`spec.md`](spec.md). Stages 0–2 are done (setup, master resume,
-> first job sources); Stage 3 (saving jobs and removing duplicates) is next.
+> Status: early development. Job sources, saving and deduplication, match scoring, the API and the dashboard
+> work; resume tailoring is next.
 
 ## Requirements
 - macOS on Apple Silicon (8 GB RAM minimum, 16 GB+ recommended)
@@ -65,7 +65,6 @@ data/               master_resume.example.yaml, companies.yaml (starter company 
                     keyword_groups.yaml (synonyms); your own data goes in data/private/ (gitignored)
 config.example.yaml Settings template; copy to config.yaml
 docs/adr/           Architecture Decision Records
-spec.md             Requirements and roadmap
 ```
 
 ## Privacy

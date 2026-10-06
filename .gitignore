@@ -42,3 +42,26 @@ node_modules
 # Local code-review notes
 code-reviews/
 labels.yaml*
+
+# Claude Code workspace: kept locally, not needed to run the app
+CLAUDE.md
+AGENTS.md
+spec.md
+.claude/
+docs/design/
+
+# Editors
+.idea/
+.vscode/
+*.swp
+
+# Python packaging and type-check caches
+.mypy_cache/
+dist/
+build/
+*.egg-info/
+
+# Playwright (auto-fill and browser tests)
+test-results/
+playwright-report/
+playwright/.cache/
