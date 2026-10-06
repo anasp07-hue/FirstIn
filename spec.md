@@ -419,7 +419,7 @@ Sub-steps: **4a** keywords + requirements · **4b** embeddings · **4c** evaluat
   data flow from database to UI."
 - **Done when:** I can create two dashboards, browse each newest-first, filter by priority, open listings,
   and change status end to end, with no job shown twice in a dashboard.
-- **Status: done** (ADR 0014). Verified against the real database: two dashboards created, newest-first order, priority filter, Open listing (`http(s)` only, `noopener noreferrer`), status change end to end, and no duplicate jobs. The Next server binds to 127.0.0.1 and refuses other hosts, because it renders the API's data for whoever asks. Rows show sources instead of the sketch's description snippet, since `JobSummary` has no text (see the polish list). Stage 7 notes: `npm run gen:api` after any API change.
+- **Status: done** (PR #7, ADR 0014). Verified against the real database: two dashboards created, newest-first order, priority filter, Open listing (`http(s)` only, `noopener noreferrer`), status change end to end, and no duplicate jobs. The Next server binds to 127.0.0.1 and refuses other hosts, because it renders the API's data for whoever asks. Rows show sources instead of the sketch's description snippet, since `JobSummary` has no text (see the polish list). Stage 7 notes: `npm run gen:api` after any API change.
 
 ## Stage 7 — LLM provider layer
 - **Learn:** interfaces / dependency inversion, structured output, timeouts, observability.
