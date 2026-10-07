@@ -20,7 +20,11 @@ TABLES = {
     "match_score",
     "embedding",
     "application",
+    "llm_call",
+    "job_type_guess",
+    "similar_title",
 }
+LLM_CACHES = {"job_type_guess", "similar_title"}
 
 
 def _tables(path: Path) -> set[str]:
@@ -71,17 +75,31 @@ def _dashboard_columns(path: Path) -> set[str]:
         engine.dispose()
 
 
-def test_one_step_down_drops_only_the_dashboard_columns(tmp_path: Path) -> None:
+def test_one_step_down_drops_only_the_llm_caches(tmp_path: Path) -> None:
+    path = tmp_path / "auto_job.db"
+    upgrade_to_head(path)
+    command.downgrade(alembic_config(path), "-1")
+    assert _tables(path) == TABLES - LLM_CACHES
+
+
+def test_down_to_0005_drops_the_llm_tables(tmp_path: Path) -> None:
+    path = tmp_path / "auto_job.db"
+    upgrade_to_head(path)
+    command.downgrade(alembic_config(path), "0005")
+    assert _tables(path) == TABLES - LLM_CACHES - {"llm_call"}
+
+
+def test_down_to_0004_drops_only_the_dashboard_columns(tmp_path: Path) -> None:
     path = tmp_path / "auto_job.db"
     upgrade_to_head(path)
     assert {"filters_json", "last_viewed_at"} <= _dashboard_columns(path)
-    command.downgrade(alembic_config(path), "-1")
-    assert _tables(path) == TABLES
+    command.downgrade(alembic_config(path), "0004")
+    assert _tables(path) == TABLES - LLM_CACHES - {"llm_call"}
     assert not {"filters_json", "last_viewed_at"} & _dashboard_columns(path)
 
 
-def test_two_steps_down_drops_applications(tmp_path: Path) -> None:
+def test_down_to_0003_drops_applications(tmp_path: Path) -> None:
     path = tmp_path / "auto_job.db"
     upgrade_to_head(path)
-    command.downgrade(alembic_config(path), "-2")
-    assert _tables(path) == TABLES - {"application"}
+    command.downgrade(alembic_config(path), "0003")
+    assert _tables(path) == TABLES - LLM_CACHES - {"application", "llm_call"}

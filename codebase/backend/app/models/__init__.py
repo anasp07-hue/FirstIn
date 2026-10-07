@@ -6,6 +6,8 @@ from app.models.applications import Application
 from app.models.dashboards import Dashboard, DashboardJob
 from app.models.embeddings import Embedding
 from app.models.jobs import Job, JobSourceLink
+from app.models.llm_cache import JobTypeGuess, SimilarTitle
+from app.models.llm_calls import LLMCall
 from app.models.runs import SourceRun
 from app.models.scores import MatchScore
 
@@ -16,6 +18,9 @@ __all__ = [
     "Embedding",
     "Job",
     "JobSourceLink",
+    "JobTypeGuess",
+    "LLMCall",
     "MatchScore",
+    "SimilarTitle",
     "SourceRun",
 ]

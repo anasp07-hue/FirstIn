@@ -75,6 +75,34 @@ class DashboardOut(BaseModel):
     new_jobs: int = Field(
         description="Open jobs added since the dashboard was last viewed (all of them if never)."
     )
+    similar_titles: dict[str, list[str]] = Field(
+        default={},
+        description=(
+            "Related titles the LLM suggested per keyword, searched when include_similar is on. "
+            "A keyword is missing until a refresh has asked about it."
+        ),
+    )
+
+
+Title = Annotated[str, Field(max_length=100)]
+
+
+class SimilarTitlesUpdate(BaseModel):
+    keyword: Keyword = Field(min_length=1, examples=["software engineer"])
+    titles: list[Title] = Field(max_length=20, examples=[["backend engineer"]])
+
+    @field_validator("keyword")
+    @classmethod
+    def _not_blank(cls, keyword: str) -> str:
+        keyword = " ".join(keyword.split())
+        if not keyword:
+            raise ValueError("keyword can't be blank")
+        return keyword
+
+
+class SimilarTitlesOut(BaseModel):
+    keyword: str
+    titles: list[str] = Field(description="What was kept: two to five words each, at most 8.")
 
 
 class RefreshBoardOut(BaseModel):

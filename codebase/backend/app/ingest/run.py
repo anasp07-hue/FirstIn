@@ -16,14 +16,18 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from app.config import CompanyBoards, SearchDefaults
-from app.ingest.filters import reject_reason
+from app.ingest.filters import JOB_TYPE_REASON, reject_reason
 from app.sources.ashby import AshbySource
 from app.sources.base import JobSource, Listing, RawJob, SearchQuery, SourceError
 from app.sources.greenhouse import GreenhouseSource
 from app.sources.http import PoliteHttp
+from app.sources.job_type import JobType
 from app.sources.lever import LeverSource
 
 log = logging.getLogger(__name__)
+
+# A listing -> its job type, for listings the rules left undecided (app/ingest/job_type_llm.py).
+Classify = Callable[[Listing], JobType | None]
 
 
 @dataclass
@@ -71,9 +75,17 @@ def build_sources(companies: CompanyBoards, http: PoliteHttp) -> list[JobSource]
 
 
 def process_board(
-    source: JobSource, query: SearchQuery, search: SearchDefaults, now: datetime
+    source: JobSource,
+    query: SearchQuery,
+    search: SearchDefaults,
+    now: datetime,
+    classify: Classify | None = None,
 ) -> BoardResult:
-    """Fetch, normalize and filter one board. Never raises: failures go into the result."""
+    """Fetch, normalize and filter one board. Never raises: failures go into the result.
+
+    With `classify` and `search.job_types` set, a job whose type the rules couldn't tell and that
+    passes every other filter gets its type from `classify` before the job-type filter runs.
+    """
     result = BoardResult(
         label=source.label,
         source=source.name,
@@ -99,13 +111,28 @@ def process_board(
             log.warning("skipped a job from %s: %s: %s", source.label, type(error).__name__, error)
             result.skipped += 1
             continue
-        result.listings.append(listing)
         reason = reject_reason(listing, query.keywords, search, now)
+        # Only with a job-type preference: otherwise the answer changes no filter and no score
+        # check, and each one costs seconds of local model time.
+        wanted = classify and search.job_types and listing.employment_type is None
+        if wanted and reason in (None, JOB_TYPE_REASON):
+            listing = _classified(listing, classify, source.label)
+            reason = reject_reason(listing, query.keywords, search, now)
+        result.listings.append(listing)
         if reason:
             result.rejected[reason] += 1
         else:
             result.matched.append(listing)
     return result
+
+
+def _classified(listing: Listing, classify: Classify, label: str) -> Listing:
+    try:
+        job_type = classify(listing)
+    except Exception:  # a bug here must not lose the job; it stays undecided
+        log.exception("couldn't classify a job from %s", label)
+        return listing
+    return listing.model_copy(update={"employment_type": job_type}) if job_type else listing
 
 
 def _read_id(source: JobSource, raw: RawJob, result: BoardResult) -> None:

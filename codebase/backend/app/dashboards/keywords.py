@@ -34,7 +34,7 @@ def add_similar_flags(parser: argparse.ArgumentParser) -> None:
         dest="include_similar",
         action="store_true",
         default=True,
-        help="also match each keyword's similar titles from keyword groups (default)",
+        help="also match similar titles: keyword groups, plus LLM suggestions on refresh (default)",
     )
     group.add_argument(
         "--exact",

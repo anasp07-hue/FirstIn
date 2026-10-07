@@ -5,8 +5,8 @@ get similar lists. *Cosine similarity* compares two lists by the angle between t
 same direction, about 0 unrelated. It ignores text length.
 
 Three pieces:
-- `Embedder`: the interface scoring depends on. `OllamaEmbedder` is the real one; tests use a fake.
-  Stage 7 moves this under `LLMProvider.embed` (spec FR-26) without changing callers.
+- `Embedder` (in app/llm): the interface scoring depends on. The caller hands one in: the local
+  Ollama provider normally, a fake in tests (ADR 0015).
 - `embed_cached`: a database cache keyed on (text hash, model), so unchanged texts are never
   re-embedded.
 - `semantic_score`: cosine similarity rescaled to 0-1.
@@ -14,18 +14,15 @@ Three pieces:
 
 import hashlib
 import math
-import time
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from datetime import UTC, datetime
-from typing import Protocol
 
-import httpx
 from sqlmodel import Session, col, select
 
+from app.llm.base import Embedder
 from app.models import Embedding
 from app.resume.schema import MasterResume
 
-OLLAMA_URL = "http://localhost:11434"  # embeddings never leave this machine (ADR 0003)
 # nomic-embed-text is trained with task prefixes. The resume is the "query", each job a "document"
 # searched. The prefixes are part of the hashed text, so changing them re-embeds.
 QUERY_PREFIX = "search_query: "
@@ -34,67 +31,6 @@ DOCUMENT_PREFIX = "search_document: "
 MAX_CHARS = 6000
 BATCH_SIZE = 16
 LOOKUP_CHUNK = 500  # stay under SQLite's variable limit
-TIMEOUT = httpx.Timeout(connect=3.0, read=120.0, write=10.0, pool=5.0)  # first call loads the model
-RETRIES = 2
-
-
-class EmbeddingError(Exception):
-    """Embeddings aren't available; the message says why and how to fix it. Scoring carries on."""
-
-
-class Embedder(Protocol):
-    def embed(self, texts: Sequence[str]) -> list[list[float]]: ...
-
-
-class OllamaEmbedder:
-    def __init__(
-        self,
-        model: str,
-        *,
-        base_url: str = OLLAMA_URL,
-        transport: httpx.BaseTransport | None = None,
-        sleep: Callable[[float], None] = time.sleep,
-    ) -> None:
-        self.model = model
-        self._client = httpx.Client(base_url=base_url, timeout=TIMEOUT, transport=transport)
-        self._sleep = sleep
-
-    def embed(self, texts: Sequence[str]) -> list[list[float]]:
-        if not texts:
-            return []
-        body = {"model": self.model, "input": list(texts)}
-        for attempt in range(RETRIES + 1):
-            try:
-                response = self._client.post("/api/embed", json=body)
-            except httpx.ConnectError:
-                raise EmbeddingError(
-                    "Ollama isn't running (start it with `ollama serve`)"
-                ) from None
-            except httpx.TransportError as error:  # timeouts, dropped connections
-                if attempt == RETRIES:
-                    raise EmbeddingError(f"Ollama didn't answer: {error}") from None
-            else:
-                if response.status_code == 404:
-                    raise EmbeddingError(
-                        f"model {self.model} not found (`ollama pull {self.model}`)"
-                    )
-                if response.status_code < 500:
-                    return self._parse(response, len(texts))
-                if attempt == RETRIES:
-                    raise EmbeddingError(f"Ollama failed with HTTP {response.status_code}")
-            self._sleep(2.0**attempt)
-        raise AssertionError("unreachable")
-
-    @staticmethod
-    def _parse(response: httpx.Response, expected: int) -> list[list[float]]:
-        try:
-            response.raise_for_status()
-            vectors = response.json()["embeddings"]
-        except (httpx.HTTPStatusError, ValueError, KeyError):
-            raise EmbeddingError("Ollama sent an unexpected embeddings response") from None
-        if len(vectors) != expected:
-            raise EmbeddingError("Ollama returned the wrong number of embeddings")
-        return [[float(x) for x in vector] for vector in vectors]
 
 
 def resume_text(resume: MasterResume) -> str:
@@ -121,10 +57,14 @@ def _hash(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def embed_cached(
-    session: Session, embedder: Embedder, model: str, texts: Sequence[str]
-) -> list[list[float]]:
-    """One vector per text, in order. Only texts missing from the cache reach the embedder."""
+def embed_cached(session: Session, embedder: Embedder, texts: Sequence[str]) -> list[list[float]]:
+    """One vector per text, in order. Only texts missing from the cache reach the embedder.
+
+    The cache key is the embedder's own `embed_model`, so it always matches the model called.
+    Call it with no uncommitted writes in `session`: the embedder logs each call in its own
+    session, and SQLite lets only one connection write at a time (ADR 0015).
+    """
+    model = embedder.embed_model
     hashes = [_hash(text) for text in texts]
     known: dict[str, list[float]] = {}
     for start in range(0, len(hashes), LOOKUP_CHUNK):

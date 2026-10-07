@@ -3,6 +3,7 @@
 A router asks for `session: SessionDep` instead of opening the database itself. In production
 the engine and config come from the app's state; a test builds the app with a throwaway database
 and overrides `get_refresher` / `get_scorer` with fakes, so no test touches the network or Ollama.
+The LLM provider is built once at startup (app/main.py) and handed out by `get_llm`.
 """
 
 import logging
@@ -15,8 +16,11 @@ from sqlalchemy import Engine
 from sqlmodel import Session
 
 from app.config import AppConfig, ConfigError, load_companies, load_keyword_groups
+from app.dashboards.similar import SimilarTitleFinder
+from app.ingest.job_type_llm import JobTypeClassifier
 from app.ingest.refresh import RefreshReport, refresh_dashboard
 from app.ingest.run import build_sources
+from app.llm import LLMProvider
 from app.resume.errors import ResumeError
 from app.scoring.service import load_context, score_all
 from app.sources.http import PoliteHttp, make_client
@@ -40,8 +44,14 @@ def get_config(request: Request) -> AppConfig:
     return config
 
 
+def get_llm(request: Request) -> LLMProvider:
+    llm: LLMProvider = request.app.state.llm
+    return llm
+
+
 EngineDep = Annotated[Engine, Depends(get_engine)]
 ConfigDep = Annotated[AppConfig, Depends(get_config)]
+LLMDep = Annotated[LLMProvider, Depends(get_llm)]
 
 
 def get_session(engine: EngineDep) -> Iterator[Session]:
@@ -52,25 +62,39 @@ def get_session(engine: EngineDep) -> Iterator[Session]:
 SessionDep = Annotated[Session, Depends(get_session)]
 
 
-def get_refresher(engine: EngineDep, config: ConfigDep) -> Refresher:
+def get_refresher(engine: EngineDep, config: ConfigDep, llm: LLMDep) -> Refresher:
     def refresh(dashboard_id: int) -> RefreshReport:
         companies = load_companies(config)
         groups = load_keyword_groups(config)
+        classify = JobTypeClassifier(engine, llm)
+        similar = SimilarTitleFinder(engine, llm)
         with make_client() as client:
             sources = build_sources(companies, PoliteHttp(client))
-            return refresh_dashboard(engine, dashboard_id, sources, groups, config.search)
+            report = refresh_dashboard(
+                engine,
+                dashboard_id,
+                sources,
+                groups,
+                config.search,
+                classify=classify,
+                similar=similar,
+            )
+        for helper in (classify, similar):
+            if helper.problem:  # the jobs are still saved, with keyword groups and rules only
+                log.warning("LLM skipped during refresh: %s", helper.problem)
+        return report
 
     return refresh
 
 
-def get_scorer(engine: EngineDep, config: ConfigDep) -> Scorer:
+def get_scorer(engine: EngineDep, config: ConfigDep, llm: LLMDep) -> Scorer:
     def score() -> str | None:
         # Not blocking: a second pass would repeat the embedding work, and waiting would hold a
         # server thread for as long as the first one takes. The first pass scores every stale job.
         if not _scoring_lock.acquire(blocking=False):
             return "scoring is already running; new jobs will be scored by that pass"
         try:
-            run = score_all(engine, load_context(config))
+            run = score_all(engine, load_context(config, llm))
         except (ConfigError, ResumeError):
             # These messages name file paths and can quote resume values: log, don't return.
             log.exception("jobs not scored: resume or config can't be read")

@@ -19,13 +19,15 @@ from sqlalchemy import Engine
 from sqlmodel import Session
 
 from app.config import SearchDefaults
-from app.ingest.filters import expand_keywords
-from app.ingest.run import BoardResult, process_board
+from app.ingest.filters import add_terms, expand_keywords
+from app.ingest.run import BoardResult, Classify, process_board
 from app.ingest.store import BoardCounts, save_board
 from app.models import Dashboard, SourceRun
 from app.sources.base import JobSource, SearchQuery
 
 log = logging.getLogger(__name__)
+# A dashboard's keywords -> related titles to search too (app/dashboards/similar.py).
+SimilarTitles = Callable[[list[str]], list[str]]
 MAX_ERROR_CHARS = 500  # what's kept in SourceRun.error
 
 
@@ -62,18 +64,29 @@ def refresh_dashboard(
     search: SearchDefaults,
     clock: Callable[[], datetime] = utc_now,
     on_board: Callable[[BoardOutcome], None] | None = None,
+    classify: Classify | None = None,
+    similar: SimilarTitles | None = None,
 ) -> RefreshReport:
+    """Optional LLM helpers (Stage 7): `classify` decides job types the rules can't
+    (app/ingest/job_type_llm.py); `similar` adds related titles when "Include similar
+    listings" is on (app/dashboards/similar.py)."""
     with Session(engine) as session:
         dashboard = session.get(Dashboard, dashboard_id)
         if dashboard is None:
             raise ValueError(f"no dashboard with id {dashboard_id}")
-        keywords = expand_keywords(dashboard.keywords, groups if dashboard.include_similar else [])
+        typed, include_similar = list(dashboard.keywords), dashboard.include_similar
+    keywords = expand_keywords(typed, groups if include_similar else [])
+    if include_similar and similar is not None:
+        try:  # outside the session: it may call the LLM
+            keywords = add_terms(keywords, similar(typed))
+        except Exception:  # suggestions are extra; never let them stop the refresh (FR-8)
+            log.exception("couldn't get similar titles; searching without them")
 
     report = RefreshReport(keywords=keywords)
     query = SearchQuery(keywords=keywords)
     for source in sources:
         started_at = clock()
-        result = process_board(source, query, search, started_at)
+        result = process_board(source, query, search, started_at, classify)
         try:
             with Session(engine) as session:
                 counts = save_board(session, dashboard_id, result, clock())

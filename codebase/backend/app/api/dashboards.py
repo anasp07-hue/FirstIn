@@ -26,6 +26,7 @@ from app.dashboards.service import (
     new_counts,
     update_dashboard,
 )
+from app.dashboards.similar import normalize, stored_titles
 from app.ingest.refresh import RefreshReport, utc_now
 from app.models import Dashboard
 
@@ -40,8 +41,12 @@ NOT_FOUND = {404: {"model": Message, "description": "No dashboard with that id."
 
 
 def _out(
-    dashboard: Dashboard, counts: dict[int, tuple[int, int]], new: dict[int, int]
+    dashboard: Dashboard,
+    counts: dict[int, tuple[int, int]],
+    new: dict[int, int],
+    similar: dict[str, list[str]],
 ) -> DashboardOut:
+    """`similar` is stored_titles() for (at least) this dashboard's keywords."""
     assert dashboard.id is not None
     open_jobs, total = counts.get(dashboard.id, (0, 0))
     return DashboardOut(
@@ -56,7 +61,17 @@ def _out(
         open_jobs=open_jobs,
         total_jobs=total,
         new_jobs=new.get(dashboard.id, 0),
+        similar_titles={
+            keyword: similar[normalize(keyword)]
+            for keyword in dashboard.keywords
+            if normalize(keyword) in similar
+        },
     )
+
+
+def _one(session: Session, dashboard: Dashboard) -> DashboardOut:
+    similar = stored_titles(session, dashboard.keywords)
+    return _out(dashboard, job_counts(session), new_counts(session), similar)
 
 
 def _get(session: Session, dashboard_id: int) -> Dashboard:
@@ -77,8 +92,10 @@ def _raise(error: DashboardError) -> HTTPException:
 
 @router.get("", summary="List dashboards")
 def list_all(session: SessionDep) -> list[DashboardOut]:
+    dashboards = list_dashboards(session)
     counts, new = job_counts(session), new_counts(session)
-    return [_out(d, counts, new) for d in list_dashboards(session)]
+    similar = stored_titles(session, [k for d in dashboards for k in d.keywords])
+    return [_out(d, counts, new, similar) for d in dashboards]
 
 
 @router.post(
@@ -99,7 +116,7 @@ def create(body: DashboardCreate, session: SessionDep) -> DashboardOut:
         )
     except DashboardError as error:
         raise _raise(error) from None
-    return _out(dashboard, {}, {})
+    return _out(dashboard, {}, {}, stored_titles(session, dashboard.keywords))
 
 
 @router.patch(
@@ -120,7 +137,7 @@ def update(dashboard_id: int, body: DashboardUpdate, session: SessionDep) -> Das
         )
     except DashboardError as error:
         raise _raise(error) from None
-    return _out(dashboard, job_counts(session), new_counts(session))
+    return _one(session, dashboard)
 
 
 @router.post(
@@ -135,7 +152,7 @@ def mark_viewed(dashboard_id: int, session: SessionDep) -> DashboardOut:
     session.add(dashboard)
     session.commit()
     session.refresh(dashboard)
-    return _out(dashboard, job_counts(session), new_counts(session))
+    return _one(session, dashboard)
 
 
 @router.delete(

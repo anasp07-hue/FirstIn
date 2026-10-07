@@ -44,7 +44,6 @@ scoring:
     medium: 55
   required_skill_share: 0.75   # within keyword coverage: required vs nice-to-have skills
   skills_file: data/skills.yaml
-  embed_model: nomic-embed-text   # Ollama model for the semantic part (`ollama pull` it first)
   similarity_floor: 0.40     # cosine similarity that counts as 0% (placeholder until Stage 4c)
   similarity_ceiling: 0.80   # cosine similarity that counts as 100%
   extra_skills: {}       # e.g. {Snowflake: [snowflake db]}

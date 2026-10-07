@@ -20,6 +20,8 @@ from sqlmodel import Session, col, select
 
 from app.config import AppConfig, ConfigError, load_config
 from app.db import open_database
+from app.llm import build_provider
+from app.llm.calls import DbCallLog
 from app.models import Dashboard, DashboardJob, Job, MatchScore
 from app.resume.errors import ResumeError
 from app.scoring.evaluation import (
@@ -35,6 +37,7 @@ from app.scoring.explain import format_explanation
 from app.scoring.labels import LabelsError, load_labels, write_sheet
 from app.scoring.service import describe_run, load_context, score_all
 from app.scoring.types import Explanation, Priority, ScoreResult
+from app.settings import load_env_settings
 
 EXIT_OK, EXIT_FAILED = 0, 1
 
@@ -220,7 +223,8 @@ def main(argv: list[str] | None = None) -> int:
             return label_sheet(engine, config.labels_path, args.count, args.force, sys.stdout)
         if args.command == "top":
             return top(engine, args.dashboard, args.limit, sys.stdout)
-        ctx = load_context(config)
+        llm = build_provider(load_env_settings(), DbCallLog(engine))
+        ctx = load_context(config, llm)
     except (ConfigError, ResumeError, LabelsError) as error:
         print(error, file=sys.stderr)
         return EXIT_FAILED
