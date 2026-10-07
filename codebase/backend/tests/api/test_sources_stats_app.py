@@ -113,6 +113,7 @@ def test_openapi_documents_every_endpoint(client: TestClient) -> None:
         ("GET", "/jobs/{job_id}"),
         ("PATCH", "/jobs/{job_id}/application"),
         ("POST", "/jobs/import"),
+        ("PUT", "/similar-titles"),
         ("GET", "/sources/runs"),
         ("GET", "/stats"),
     }

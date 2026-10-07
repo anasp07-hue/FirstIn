@@ -15,12 +15,11 @@ from sqlalchemy import Engine
 from sqlmodel import Session, select
 
 from app.config import AppConfig
+from app.llm.base import Embedder, EmbeddingError
 from app.models import Job, MatchScore
 from app.resume.loader import load_resume
 from app.scoring.context import ScoringContext, build_context, job_version
 from app.scoring.embeddings import (
-    EmbeddingError,
-    OllamaEmbedder,
     document_text,
     embed_cached,
     query_text,
@@ -49,8 +48,13 @@ def describe_run(run: ScoreRun) -> str:
     )
 
 
-def load_context(config: AppConfig, today: date | None = None) -> ScoringContext:
+def load_context(
+    config: AppConfig, embedder: Embedder | None, today: date | None = None
+) -> ScoringContext:
     """Read the resume and skills dictionary named in the config.
+
+    `embedder` is handed in by the caller (normally the provider from `app.llm.build_provider`);
+    None scores without the semantic component.
 
     Raises ResumeNotFoundError / ResumeParseError / ResumeValidationError / ConfigError.
     """
@@ -62,7 +66,7 @@ def load_context(config: AppConfig, today: date | None = None) -> ScoringContext
         matcher,
         config.search.locations,
         today or date.today(),
-        embedder=OllamaEmbedder(config.scoring.embed_model),
+        embedder=embedder,
         job_types=list(config.search.job_types),
     )
 
@@ -85,13 +89,10 @@ def _embed_jobs(
     assert ctx.embedder is not None
     config = ctx.config
     try:
-        [resume_vector] = embed_cached(
-            session, ctx.embedder, config.embed_model, [query_text(ctx.resume_text)]
-        )
+        [resume_vector] = embed_cached(session, ctx.embedder, [query_text(ctx.resume_text)])
         vectors = embed_cached(
             session,
             ctx.embedder,
-            config.embed_model,
             [document_text(j.title, j.company, j.description) for j in jobs],
         )
     except EmbeddingError as error:

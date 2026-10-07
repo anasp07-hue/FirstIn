@@ -5,10 +5,10 @@ from pathlib import Path
 from typing import Any
 
 from app.config import ScoringConfig
+from app.llm import Embedder
 from app.models import Job
 from app.resume.schema import MasterResume
 from app.scoring.context import ScoringContext, build_context
-from app.scoring.embeddings import Embedder
 from app.scoring.skills import SkillMatcher, load_matcher
 
 TODAY = date(2026, 10, 1)

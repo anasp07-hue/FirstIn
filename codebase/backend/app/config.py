@@ -135,12 +135,20 @@ class ScoringConfig(BaseModel):
     skills_file: Path = Path("data/skills.yaml")
     # Extra skills, added to the dictionary. Format: `Name: [alias, alias]`.
     extra_skills: dict[str, list[str]] = {}
-    # Ollama model for the semantic component. Embeddings always stay local (ADR 0003).
-    embed_model: str = "nomic-embed-text"
+    # The embedding model is EMBED_MODEL in .env (app/settings.py), next to the other model names.
     # Cosine similarity is rescaled to 0-1: at or below `floor` scores 0, at or above `ceiling` 1.
     # nomic-embed-text rarely goes below ~0.4 or above ~0.8 for resume-vs-job text; 4c tunes these.
     similarity_floor: float = Field(default=0.40, ge=0, lt=1)
     similarity_ceiling: float = Field(default=0.80, gt=0, le=1)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _embed_model_moved(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "embed_model" in data:
+            raise ValueError(
+                "embed_model moved to EMBED_MODEL in .env (Stage 7); delete it from config.yaml"
+            )
+        return data
 
     @model_validator(mode="after")
     def _ceiling_above_floor(self) -> "ScoringConfig":

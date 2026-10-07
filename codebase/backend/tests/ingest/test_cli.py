@@ -14,6 +14,7 @@ from app.dashboards.service import DashboardError, create_dashboard
 from app.ingest.__main__ import EXIT_FAILED, EXIT_OK, dry_run, main, refresh
 from app.ingest.run import build_sources
 from app.sources.http import PoliteHttp, make_client
+from tests.fakes import FakeProvider
 from tests.scoring.helpers import SKILLS_FILE
 from tests.sources.helpers import load_fixture
 
@@ -159,13 +160,16 @@ def test_refresh_scores_the_jobs_it_stored(engine: Engine, tmp_path: Path) -> No
 
     out = io.StringIO()
     search = SearchDefaults(max_age_days=None)
-    refresh("Eng", engine, sources, [], search, out, config=config)
+    fake = FakeProvider()
+    refresh("Eng", engine, sources, [], search, out, config=config, llm=fake)
     assert "Scored 2 jobs (0 already up to date)." in out.getvalue()
+    assert "without embeddings" not in out.getvalue()
     with Session(engine) as session:
-        assert len(session.exec(select(MatchScore)).all()) == 2
+        scores = session.exec(select(MatchScore)).all()
+        assert len(scores) == 2 and all(score.semantic is not None for score in scores)
 
     out = io.StringIO()
-    refresh("Eng", engine, sources, [], search, out, config=config)
+    refresh("Eng", engine, sources, [], search, out, config=config, llm=fake)
     assert "Scored 0 jobs (2 already up to date)." in out.getvalue()
 
 

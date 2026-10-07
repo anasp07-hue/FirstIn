@@ -11,6 +11,8 @@ from datetime import datetime, timedelta
 from app.config import SearchDefaults
 from app.sources.base import Listing
 
+JOB_TYPE_REASON = "job type"
+
 
 def contains_phrase(text: str, phrase: str) -> bool:
     """Case-insensitive whole-word match: "go" doesn't match "Google".
@@ -38,6 +40,17 @@ def expand_keywords(keywords: list[str], groups: list[list[str]]) -> list[str]:
     return list(expanded.values())
 
 
+def add_terms(keywords: list[str], terms: list[str]) -> list[str]:
+    """`keywords` plus any of `terms` not already there (ignoring case), in order."""
+    result = list(keywords)
+    seen = {keyword.casefold() for keyword in keywords}
+    for term in terms:
+        if term.casefold() not in seen:
+            seen.add(term.casefold())
+            result.append(term)
+    return result
+
+
 def reject_reason(
     job: Listing, keywords: list[str], search: SearchDefaults, now: datetime
 ) -> str | None:
@@ -54,13 +67,15 @@ def reject_reason(
     if not _location_ok(job, search):
         return "location/remote"
 
-    # Undecided jobs count as full-time until Stage 7 can ask the local LLM (job_type.py).
-    if search.job_types and (job.employment_type or "full-time") not in search.job_types:
-        return "job type"
-
     if search.max_age_days is not None and job.posted_at is not None:
         if now - job.posted_at > timedelta(days=search.max_age_days):
             return "too old"
+
+    # Checked last, so "job type" means every other filter passed: a job the rules couldn't
+    # classify is worth asking the LLM about only then (app/ingest/run.py). Jobs still
+    # undecided count as full-time, because a job that says nothing almost always is.
+    if search.job_types and (job.employment_type or "full-time") not in search.job_types:
+        return JOB_TYPE_REASON
 
     return None
 

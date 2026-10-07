@@ -76,7 +76,7 @@ class FakeSource:
             company=self.company,
             location=job.get("location"),
             remote=job.get("remote"),
-            employment_type=None,
+            employment_type=job.get("employment_type"),
             salary_min=job.get("salary_min"),
             salary_max=None,
             salary_currency=None,

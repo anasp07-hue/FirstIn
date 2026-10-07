@@ -30,12 +30,17 @@ from app.config import (
 )
 from app.dashboards.keywords import add_similar_flags, parse_keywords
 from app.dashboards.service import DashboardError, get_dashboard
+from app.dashboards.similar import SimilarTitleFinder
 from app.db import open_database
 from app.ingest.filters import expand_keywords
+from app.ingest.job_type_llm import JobTypeClassifier
 from app.ingest.refresh import BoardOutcome, RefreshReport, refresh_dashboard
 from app.ingest.run import BoardResult, IngestReport, build_sources, collect
+from app.llm import Embedder, LLMProvider, build_provider
+from app.llm.calls import DbCallLog
 from app.resume.errors import ResumeError
 from app.scoring.service import describe_run, load_context, score_all
+from app.settings import load_env_settings
 from app.sources.base import JobSource, Listing, SearchQuery
 from app.sources.http import PoliteHttp, make_client
 from app.sources.job_type import JOB_TYPES
@@ -164,10 +169,12 @@ def print_refresh_summary(report: RefreshReport, out: TextIO) -> None:
         print(_refresh_line(outcome), file=out)
 
 
-def score_new_jobs(engine: Engine, config: AppConfig, out: TextIO) -> None:
+def score_new_jobs(
+    engine: Engine, config: AppConfig, embedder: Embedder | None, out: TextIO
+) -> None:
     """Score what the refresh stored (FR-9). A missing resume skips scoring; it isn't a failure."""
     try:
-        run = score_all(engine, load_context(config))
+        run = score_all(engine, load_context(config, embedder))
     except (ConfigError, ResumeError) as error:
         print(f"\nNot scoring jobs: {error}", file=out)
         return
@@ -182,7 +189,13 @@ def refresh(
     search: SearchDefaults,
     out: TextIO = sys.stdout,
     config: AppConfig | None = None,
+    llm: LLMProvider | None = None,
 ) -> int:
+    """Refresh the dashboard, then score its jobs if `config` is given.
+
+    With `llm`, the refresh also asks it for job types the rules can't tell and for similar
+    titles, and scoring uses it for the semantic component.
+    """
     if not sources:
         print(
             "No company boards configured; add some to data/companies.yaml or config.yaml.",
@@ -193,6 +206,8 @@ def refresh(
         dashboard = get_dashboard(session, name)
         dashboard_id = dashboard.id
         assert dashboard_id is not None
+    classify = JobTypeClassifier(engine, llm) if llm else None
+    similar = SimilarTitleFinder(engine, llm) if llm else None
     print(f'Refreshing "{name}" from {len(sources)} boards (about 1 request/second)...', file=out)
     report = refresh_dashboard(
         engine,
@@ -201,11 +216,17 @@ def refresh(
         groups,
         search,
         on_board=lambda outcome: print(f"  done {outcome.result.label}", file=sys.stderr),
+        classify=classify,
+        similar=similar,
     )
     print(f"Searched job titles for: {', '.join(report.keywords)}", file=out)
     print_refresh_summary(report, out)
+    if similar and (similar.asked or similar.problem):
+        print(similar.describe(), file=out)
+    if classify and (classify.asked or classify.cached or classify.deferred or classify.problem):
+        print(classify.describe(), file=out)
     if config is not None:
-        score_new_jobs(engine, config, out)
+        score_new_jobs(engine, config, llm, out)
     return EXIT_OK if report.boards_ok else EXIT_FAILED
 
 
@@ -258,8 +279,9 @@ def main(argv: list[str] | None = None) -> int:
             )
         try:
             engine = open_database(config.database_path)
-            return refresh(args.dashboard, engine, sources, groups, search, config=config)
-        except DashboardError as error:
+            llm = build_provider(load_env_settings(), DbCallLog(engine))
+            return refresh(args.dashboard, engine, sources, groups, search, config=config, llm=llm)
+        except (DashboardError, ConfigError) as error:
             print(error, file=sys.stderr)
             return EXIT_FAILED
 

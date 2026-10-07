@@ -6,9 +6,10 @@ from dataclasses import dataclass
 from datetime import date
 
 from app.config import ScoringConfig
+from app.llm.base import Embedder
 from app.models import Job
 from app.resume.schema import MasterResume
-from app.scoring.embeddings import Embedder, resume_text
+from app.scoring.embeddings import resume_text
 from app.scoring.keywords import resume_skills
 from app.scoring.requirements import Candidate, build_candidate
 from app.scoring.skills import SkillMatcher
@@ -27,7 +28,7 @@ class ScoringContext:
     candidate: Candidate
     resume_version: str  # changes when the resume changes (FR-12)
     config_version: (
-        str  # changes when weights, thresholds, skills, locations or embed settings change (FR-12)
+        str  # changes when weights, thresholds, skills, locations or the embed model change (FR-12)
     )
     resume_text: str  # what gets embedded for the semantic component
     embedder: Embedder | None = None  # None: score without the semantic component
@@ -58,6 +59,8 @@ def build_context(
                 "dictionary": sorted((skill.name, skill.signature) for skill in matcher.skills),
                 "locations": search_locations,
                 "job_types": sorted(job_types or []),
+                # The embed model comes from .env, not ScoringConfig, but changes scores too.
+                "embed_model": embedder.embed_model if embedder else None,
             }
         ),
     )

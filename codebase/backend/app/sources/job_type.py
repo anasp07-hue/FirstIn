@@ -6,9 +6,9 @@ Ashby says "FullTime" or "Intern", and Greenhouse says nothing. So, in order:
 1. The title: "Intern", "Internship" or "Co-op" means an internship; "Part-time" means part-time.
    (Titles aren't used for contracts: "Contracts Manager" isn't a contract job.)
 2. The source's own field, translated into our four types.
-3. Otherwise None: undecided. Filters treat undecided jobs as full-time for now, because a job that
-   mentions none of these is almost always full-time. Stage 7 can ask the local LLM about exactly
-   these jobs.
+3. Otherwise None: undecided. A dashboard refresh then asks the local LLM about undecided jobs that
+   match its keywords (app/ingest/job_type_llm.py, ADR 0016). Jobs still undecided count as
+   full-time, because a job that mentions none of these almost always is.
 """
 
 import re

@@ -10,9 +10,12 @@ from sqlalchemy import Engine
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.api import dashboards, jobs, sources, stats
+from app.api import dashboards, jobs, similar, sources, stats
 from app.config import AppConfig, load_config
 from app.db import open_database
+from app.llm import LLMProvider, build_provider
+from app.llm.calls import DbCallLog
+from app.settings import load_env_settings
 
 # The Next.js dev server. The browser blocks a page from calling another origin unless that
 # origin answers with CORS headers, so the API names the one origin it trusts.
@@ -32,8 +35,12 @@ Local API for auto-job. It reads and writes your own database; it never applies 
 """
 
 
-def create_app(engine: Engine | None = None, config: AppConfig | None = None) -> FastAPI:
-    """Build the app. Tests pass an engine and config; otherwise startup loads them."""
+def create_app(
+    engine: Engine | None = None,
+    config: AppConfig | None = None,
+    llm: LLMProvider | None = None,
+) -> FastAPI:
+    """Build the app. Tests pass an engine, config and provider; otherwise startup builds them."""
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -41,13 +48,18 @@ def create_app(engine: Engine | None = None, config: AppConfig | None = None) ->
             app.state.config = load_config()
         if not hasattr(app.state, "engine"):
             app.state.engine = open_database(app.state.config.database_path)
+        if not hasattr(app.state, "llm"):
+            # .env is read here, once: restart the API after changing LLM_PROVIDER.
+            app.state.llm = build_provider(load_env_settings(), DbCallLog(app.state.engine))
         yield
 
-    app = FastAPI(title="auto-job", version="0.5.0", description=DESCRIPTION, lifespan=lifespan)
+    app = FastAPI(title="auto-job", version="0.7.0", description=DESCRIPTION, lifespan=lifespan)
     if config is not None:
         app.state.config = config
     if engine is not None:
         app.state.engine = engine
+    if llm is not None:
+        app.state.llm = llm
 
     @app.middleware("http")
     async def reject_foreign_origins(
@@ -66,7 +78,7 @@ def create_app(engine: Engine | None = None, config: AppConfig | None = None) ->
     app.add_middleware(
         CORSMiddleware,
         allow_origins=FRONTEND_ORIGINS,
-        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Content-Type"],
     )
 
@@ -75,7 +87,7 @@ def create_app(engine: Engine | None = None, config: AppConfig | None = None) ->
         """The server is up and answering requests."""
         return {"status": "ok"}
 
-    for module in (dashboards, jobs, sources, stats):
+    for module in (dashboards, jobs, similar, sources, stats):
         app.include_router(module.router)
     return app
 

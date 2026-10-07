@@ -147,8 +147,9 @@ def test_scorer_serializes_and_hides_error_text(app: FastAPI, engine: object) ->
     from app.api import deps
     from app.config import AppConfig
     from app.resume.errors import ResumeNotFoundError
+    from tests.fakes import FakeProvider
 
-    score = deps.get_scorer(engine, AppConfig())  # type: ignore[arg-type]
+    score = deps.get_scorer(engine, AppConfig(), FakeProvider())  # type: ignore[arg-type]
     boom = ResumeNotFoundError("/Users/someone/private/resume.yaml")
     with patch.object(deps, "load_context", side_effect=boom):
         message = score()
@@ -168,13 +169,14 @@ def test_embedding_problem_text_is_not_returned(engine: object) -> None:
     from app.api import deps
     from app.config import AppConfig
     from app.scoring.service import ScoreRun
+    from tests.fakes import FakeProvider
 
     run = ScoreRun(embedding_problem="connect to http://localhost:11434 failed")
     with (
         patch.object(deps, "load_context", return_value=object()),
         patch.object(deps, "score_all", return_value=run),
     ):
-        message = deps.get_scorer(engine, AppConfig())()  # type: ignore[arg-type]
+        message = deps.get_scorer(engine, AppConfig(), FakeProvider())()  # type: ignore[arg-type]
     assert message is not None and "11434" not in message
 
 

@@ -15,13 +15,14 @@ from app.ingest.refresh import RefreshReport
 from app.main import create_app
 from app.models import Dashboard, DashboardJob, Job, JobSourceLink, MatchScore
 from app.scoring.types import Explanation
+from tests.fakes import FakeProvider
 
 NOW = datetime(2026, 10, 3, 12, tzinfo=UTC)
 
 
 @pytest.fixture
 def app(engine: Engine) -> FastAPI:
-    app = create_app(engine=engine, config=AppConfig())
+    app = create_app(engine=engine, config=AppConfig(), llm=FakeProvider())
     app.state.refreshed = []
     app.state.scored = []
 

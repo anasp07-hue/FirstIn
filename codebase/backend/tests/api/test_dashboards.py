@@ -176,3 +176,40 @@ def test_keyword_with_a_comma_stays_one_keyword(client: TestClient) -> None:
     assert created["keywords"] == ["Software Engineer, Backend", "ml"]
     patched = client.patch(f"/dashboards/{created['id']}", json={"keywords": ["a, b"]}).json()
     assert patched["keywords"] == ["a, b"]
+
+
+def test_similar_titles_are_shown_and_editable(client: TestClient, session: Session) -> None:
+    from app.dashboards.similar import set_titles
+    from tests.api.conftest import NOW
+
+    add_dashboard(session, "Eng", ["Software Engineer", "Data Engineer"])
+    set_titles(session, "software engineer", ["Backend Engineer", "Sales Engineer"], NOW)
+    [dashboard] = client.get("/dashboards").json()
+    # Keyed as the dashboard spells the keyword; a keyword not asked about yet is left out.
+    assert dashboard["similar_titles"] == {
+        "Software Engineer": ["Backend Engineer", "Sales Engineer"]
+    }
+
+    edited = client.put(
+        "/similar-titles",
+        json={"keyword": "Software Engineer", "titles": ["Backend Engineer", "Engineer"]},
+    )
+    assert edited.status_code == 200
+    assert edited.json() == {"keyword": "Software Engineer", "titles": ["Backend Engineer"]}
+    [dashboard] = client.get("/dashboards").json()
+    assert dashboard["similar_titles"] == {"Software Engineer": ["Backend Engineer"]}
+
+
+def test_similar_titles_input_is_bounded(client: TestClient) -> None:
+    too_many = {"keyword": "x", "titles": ["Some Title"] * 21}
+    assert client.put("/similar-titles", json=too_many).status_code == 422
+    assert client.put("/similar-titles", json={"keyword": "", "titles": []}).status_code == 422
+    assert client.put("/similar-titles", json={"keyword": "   ", "titles": []}).status_code == 422
+    long_title = {"keyword": "x", "titles": ["a" * 101]}
+    assert client.put("/similar-titles", json=long_title).status_code == 422
+    foreign = client.put(
+        "/similar-titles",
+        json={"keyword": "x", "titles": []},
+        headers={"Origin": "https://evil.example"},
+    )
+    assert foreign.status_code == 403
