@@ -171,6 +171,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/similar-titles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace a keyword's similar titles
+         * @description Saves your edit of the list (usually with odd suggestions removed). It applies to every dashboard with that keyword, and an edited list is never regenerated. Titles are cleaned the same way as suggestions: two to five words, at most 8.
+         */
+        put: operations["replace_similar_titles_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sources/runs": {
         parameters: {
             query?: never;
@@ -337,6 +357,14 @@ export interface components {
              * @description Open jobs added since the dashboard was last viewed (all of them if never).
              */
             new_jobs: number;
+            /**
+             * Similar Titles
+             * @description Related titles the LLM suggested per keyword, searched when include_similar is on. A keyword is missing until a refresh has asked about it.
+             * @default {}
+             */
+            similar_titles: {
+                [key: string]: string[];
+            };
         };
         /** DashboardRef */
         DashboardRef: {
@@ -627,6 +655,31 @@ export interface components {
              */
             scored_at: string;
             explanation: components["schemas"]["Explanation"];
+        };
+        /** SimilarTitlesOut */
+        SimilarTitlesOut: {
+            /** Keyword */
+            keyword: string;
+            /**
+             * Titles
+             * @description What was kept: two to five words each, at most 8.
+             */
+            titles: string[];
+        };
+        /** SimilarTitlesUpdate */
+        SimilarTitlesUpdate: {
+            /**
+             * Keyword
+             * @example software engineer
+             */
+            keyword: string;
+            /**
+             * Titles
+             * @example [
+             *       "backend engineer"
+             *     ]
+             */
+            titles: string[];
         };
         /** SourceHealth */
         SourceHealth: {
@@ -1189,6 +1242,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Message"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_similar_titles_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SimilarTitlesUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimilarTitlesOut"];
                 };
             };
             /** @description Validation Error */
