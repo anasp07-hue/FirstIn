@@ -1,7 +1,7 @@
 # 0012. Embeddings: interface, cache and rescaling
 
 Date: 2026-10-01
-Status: Accepted (the similarity band is tuned in 4c; the interface moves under `LLMProvider` in Stage 7)
+Status: Accepted (the similarity band is tuned in 4c). Stage 7: `Embedder` moved to `app/llm`, and the embed model to `EMBED_MODEL` in `.env` (ADR 0015)
 
 ## Context
 The semantic part of the match score (spec FR-10) compares the resume with each job using embeddings from
