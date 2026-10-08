@@ -1,7 +1,9 @@
 # Skills dictionary for match scoring (Stage 4). Each entry is `Canonical name: [aliases]`.
 # The canonical name is always matched too (case-insensitive, whole words). Use the long form
 # `Name: {aliases: [...], exact_case: [...]}` for words that are also plain English, so "Go" only
-# matches the capitalised word (never "go ahead") and "Rust" is not "rust".
+# matches the capitalised word (never "go ahead") and "Rust" is not "rust". Add `ambiguous: true`
+# when a name or alias is also a common English word, so it isn't counted before "to", "ahead",
+# "through"... ("react to feedback", "node to node", "spark to life").
 # Your own extras go in config.yaml under scoring.extra_skills.
 
 # Languages
@@ -32,13 +34,13 @@ CSS: [css3]
 SAS: {aliases: [], exact_case: [SAS]}
 
 # Web & frameworks
-React: [react.js, reactjs]
+React: {aliases: [react.js, reactjs], ambiguous: true}
 Next.js: [nextjs]
 Vue: [vue.js, vuejs]
 Angular: [angularjs]
 Svelte: []
-Node.js: [node, nodejs]
-Express: [express.js, expressjs]
+Node.js: {aliases: [node, nodejs], ambiguous: true}
+Express: {aliases: [express.js, expressjs], ambiguous: true}
 Django: []
 Flask: []
 FastAPI: []
@@ -68,7 +70,7 @@ Snowflake: {aliases: [snowflake db, snowflake data warehouse], exact_case: [Snow
 BigQuery: []
 Redshift: []
 Databricks: []
-Apache Spark: [spark, pyspark]
+Apache Spark: {aliases: [spark, pyspark], ambiguous: true}
 Apache Kafka: [kafka]
 Apache Airflow: [airflow]
 dbt: []
@@ -79,7 +81,7 @@ Data Modeling: [data modelling]
 Tableau: []
 Power BI: [powerbi]
 Looker: []
-Excel: [microsoft excel]
+Excel: {aliases: [microsoft excel], ambiguous: true}
 Pandas: []
 NumPy: []
 Data Visualization: [data visualisation]

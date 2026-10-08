@@ -4,11 +4,13 @@ import { ArrowLeft } from "lucide-react";
 import { PriorityBadge } from "@/components/badges";
 import { NotesEditor } from "@/components/notes-editor";
 import { OpenListing } from "@/components/open-listing";
+import { RescoreButton } from "@/components/rescore-button";
 import { ScoreBreakdown } from "@/components/score-breakdown";
-import { ApiErrorPanel } from "@/components/states";
+import { ApiErrorPanel, InlineApiError } from "@/components/states";
 import { StatusSelect } from "@/components/status-select";
+import { TailoringGuide } from "@/components/tailoring-guide";
 import { TimeLabel } from "@/components/time-label";
-import { getJob } from "@/lib/api/data";
+import { getJob, getTailoringGuide } from "@/lib/api/data";
 import { employmentLabel, exactTime, safeBackPath } from "@/lib/format";
 
 export async function generateMetadata({ params }: PageProps<"/jobs/[id]">) {
@@ -23,7 +25,8 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
   const back = safeBackPath((await searchParams).back);
   if (!Number.isInteger(id) || id < 1) notFound();
 
-  const result = await getJob(id);
+  // In parallel; the guide is optional, so its failure stays inside its own section.
+  const [result, guide] = await Promise.all([getJob(id), getTailoringGuide(id)]);
   if (!result.ok) {
     if (result.error.kind === "http" && result.error.status === 404) notFound();
     return (
@@ -78,21 +81,37 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
       </header>
 
       <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <section aria-labelledby="desc-h">
-          <h2 id="desc-h" className="mb-2 font-semibold">
-            Description
-          </h2>
-          {/* Plain text in a React text node: React escapes it, so literal <script> stays text. */}
-          <div className="max-w-[68ch] text-[14px] leading-relaxed whitespace-pre-wrap break-words">
-            {job.description || "The listing has no description."}
-          </div>
-        </section>
+        <div className="min-w-0 space-y-8">
+          <section aria-labelledby="guide-h" className="max-w-[68ch] border-b border-line pb-8">
+            <h2 id="guide-h" className="mb-1 font-semibold">
+              Tailoring guide
+            </h2>
+            {guide.ok ? (
+              <TailoringGuide jobId={job.id} data={guide.data} />
+            ) : (
+              <InlineApiError error={guide.error} what="The tailoring guide" />
+            )}
+          </section>
+
+          <section aria-labelledby="desc-h">
+            <h2 id="desc-h" className="mb-2 font-semibold">
+              Description
+            </h2>
+            {/* Plain text in a React text node: React escapes it, so literal <script> stays text. */}
+            <div className="max-w-[68ch] text-[14px] leading-relaxed whitespace-pre-wrap break-words">
+              {job.description || "The listing has no description."}
+            </div>
+          </section>
+        </div>
 
         <aside className="space-y-8">
           {job.score ? (
             <ScoreBreakdown score={job.score} />
           ) : (
-            <p className="text-muted">Not scored yet. Run scoring from the backend to see a breakdown.</p>
+            <div className="space-y-2">
+              <p className="text-muted">Not scored yet.</p>
+              <RescoreButton />
+            </div>
           )}
 
           <section aria-labelledby="app-h" className="space-y-4">

@@ -3,21 +3,17 @@
 from dataclasses import dataclass
 
 from app.resume.schema import MasterResume
+from app.resume.units import resume_units
 from app.scoring.extract import ExtractedSkills
 from app.scoring.skills import SkillMatcher
 
 
 def resume_skills(resume: MasterResume, matcher: SkillMatcher) -> set[str]:
-    """Every dictionary skill anywhere in the resume: the skills section, bullets, projects."""
-    parts = [resume.summary or ""]
-    for items in resume.skills.values():
-        parts.extend(items)
-    for job in resume.experience:
-        parts.extend([job.title, *job.bullets])
-    for project in resume.projects:
-        parts.extend([project.name, *project.bullets])
-    parts.extend(resume.certifications)
-    return set(matcher.find("\n".join(parts)))
+    """Every dictionary skill anywhere in the resume: the skills section, bullets, projects.
+
+    Read piece by piece, the same way the tailoring guide reads it, so the two always agree.
+    """
+    return {skill for unit in resume_units(resume) for skill in matcher.find(unit.text)}
 
 
 @dataclass

@@ -11,7 +11,7 @@ import threading
 from collections.abc import Callable, Iterator
 from typing import Annotated
 
-from fastapi import Depends, Request
+from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy import Engine
 from sqlmodel import Session
 
@@ -22,6 +22,7 @@ from app.ingest.refresh import RefreshReport, refresh_dashboard
 from app.ingest.run import build_sources
 from app.llm import LLMProvider
 from app.resume.errors import ResumeError
+from app.scoring.context import ScoringContext
 from app.scoring.service import load_context, score_all
 from app.sources.http import PoliteHttp, make_client
 
@@ -62,6 +63,19 @@ def get_session(engine: EngineDep) -> Iterator[Session]:
 SessionDep = Annotated[Session, Depends(get_session)]
 
 
+UNREADABLE = "the resume or config couldn't be read (run `python -m app.resume check` for details)"
+
+
+def _load_context(config: AppConfig, llm: LLMProvider) -> ScoringContext | None:
+    """None if the resume or config can't be read. Their errors name file paths and can quote
+    resume values, so they go to the server log, never into a response."""
+    try:
+        return load_context(config, llm)
+    except (ConfigError, ResumeError):
+        log.exception("resume or config can't be read")
+        return None
+
+
 def get_refresher(engine: EngineDep, config: ConfigDep, llm: LLMDep) -> Refresher:
     def refresh(dashboard_id: int) -> RefreshReport:
         companies = load_companies(config)
@@ -94,14 +108,10 @@ def get_scorer(engine: EngineDep, config: ConfigDep, llm: LLMDep) -> Scorer:
         if not _scoring_lock.acquire(blocking=False):
             return "scoring is already running; new jobs will be scored by that pass"
         try:
-            run = score_all(engine, load_context(config, llm))
-        except (ConfigError, ResumeError):
-            # These messages name file paths and can quote resume values: log, don't return.
-            log.exception("jobs not scored: resume or config can't be read")
-            return (
-                "not scored: the resume or config couldn't be read "
-                "(run `python -m app.resume check` for details)"
-            )
+            ctx = _load_context(config, llm)
+            if ctx is None:
+                return f"not scored: {UNREADABLE}"
+            run = score_all(engine, ctx)
         finally:
             _scoring_lock.release()
         if run.embedding_problem:
@@ -110,6 +120,14 @@ def get_scorer(engine: EngineDep, config: ConfigDep, llm: LLMDep) -> Scorer:
         return None
 
     return score
+
+
+def scoring_context_or_503(config: AppConfig, llm: LLMProvider) -> ScoringContext:
+    """The resume and skills dictionary, read now so edits show up without a restart."""
+    ctx = _load_context(config, llm)
+    if ctx is None:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, UNREADABLE)
+    return ctx
 
 
 RefresherDep = Annotated[Refresher, Depends(get_refresher)]

@@ -71,9 +71,10 @@ def load_context(
     )
 
 
-def _is_fresh(score: MatchScore, ctx: ScoringContext, job: Job, have_embeddings: bool) -> bool:
+def is_current(score: MatchScore, ctx: ScoringContext, job: Job) -> bool:
+    """False when scoring would recompute `score` (FR-12). The tailoring guide asks this too."""
     # A score made while Ollama was down has no semantic part; redo it once embeddings work again.
-    if score.semantic is None and have_embeddings:
+    if score.semantic is None and ctx.embedder is not None:
         return False
     return (
         score.resume_version == ctx.resume_version
@@ -116,12 +117,11 @@ def score_jobs(
     stored = {score.job_id: score for score in session.exec(select(MatchScore))}
     jobs = list(session.exec(select(Job)))
     # Embeddings are tried once per run; if they fail, every job is scored without them.
-    have_embeddings = ctx.embedder is not None
     stale: list[Job] = []
     for job in jobs:
         assert job.id is not None
         existing = stored.get(job.id)
-        if existing and not force and _is_fresh(existing, ctx, job, have_embeddings):
+        if existing and not force and is_current(existing, ctx, job):
             run.fresh += 1
             run.priorities[existing.priority] += 1
         else:
