@@ -1,0 +1,14 @@
+About the role
+You will build the data platform behind our analytics product.
+
+Requirements:
+- 2+ years of Python and PostgreSQL
+- Experience with Apache Kafka
+- Comfortable with JavaScript
+
+Nice to have:
+- Docker and Kubernetes
+- TypeScript
+
+Benefits:
+- Free Python and Rust books, Terraform workshops

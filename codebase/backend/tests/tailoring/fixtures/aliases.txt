@@ -1,0 +1,4 @@
+What you'll need:
+- Strong JS skills; JS frameworks a plus
+- Postgres in production
+- Golang or k8s experience

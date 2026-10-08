@@ -10,7 +10,7 @@ from sqlalchemy import Engine
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.api import dashboards, jobs, similar, sources, stats
+from app.api import dashboards, jobs, scores, similar, sources, stats, tailoring
 from app.config import AppConfig, load_config
 from app.db import open_database
 from app.llm import LLMProvider, build_provider
@@ -30,7 +30,8 @@ DESCRIPTION = """
 Local API for auto-job. It reads and writes your own database; it never applies to a job.
 
 * **Lists** (`GET /jobs`, `/dashboards`) return pages or arrays of summaries.
-* **Errors** are `{"detail": "..."}` with 404 (unknown id), 409 (name taken) or 422 (bad input).
+* **Errors** are `{"detail": "..."}` with 404 (unknown id), 409 (name taken or already running),
+  422 (bad input) or 503 (the resume, config or model is unavailable).
 * **Dates** are ISO 8601 in UTC.
 """
 
@@ -53,7 +54,7 @@ def create_app(
             app.state.llm = build_provider(load_env_settings(), DbCallLog(app.state.engine))
         yield
 
-    app = FastAPI(title="auto-job", version="0.7.0", description=DESCRIPTION, lifespan=lifespan)
+    app = FastAPI(title="auto-job", version="0.8.0", description=DESCRIPTION, lifespan=lifespan)
     if config is not None:
         app.state.config = config
     if engine is not None:
@@ -87,7 +88,7 @@ def create_app(
         """The server is up and answering requests."""
         return {"status": "ok"}
 
-    for module in (dashboards, jobs, similar, sources, stats):
+    for module in (dashboards, jobs, scores, similar, sources, stats, tailoring):
         app.include_router(module.router)
     return app
 

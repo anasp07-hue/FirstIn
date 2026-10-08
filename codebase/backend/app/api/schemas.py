@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.models.applications import STATUSES
 from app.scoring.types import Explanation, Priority
+from app.tailoring.types import Suggestion, TailoringGuide
 
 ApplicationStatus = Literal[
     "new", "saved", "applied", "interviewing", "offer", "rejected", "archived"
@@ -287,3 +288,31 @@ class StatsOut(BaseModel):
         description="New listings per source per day, last 30 days."
     )
     sources: list[SourceHealth]
+
+
+# ---- tailoring guide --------------------------------------------------------------------------
+
+
+class TailoringGuideOut(BaseModel):
+    guide: TailoringGuide
+    # Whether the stored score was computed from the current resume, config and job. None: the
+    # job isn't scored yet. False: the score panel is older than this guide (run a rescore).
+    score_current: bool | None
+
+
+class ExplainOut(BaseModel):
+    suggestions: list[Suggestion]
+    dropped: int  # suggestions removed by the checks (e.g. naming a skill you don't show)
+    model: str
+
+
+# ---- scores -----------------------------------------------------------------------------------
+
+
+class RecomputeOut(BaseModel):
+    scoring: str | None = Field(
+        description=(
+            "None: every out-of-date score was recomputed. Otherwise why scoring didn't run, or "
+            "what it skipped (e.g. embeddings while Ollama is down)."
+        )
+    )

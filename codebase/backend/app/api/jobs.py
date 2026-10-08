@@ -160,7 +160,7 @@ def _score_out(score: MatchScore | None) -> ScoreOut | None:
     )
 
 
-def _get_job(session: Session, job_id: int) -> Job:
+def get_job_or_404(session: Session, job_id: int) -> Job:
     job = session.get(Job, job_id)
     if job is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"no job with id {job_id}")
@@ -169,7 +169,7 @@ def _get_job(session: Session, job_id: int) -> Job:
 
 @router.get("/{job_id}", summary="Job detail with the score breakdown", responses=NOT_FOUND)
 def detail(job_id: int, session: SessionDep) -> JobDetail:
-    return _detail(session, _get_job(session, job_id))
+    return _detail(session, get_job_or_404(session, job_id))
 
 
 @router.patch(
@@ -178,7 +178,7 @@ def detail(job_id: int, session: SessionDep) -> JobDetail:
     responses=NOT_FOUND,
 )
 def update_application(job_id: int, body: ApplicationPatch, session: SessionDep) -> ApplicationOut:
-    job = _get_job(session, job_id)
+    job = get_job_or_404(session, job_id)
     assert job.id is not None
     now = utc_now()
     application = session.exec(select(Application).where(Application.job_id == job.id)).first()
