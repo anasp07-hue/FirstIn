@@ -14,6 +14,9 @@ from app.scoring.keywords import resume_skills
 from app.scoring.requirements import Candidate, build_candidate
 from app.scoring.skills import SkillMatcher
 
+# Bump when the matching rules in skills.py change, so stored scores are recomputed (FR-12).
+MATCHER_VERSION = 2
+
 
 def _digest(payload: object) -> str:
     text = json.dumps(payload, sort_keys=True, default=str)
@@ -23,6 +26,7 @@ def _digest(payload: object) -> str:
 @dataclass
 class ScoringContext:
     config: ScoringConfig
+    resume: MasterResume
     matcher: SkillMatcher
     have: set[str]  # dictionary skills the resume shows
     candidate: Candidate
@@ -47,6 +51,7 @@ def build_context(
     # and re-scoring everything daily would be noise. Run `rescore --force` after a long gap.
     return ScoringContext(
         config=config,
+        resume=resume,
         matcher=matcher,
         have=resume_skills(resume, matcher),
         candidate=build_candidate(resume, search_locations, today, job_types),
@@ -56,6 +61,7 @@ def build_context(
         config_version=_digest(
             {
                 "scoring": config.model_dump(mode="json", exclude={"skills_file"}),
+                "matcher": MATCHER_VERSION,
                 "dictionary": sorted((skill.name, skill.signature) for skill in matcher.skills),
                 "locations": search_locations,
                 "job_types": sorted(job_types or []),

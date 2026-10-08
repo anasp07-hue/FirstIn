@@ -158,3 +158,38 @@ def test_about_you_is_a_requirements_section_not_company_blurb() -> None:
     assert tiers["- Python"] != "ignore"
     ignored = [s.tier for s in split_tiers("About Ramp\nWe build things")]
     assert "ignore" in ignored
+
+
+def test_forms_in_returns_the_words_as_written() -> None:
+    js = matcher().skill("JavaScript")
+    assert js.forms_in("JS and javascript, not Node.js") == ["JS", "javascript"]
+    go = matcher().skill("Go")
+    assert go.forms_in("Go and golang; go ahead") == ["Go", "golang"]  # text order
+    assert matcher().skill("C").forms_in("C-level, grade C, C programming") == ["C programming"]
+
+
+def test_a_skill_followed_by_to_still_counts() -> None:
+    found = set(matcher().find("Use Python to build services and Kafka to move data."))
+    assert {"Python", "Apache Kafka"} <= found
+
+
+@pytest.mark.parametrize(
+    ("text", "skill"),
+    [
+        ("Ability to react to changing priorities", "React"),
+        ("Add a node to the tree", "Node.js"),
+        ("Express to the team what you need", "Express"),
+        ("Excel to new heights", "Excel"),
+    ],
+)
+def test_ambiguous_words_used_as_verbs_dont_count(text: str, skill: str) -> None:
+    assert skill not in matcher().find(text)
+    assert skill in matcher().find(text.replace(" to ", " and "))  # still a skill elsewhere
+
+
+def test_ambiguous_must_be_true() -> None:
+    m = build_matcher(
+        {"Spark": {"aliases": ["spark"], "ambiguous": True}, "Flow": {"ambiguous": False}}
+    )
+    assert m.find("spark to life") == []
+    assert m.find("flow to") == ["Flow"]
