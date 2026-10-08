@@ -13,3 +13,6 @@ export type Priority = S["Priority"];
 export type RefreshResult = S["RefreshOut"];
 export type ApplicationStatus = S["ApplicationOut"]["status"];
 export type Check = S["Check"];
+export type TailoringGuideOut = S["TailoringGuideOut"];
+export type TailoringGuide = S["TailoringGuide"];
+export type ExplainOut = S["ExplainOut"];

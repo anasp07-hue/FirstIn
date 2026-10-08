@@ -8,6 +8,7 @@ import type { Dashboard } from "@/lib/api/types";
 import { DashboardFormDialog } from "./dashboard-form";
 import { DeleteDashboardDialog } from "./delete-dashboard";
 import { useApp } from "./providers";
+import { RescoreButton } from "./rescore-button";
 
 /** The dashboard switcher. Below `md` it becomes a drawer behind a top bar. */
 export function Sidebar({
@@ -148,6 +149,7 @@ export function Sidebar({
           >
             <BarChart3 size={16} aria-hidden /> Stats
           </Link>
+          <RescoreButton className="w-full" />
           <button
             type="button"
             className="btn btn-danger w-full"

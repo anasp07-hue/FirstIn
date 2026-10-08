@@ -2,7 +2,7 @@ import { cache } from "react";
 import { api } from "./client";
 import type { paths } from "./schema";
 import { detailMessage, type Result } from "./errors";
-import type { Dashboard, JobDetail, JobPage, Stats } from "./types";
+import type { Dashboard, JobDetail, JobPage, Stats, TailoringGuideOut } from "./types";
 
 type Query = NonNullable<paths["/jobs"]["get"]["parameters"]["query"]>;
 
@@ -37,6 +37,12 @@ export function getJobs(query: Query): Promise<Result<JobPage>> {
 export const getJob = cache(
   (id: number): Promise<Result<JobDetail>> =>
     wrap(() => api.GET("/jobs/{job_id}", { params: { path: { job_id: id } } })),
+);
+
+// Built by the backend on each request from the listing and the current master resume (no LLM).
+export const getTailoringGuide = cache(
+  (id: number): Promise<Result<TailoringGuideOut>> =>
+    wrap(() => api.GET("/jobs/{job_id}/tailoring-guide", { params: { path: { job_id: id } } })),
 );
 
 export type JobsQuery = Query;

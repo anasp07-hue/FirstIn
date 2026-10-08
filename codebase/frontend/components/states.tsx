@@ -50,6 +50,25 @@ export function ApiErrorPanel({ error, what }: { error: ApiError; what: string }
   );
 }
 
+/** The same message as ApiErrorPanel, sized for one section of a page that otherwise loaded. */
+export function InlineApiError({ error, what }: { error: ApiError; what: string }) {
+  return (
+    <div role="alert" className="max-w-xl border border-line-strong bg-surface px-3 py-2.5 text-[13px]">
+      <p>
+        <span className="font-medium">{what} failed to load.</span>{" "}
+        <span className="text-muted">
+          {error.kind === "unreachable"
+            ? `Can't reach the API at ${API_URL}.`
+            : `The API answered with ${error.status}: ${error.message}`}
+        </span>
+      </p>
+      <div className="mt-2">
+        <RetryButton />
+      </div>
+    </div>
+  );
+}
+
 export function EmptyState({
   title,
   children,

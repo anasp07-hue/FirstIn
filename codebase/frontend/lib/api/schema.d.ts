@@ -171,6 +171,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/scores/recompute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Score unscored jobs and rescore out-of-date ones
+         * @description Scores every job without a score and recomputes every score made from an older resume, config or listing; current scores are left alone (the same as `python -m app.scoring rescore` without `--force`). Runs to completion before answering. Problems come back in `scoring`, not as an HTTP error.
+         */
+        post: operations["recompute_scores_recompute_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/similar-titles": {
         parameters: {
             query?: never;
@@ -219,6 +239,46 @@ export interface paths {
         get: operations["stats_stats_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}/tailoring-guide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tailoring guide (rules only, no LLM)
+         * @description Built on each request from the listing and your current master resume, so it reflects resume edits before a rescore. Gaps are required skills your resume doesn't show; they're listed so you can see them, never as something to add.
+         */
+        get: operations["guide_jobs__job_id__tailoring_guide_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}/tailoring-guide/explain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 'Explain more': suggestions written by the LLM
+         * @description One call to the configured model (10-30 s locally). Nothing is saved. The listing is treated as untrusted input, and suggestions naming a skill your resume doesn't show, or containing a link, are dropped and counted in `dropped`. A POST although it changes nothing: the API refuses POSTs from other websites, so a page you visit can't make your machine run the model.
+         */
+        post: operations["explain_jobs__job_id__tailoring_guide_explain_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -398,6 +458,15 @@ export interface components {
             source: string;
             /** Jobs */
             jobs: number;
+        };
+        /** ExplainOut */
+        ExplainOut: {
+            /** Suggestions */
+            suggestions: components["schemas"]["Suggestion"][];
+            /** Dropped */
+            dropped: number;
+            /** Model */
+            model: string;
         };
         /** Explanation */
         Explanation: {
@@ -580,6 +649,23 @@ export interface components {
              */
             status: "new" | "saved" | "applied" | "interviewing" | "offer" | "rejected" | "archived";
         };
+        /**
+         * KeywordHit
+         * @description A skill the listing asks for and your resume shows.
+         */
+        KeywordHit: {
+            /** Skill */
+            skill: string;
+            /**
+             * Tier
+             * @enum {string}
+             */
+            tier: "required" | "nice";
+            /** Listing Wording */
+            listing_wording: string;
+            /** Found In */
+            found_in: components["schemas"]["ResumeLocation"][];
+        };
         /** Message */
         Message: {
             /** Detail */
@@ -590,6 +676,40 @@ export interface components {
          * @enum {string}
          */
         Priority: "high" | "medium" | "low";
+        /** RankedBullet */
+        RankedBullet: {
+            /** Ref */
+            ref: string;
+            /** Text */
+            text: string;
+            /** Position */
+            position: number;
+            /** Skills */
+            skills: string[];
+            /** Relevance */
+            relevance: number;
+        };
+        /** RankedProject */
+        RankedProject: {
+            /** Ref */
+            ref: string;
+            /** Name */
+            name: string;
+            /** Position */
+            position: number;
+            /** Skills */
+            skills: string[];
+            /** Relevance */
+            relevance: number;
+        };
+        /** RecomputeOut */
+        RecomputeOut: {
+            /**
+             * Scoring
+             * @description None: every out-of-date score was recomputed. Otherwise why scoring didn't run, or what it skipped (e.g. embeddings while Ollama is down).
+             */
+            scoring: string | null;
+        };
         /** RefreshBoardOut */
         RefreshBoardOut: {
             /** Source */
@@ -634,6 +754,36 @@ export interface components {
              * @description Why new jobs weren't scored, if they weren't.
              */
             scoring: string | null;
+        };
+        /** ResumeLocation */
+        ResumeLocation: {
+            /** Ref */
+            ref: string;
+            /** Section */
+            section: string;
+            /** Label */
+            label: string;
+        };
+        /**
+         * ResumeRef
+         * @description A piece of the master resume a suggestion is about, quoted from the resume itself.
+         */
+        ResumeRef: {
+            /** Ref */
+            ref: string;
+            /** Label */
+            label: string;
+            /** Text */
+            text: string;
+        };
+        /** RoleBullets */
+        RoleBullets: {
+            /** Ref */
+            ref: string;
+            /** Role */
+            role: string;
+            /** Bullets */
+            bullets: components["schemas"]["RankedBullet"][];
         };
         /** ScoreOut */
         ScoreOut: {
@@ -680,6 +830,15 @@ export interface components {
              *     ]
              */
             titles: string[];
+        };
+        /** SkillCategoryOrder */
+        SkillCategoryOrder: {
+            /** Category */
+            category: string;
+            /** Items */
+            items: string[];
+            /** Changed */
+            changed: boolean;
         };
         /** SourceHealth */
         SourceHealth: {
@@ -774,6 +933,37 @@ export interface components {
             /** Sources */
             sources: components["schemas"]["SourceHealth"][];
         };
+        /** Suggestion */
+        Suggestion: {
+            /** Text */
+            text: string;
+            /** Refers To */
+            refers_to: components["schemas"]["ResumeRef"][];
+        };
+        /**
+         * TailoringGuide
+         * @description What to change in the resume for one listing. Built from the resume, never added to it.
+         */
+        TailoringGuide: {
+            /** Matched */
+            matched: components["schemas"]["KeywordHit"][];
+            /** Wording */
+            wording: components["schemas"]["WordingDifference"][];
+            /** Bullets */
+            bullets: components["schemas"]["RoleBullets"][];
+            /** Projects */
+            projects: components["schemas"]["RankedProject"][];
+            /** Skills Order */
+            skills_order: components["schemas"]["SkillCategoryOrder"][];
+            /** Gaps */
+            gaps: string[];
+        };
+        /** TailoringGuideOut */
+        TailoringGuideOut: {
+            guide: components["schemas"]["TailoringGuide"];
+            /** Score Current */
+            score_current: boolean | null;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -786,6 +976,18 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * WordingDifference
+         * @description The same skill, written differently: use the listing's words (ATSs match exact phrases).
+         */
+        WordingDifference: {
+            /** Skill */
+            skill: string;
+            /** Listing Says */
+            listing_says: string;
+            /** Resume Says */
+            resume_says: string[];
         };
     };
     responses: never;
@@ -1255,6 +1457,26 @@ export interface operations {
             };
         };
     };
+    recompute_scores_recompute_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecomputeOut"];
+                };
+            };
+        };
+    };
     replace_similar_titles_put: {
         parameters: {
             query?: never;
@@ -1341,6 +1563,113 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatsOut"];
+                };
+            };
+        };
+    };
+    guide_jobs__job_id__tailoring_guide_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TailoringGuideOut"];
+                };
+            };
+            /** @description No job with that id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The resume or config can't be read. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
+                };
+            };
+        };
+    };
+    explain_jobs__job_id__tailoring_guide_explain_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExplainOut"];
+                };
+            };
+            /** @description No job with that id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
+                };
+            };
+            /** @description An explanation is already being written. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The resume, config or model is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
                 };
             };
         };
