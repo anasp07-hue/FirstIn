@@ -58,7 +58,7 @@ whenever it wasn't running. Spec FR-28 asks for per-call latency and tokens, and
   to return its token counts alongside the result.
 - **python-dotenv + `os.environ`.** Equally simple, but hand-written precedence and validation.
 - **`EMBED_MODEL` in `.env` overriding `config.yaml`.** No breaking change, but two places to look.
-- **A configurable Ollama URL now.** Not needed until Docker (Stage 14), and it widens the "always local"
+- **A configurable Ollama URL now.** Not needed until Docker (Stage 15), and it widens the "always local"
   guarantee.
 
 ## Consequences

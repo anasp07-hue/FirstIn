@@ -33,7 +33,7 @@ Other people will use the app, so the file's location can't be hardcoded.
 - JSON Schema instead of Pydantic — language-neutral, but a second system alongside the Pydantic models the
   API already uses, with weaker error messages.
 - pydantic-settings / environment variables for the path — more flexible, but more machinery than one
-  setting needs now. Can be added for Docker (Stage 14).
+  setting needs now. Can be added for Docker (Stage 15).
 - Permissive schema (ignore unknown keys) — easier to extend, but typos would silently drop data.
 
 ## Consequences
