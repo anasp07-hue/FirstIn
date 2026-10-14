@@ -165,9 +165,9 @@ class ScoringConfig(BaseModel):
 
 
 SectionName = Literal["summary", "education", "experience", "projects", "skills", "certifications"]
-SECTION_ORDER: list[SectionName] = [
+SECTION_ORDER: tuple[SectionName, ...] = (
     "summary", "experience", "projects", "education", "skills", "certifications"
-]  # fmt: skip
+)  # fmt: skip
 
 
 class TailoringConfig(BaseModel):

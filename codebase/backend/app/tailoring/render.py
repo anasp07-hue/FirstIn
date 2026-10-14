@@ -209,6 +209,8 @@ LINE_MM = 4.4
 RULE_GRAY = 160  # the line above each section heading
 BULLET_INDENT_MM = 3
 BULLET_TEXT_MM = 7  # where a bullet's text starts, from the margin (wrapped lines align here)
+KEEP_WITH_HEADING_MM = 1.5 + 1 + 5.2 + 0.8 + 3 * LINE_MM  # rule, heading, entry, role, a line
+KEEP_WITH_ENTRY_MM = 0.8 + 3 * LINE_MM  # entry, role, first bullet
 # Every multi_cell passes align: fpdf2 justifies by default, which stretches the spaces.
 
 
@@ -239,6 +241,9 @@ def _draw_pdf(resume: MasterResume, page_size: PageSize, sections: Sequence[Sect
     pdf.set_title(f"{resume.contact.name} resume")
     pdf.set_author(resume.contact.name)
     pdf.add_page()
+    # fpdf2 pads text 1 mm inside each cell by default; without it, text lines up with the rules
+    # and the right-aligned dates end exactly at the margin.
+    pdf.c_margin = 0
     width = pdf.w - 2 * MARGIN_MM
     below = {"new_x": XPos.LMARGIN, "new_y": YPos.NEXT}
 
@@ -250,6 +255,7 @@ def _draw_pdf(resume: MasterResume, page_size: PageSize, sections: Sequence[Sect
             pdf.set_font(FONT, "B", CONTACT_PT)
             _contact_pdf(pdf, block, width)
         elif block.kind == "heading":
+            _keep_room(pdf, KEEP_WITH_HEADING_MM)  # never a rule or heading alone at the bottom
             pdf.ln(1.5)
             y = pdf.get_y()
             pdf.set_draw_color(RULE_GRAY)
@@ -259,6 +265,7 @@ def _draw_pdf(resume: MasterResume, page_size: PageSize, sections: Sequence[Sect
             pdf.set_font(FONT, "B", HEADING_PT)
             pdf.multi_cell(width, 5.2, block.text, **below, align="L")
         elif block.kind == "entry":
+            _keep_room(pdf, KEEP_WITH_ENTRY_MM)  # an entry with its role and first line
             pdf.ln(0.8)
             pdf.set_font(FONT, "B", BODY_PT)
             _entry_pdf(pdf, block, width)
@@ -271,6 +278,12 @@ def _draw_pdf(resume: MasterResume, page_size: PageSize, sections: Sequence[Sect
             pdf.set_font(FONT, "", BODY_PT)
             pdf.multi_cell(width, LINE_MM, block.text, **below, align="L")
     return pdf
+
+
+def _keep_room(pdf: FPDF, needed_mm: float) -> None:
+    """Start a new page unless `needed_mm` fits above the bottom margin."""
+    if pdf.get_y() + needed_mm > pdf.page_break_trigger:
+        pdf.add_page()
 
 
 def _contact_pdf(pdf: FPDF, block: Block, width: float) -> None:
@@ -411,6 +424,8 @@ def render_docx(
                 paragraph.paragraph_format.space_after = Pt(2)
             run.bold = block.kind in ("name", "contact")
             run.italic = block.kind == "role"
+            if block.kind == "role":  # a title stays on the page with its first bullet
+                paragraph.paragraph_format.keep_with_next = True
             if block.kind in ("name", "contact"):
                 paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
     # The template's preview picture would show in Finder's Quick Look instead of this resume.

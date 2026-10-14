@@ -43,7 +43,8 @@ FONT_SHA256 = {
 
 
 def check(extracted: ExtractedText, cv: MasterResume | None = None) -> AtsCheck:
-    return ats_check(extracted, cv or resume())
+    cv = cv or resume()
+    return ats_check(extracted, cv, layout(cv))
 
 
 def rendered(cv: MasterResume | None = None) -> RenderedResume:
@@ -147,6 +148,25 @@ def test_sections_follow_the_configured_order() -> None:
         extract_docx(render_docx(cv, "letter", order)),
     ):
         assert ats_check(extracted, cv, layout(cv, order)).passed
+
+
+def test_a_page_never_ends_with_a_heading_or_an_entry() -> None:
+    import pdfplumber
+
+    # 15 one-bullet roles: without the check, page 1 ends on the Projects heading.
+    line = ["Shipped a feature for a large internal platform team"]
+    roles = [
+        {"company": f"Company {n}", "title": "Dev", "dates": "2020 – 2021", "bullets": line}
+        for n in range(15)
+    ]
+    cv = resume(experience=roles)
+    with pdfplumber.open(io.BytesIO(render_pdf(cv))) as pdf:
+        pages = [page.extract_text().splitlines() for page in pdf.pages]
+    assert len(pages) > 1
+    for page in pages[:-1]:
+        last = page[-1]
+        assert last not in {"Experience", "Projects", "Dev"}, last
+        assert not last.startswith("Company "), last
 
 
 def test_section_order_must_name_every_section_once() -> None:

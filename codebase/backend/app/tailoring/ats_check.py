@@ -123,11 +123,10 @@ def render_and_check(
     return RenderedResume(pdf=files["pdf"], docx=files["docx"], report=report)
 
 
-def ats_check(
-    extracted: ExtractedText, resume: MasterResume, blocks: list[Block] | None = None
-) -> AtsCheck:
-    """`resume` is what was rendered into the file `extracted` came from."""
-    failures = _round_trip(extracted, resume, blocks or layout(resume))
+def ats_check(extracted: ExtractedText, resume: MasterResume, blocks: list[Block]) -> AtsCheck:
+    """`resume` is what was rendered into the file `extracted` came from, as `blocks` (its
+    `layout`, in the section order it was drawn with)."""
+    failures = _round_trip(extracted, resume, blocks)
     warnings = []
     if extracted.pages is not None and extracted.pages > MAX_PAGES:
         warnings.append(f"{extracted.pages} pages; most recruiters expect 1-2")
