@@ -10,6 +10,7 @@ from app.models.llm_cache import JobTypeGuess, SimilarTitle
 from app.models.llm_calls import LLMCall
 from app.models.runs import SourceRun
 from app.models.scores import MatchScore
+from app.models.tailored import TailoredResume
 
 __all__ = [
     "Application",
@@ -23,4 +24,5 @@ __all__ = [
     "MatchScore",
     "SimilarTitle",
     "SourceRun",
+    "TailoredResume",
 ]

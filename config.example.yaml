@@ -7,6 +7,9 @@ resume_path: data/private/master_resume.yaml
 # The SQLite database holding your jobs and dashboards (created on first use).
 database_path: data/private/auto_job.db
 
+# Where tailored resume PDFs and DOCX files are written, one folder per job (gitignored).
+generated_path: generated
+
 # Shared starter list of company job boards (committed to the repo). Set to null to skip it.
 companies_file: data/companies.yaml
 
@@ -47,3 +50,10 @@ scoring:
   similarity_floor: 0.40     # cosine similarity that counts as 0% (placeholder until Stage 4c)
   similarity_ceiling: 0.80   # cosine similarity that counts as 100%
   extra_skills: {}       # e.g. {Snowflake: [snowflake db]}
+
+# Tailored resumes (Stage 8).
+tailoring:
+  page_size: letter      # letter (US) or a4
+  max_pages: 1           # 1 or 2; past it, the lines least relevant to the job are left out
+  # Sections top to bottom, each once (students often put education first).
+  section_order: [summary, experience, projects, education, skills, certifications]

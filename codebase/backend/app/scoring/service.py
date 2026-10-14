@@ -22,6 +22,7 @@ from app.scoring.context import ScoringContext, build_context, job_version
 from app.scoring.embeddings import (
     document_text,
     embed_cached,
+    piece_documents,
     query_text,
     semantic_score,
 )
@@ -127,6 +128,13 @@ def score_jobs(
         else:
             stale.append(job)
     similarity = _embed_jobs(session, ctx, stale, run) if stale and ctx.embedder else {}
+    if jobs and ctx.embedder and not run.embedding_problem:
+        # The resume's lines too, for the tailoring ranking (ADR 0023), so the guide page can
+        # read them from the cache. Unchanged lines cost nothing.
+        try:
+            embed_cached(session, ctx.embedder, piece_documents(ctx.resume))
+        except EmbeddingError as error:
+            run.embedding_problem = str(error)
     for job in stale:
         assert job.id is not None
         existing = stored.get(job.id)

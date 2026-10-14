@@ -55,7 +55,7 @@ def build_context(
         matcher=matcher,
         have=resume_skills(resume, matcher),
         candidate=build_candidate(resume, search_locations, today, job_types),
-        resume_version=_digest(resume.model_dump(mode="json")),
+        resume_version=resume_digest(resume),
         resume_text=resume_text(resume),
         embedder=embedder,
         config_version=_digest(
@@ -70,6 +70,11 @@ def build_context(
             }
         ),
     )
+
+
+def resume_digest(resume: MasterResume) -> str:
+    """Changes when anything in the resume does (the score's `resume_version`, FR-12)."""
+    return _digest(resume.model_dump(mode="json"))
 
 
 def job_version(job: Job) -> str:

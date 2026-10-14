@@ -31,7 +31,8 @@ export function ExplainMore({ jobId }: { jobId: number }) {
       else if (response.status === 409)
         setState({
           kind: "error",
-          message: "Suggestions are already being written (maybe in another tab). Try again when they finish.",
+          message:
+            "The local model is busy with something else (another explanation or a tailoring, maybe in another tab). Try again when it finishes.",
         });
       else setState({ kind: "error", message: detailMessage(error) });
     } catch {

@@ -39,11 +39,20 @@ class LLMProvider(Embedder, Protocol):
     model: str  # the generation model
 
     def generate_json[T: BaseModel](
-        self, system: str, user: str, schema: type[T], *, purpose: str, max_tokens: int = 2048
+        self,
+        system: str,
+        user: str,
+        schema: type[T],
+        *,
+        purpose: str,
+        max_tokens: int = 2048,
+        think: bool = False,
     ) -> T:
         """Ask the model for JSON shaped like `schema` and return it validated.
 
         `purpose` says what the call is for ("job_type", "tailor", ...) and is logged with it.
+        `think` lets the model reason before answering: better at following several rules at
+        once, but slower, and the reasoning counts toward `max_tokens`. Never logged or returned.
         Raises LLMError (LLMOutputError if the reply is unusable).
         """
         ...

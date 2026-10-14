@@ -30,16 +30,18 @@ export function TailoringGuide({ jobId, data }: { jobId: number; data: Tailoring
       </div>
 
       {noSkills ? (
-        <p>
-          The listing doesn&apos;t name any skills this app recognizes, so there&apos;s nothing to
-          reorder.
-        </p>
+        <p className="text-muted">The listing doesn&apos;t name any skills this app recognizes.</p>
       ) : g.matched.length === 0 ? (
-        <p>Your master resume doesn&apos;t show any of the skills the listing names.</p>
-      ) : (
+        <p className="text-muted">
+          Your master resume doesn&apos;t show any of the skills the listing names.
+        </p>
+      ) : null}
+      {/* Ranked by skills and by the words each line shares with the listing, so lines show up
+          even when the listing names no skill this app knows. */}
+      <Bullets roles={g.bullets} />
+      <Projects projects={g.projects} />
+      {g.matched.length > 0 && (
         <>
-          <Bullets roles={g.bullets} />
-          <Projects projects={g.projects} />
           <Wording items={g.wording} />
           <SkillsOrder categories={g.skills_order} />
           <Locations matched={g.matched} />
@@ -98,18 +100,35 @@ function RankRow({
   );
 }
 
-function SkillsLine({ skills }: { skills: string[] }) {
-  return <p className="mt-0.5 text-xs text-muted">Shows {skills.join(", ")}</p>;
+/**
+ * Why a line ranks: the listing's skills it shows, other words it shares with the listing, and
+ * (when embeddings are running) how close it is in meaning.
+ */
+function WhyLine({
+  skills,
+  matches,
+  meaning,
+}: {
+  skills: string[];
+  matches: string[];
+  meaning: number | null;
+}) {
+  const parts = [
+    skills.length > 0 ? `Shows ${skills.join(", ")}` : null,
+    matches.length > 0 ? `Matches ${matches.join(", ")}` : null,
+    meaning !== null && meaning >= 0.5 ? "Close in meaning to the listing" : null,
+  ].filter(Boolean);
+  return <p className="mt-0.5 text-xs text-muted">{parts.join(" · ")}</p>;
 }
 
 function Bullets({ roles }: { roles: Guide["bullets"] }) {
   return (
     <Part
       title="Bullets to lead with"
-      note="Per role, the bullets that show the listing's skills, most relevant first."
+      note="Per role, the bullets closest to the listing (its skills, its words and, when the local model is running, its meaning), most relevant first."
     >
       {roles.length === 0 ? (
-        <p className="text-muted">No experience bullet mentions the listing&apos;s skills.</p>
+        <p className="text-muted">No experience bullet shares anything with the listing.</p>
       ) : (
         <div className="space-y-3">
           {roles.map((role) => {
@@ -128,7 +147,7 @@ function Bullets({ roles }: { roles: Guide["bullets"] }) {
                       moved={<Moved now={b.position} suggested={i + 1} what="bullet" />}
                     >
                       <p>{b.text}</p>
-                      <SkillsLine skills={b.skills} />
+                      <WhyLine skills={b.skills} matches={b.matches ?? []} meaning={b.meaning ?? null} />
                     </RankRow>
                   ))}
                 </ol>
@@ -144,7 +163,10 @@ function Bullets({ roles }: { roles: Guide["bullets"] }) {
 function Projects({ projects }: { projects: Guide["projects"] }) {
   if (projects.length === 0) return null;
   return (
-    <Part title="Projects to lead with" note="Most relevant first, counting the name and every bullet.">
+    <Part
+      title="Projects to lead with"
+      note="Most relevant first, counting the name and every bullet (skills, then words)."
+    >
       <ol className="divide-y divide-line border-y border-line">
         {projects.map((p, i) => (
           <RankRow
@@ -153,7 +175,7 @@ function Projects({ projects }: { projects: Guide["projects"] }) {
             moved={<Moved now={p.position} suggested={i + 1} what="project" />}
           >
             <p className="font-medium">{p.name}</p>
-            <SkillsLine skills={p.skills} />
+            <WhyLine skills={p.skills} matches={p.matches ?? []} meaning={p.meaning ?? null} />
           </RankRow>
         ))}
       </ol>

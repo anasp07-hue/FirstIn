@@ -42,3 +42,18 @@ def resume_units(resume: MasterResume) -> list[ResumeUnit]:
     for i, certification in enumerate(resume.certifications, 1):
         units.append(ResumeUnit(f"C{i}", "certification", "Certifications", certification))
     return units
+
+
+def piece_texts(resume: MasterResume) -> dict[str, str]:
+    """The pieces a tailored resume is chosen from, by id: every role bullet, every project (its
+    name and bullets together) and every project bullet."""
+    texts = {u.ref: u.text for u in resume_units(resume)}
+    pieces: dict[str, str] = {}
+    for i, job in enumerate(resume.experience, 1):
+        for j in range(1, len(job.bullets) + 1):
+            pieces[f"E{i}.{j}"] = texts[f"E{i}.{j}"]
+    for i, project in enumerate(resume.projects, 1):
+        refs = [f"P{i}.{j}" for j in range(1, len(project.bullets) + 1)]
+        pieces[f"P{i}"] = " ".join([texts[f"P{i}"], *(texts[r] for r in refs)])
+        pieces.update({ref: texts[ref] for ref in refs})
+    return pieces

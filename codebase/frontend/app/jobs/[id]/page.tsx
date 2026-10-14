@@ -8,9 +8,10 @@ import { RescoreButton } from "@/components/rescore-button";
 import { ScoreBreakdown } from "@/components/score-breakdown";
 import { ApiErrorPanel, InlineApiError } from "@/components/states";
 import { StatusSelect } from "@/components/status-select";
+import { TailoredResume } from "@/components/tailored-resume";
 import { TailoringGuide } from "@/components/tailoring-guide";
 import { TimeLabel } from "@/components/time-label";
-import { getJob, getTailoringGuide } from "@/lib/api/data";
+import { getJob, getTailoredResume, getTailoredResumes, getTailoringGuide } from "@/lib/api/data";
 import { employmentLabel, exactTime, safeBackPath } from "@/lib/format";
 
 export async function generateMetadata({ params }: PageProps<"/jobs/[id]">) {
@@ -25,8 +26,14 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
   const back = safeBackPath((await searchParams).back);
   if (!Number.isInteger(id) || id < 1) notFound();
 
-  // In parallel; the guide is optional, so its failure stays inside its own section.
-  const [result, guide] = await Promise.all([getJob(id), getTailoringGuide(id)]);
+  // In parallel; the guide and tailored resumes are optional, so a failure stays in its section.
+  const [result, guide, versions] = await Promise.all([
+    getJob(id),
+    getTailoringGuide(id),
+    getTailoredResumes(id),
+  ]);
+  const latest =
+    versions.ok && versions.data.length > 0 ? await getTailoredResume(versions.data[0].id) : null;
   if (!result.ok) {
     if (result.error.kind === "http" && result.error.status === 404) notFound();
     return (
@@ -90,6 +97,25 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
               <TailoringGuide jobId={job.id} data={guide.data} />
             ) : (
               <InlineApiError error={guide.error} what="The tailoring guide" />
+            )}
+          </section>
+
+          <section aria-labelledby="tailored-h" className="max-w-[68ch] border-b border-line pb-8">
+            <h2 id="tailored-h" className="mb-1 font-semibold">
+              Tailored resume
+            </h2>
+            {!versions.ok ? (
+              <InlineApiError error={versions.error} what="Your tailored resumes" />
+            ) : latest && !latest.ok ? (
+              <InlineApiError error={latest.error} what="The latest tailored resume" />
+            ) : (
+              // Keyed by job: one job's versions must never show on another's page.
+              <TailoredResume
+                key={job.id}
+                jobId={job.id}
+                initialVersions={versions.data}
+                initialResume={latest?.ok ? latest.data : null}
+              />
             )}
           </section>
 

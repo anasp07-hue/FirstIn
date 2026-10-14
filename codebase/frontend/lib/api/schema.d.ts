@@ -171,6 +171,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/{job_id}/tailor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tailor your resume for this job (the local model, 30-90 s)
+         * @description The model picks and orders your bullets; every fact comes from your master resume, and anything it adds is put back (ADR 0020). The PDF and DOCX are rendered and read back (the ATS check), and saved as the job's next version. A reply that can't be used saves nothing: `resume` is null and `problems` says why.
+         */
+        post: operations["tailor_jobs__job_id__tailor_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}/resumes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** This job's tailored resumes, newest first */
+        get: operations["versions_jobs__job_id__resumes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resumes/{resume_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One tailored resume: what changed, the ATS check, its files */
+        get: operations["read_resumes__resume_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resumes/{resume_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a tailored resume as PDF or DOCX
+         * @description Named like Firstname_Lastname_Company_Title.pdf (FR-17).
+         */
+        get: operations["download_resumes__resume_id__download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/scores/recompute": {
         parameters: {
             query?: never;
@@ -317,6 +391,73 @@ export interface components {
             applied_at?: string | null;
         };
         /**
+         * AtsCheck
+         * @description What one file reads back as.
+         */
+        AtsCheck: {
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "pdf" | "docx";
+            /** Passed */
+            passed: boolean;
+            /** Failures */
+            failures: components["schemas"]["AtsFailure"][];
+            /** Warnings */
+            warnings: string[];
+            /** Pages */
+            pages: number | null;
+        };
+        /** AtsFailure */
+        AtsFailure: {
+            /** Check */
+            check: string;
+            /** Message */
+            message: string;
+        };
+        /** AtsReport */
+        AtsReport: {
+            /** Checks */
+            checks: components["schemas"]["AtsCheck"][];
+            /** Phrases */
+            phrases: components["schemas"]["PhraseCheck"][];
+            /** Flags */
+            flags: components["schemas"]["Check"][];
+        };
+        /** Change */
+        Change: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "bullet" | "project";
+            /** Heading */
+            heading: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "kept" | "reworded" | "reverted" | "left_out";
+            /** Source */
+            source: string;
+            /** Was */
+            was: number;
+            /** Now */
+            now: number | null;
+            /** Before */
+            before: string;
+            /** After */
+            after: string | null;
+            /** Wrote */
+            wrote?: string | null;
+            /**
+             * Caught
+             * @default []
+             */
+            caught: components["schemas"]["Violation"][];
+        };
+        /**
          * Check
          * @description One hard-requirement check. `fit` is 0-1, or None when it can't be judged.
          */
@@ -332,6 +473,26 @@ export interface components {
             fit: number | null;
             /** Detail */
             detail: string;
+        };
+        /**
+         * CoverageReport
+         * @description The listing's skills in the resume before and after tailoring (FR-18).
+         *
+         *     Tailoring only selects and rewords, so skill coverage can't go up; it can go down when a
+         *     dropped bullet was the only place a skill appeared (`lost`). What should improve is the
+         *     wording: skills written differently from the listing ("JS" vs "JavaScript").
+         */
+        CoverageReport: {
+            /** Skills Before */
+            skills_before: number | null;
+            /** Skills After */
+            skills_after: number | null;
+            /** Lost */
+            lost: string[];
+            /** Wording Before */
+            wording_before: number;
+            /** Wording After */
+            wording_after: number;
         };
         /** DashboardCreate */
         DashboardCreate: {
@@ -671,11 +832,39 @@ export interface components {
             /** Detail */
             detail: string;
         };
+        /** PhraseCheck */
+        PhraseCheck: {
+            /** Skill */
+            skill: string;
+            /**
+             * Tier
+             * @enum {string}
+             */
+            tier: "required" | "nice";
+            /** Listing Wording */
+            listing_wording: string;
+            /** Exact */
+            exact: boolean;
+            /** Found As */
+            found_as: string[];
+        };
         /**
          * Priority
          * @enum {string}
          */
         Priority: "high" | "medium" | "low";
+        /**
+         * Problem
+         * @description Why a reply was rejected. Any problem rejects the whole reply.
+         */
+        Problem: {
+            /** Kind */
+            kind: string;
+            /** Ref */
+            ref: string;
+            /** Message */
+            message: string;
+        };
         /** RankedBullet */
         RankedBullet: {
             /** Ref */
@@ -686,6 +875,13 @@ export interface components {
             position: number;
             /** Skills */
             skills: string[];
+            /**
+             * Matches
+             * @default []
+             */
+            matches: string[];
+            /** Meaning */
+            meaning?: number | null;
             /** Relevance */
             relevance: number;
         };
@@ -699,6 +895,13 @@ export interface components {
             position: number;
             /** Skills */
             skills: string[];
+            /**
+             * Matches
+             * @default []
+             */
+            matches: string[];
+            /** Meaning */
+            meaning?: number | null;
             /** Relevance */
             relevance: number;
         };
@@ -940,6 +1143,82 @@ export interface components {
             /** Refers To */
             refers_to: components["schemas"]["ResumeRef"][];
         };
+        /** TailorOut */
+        TailorOut: {
+            resume: components["schemas"]["TailoredResumeOut"] | null;
+            /** Problems */
+            problems: components["schemas"]["Problem"][];
+            /** Model */
+            model: string;
+        };
+        /** TailoredFile */
+        TailoredFile: {
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "pdf" | "docx";
+            /** Download Name */
+            download_name: string;
+            /** Available */
+            available: boolean;
+        };
+        /** TailoredResumeOut */
+        TailoredResumeOut: {
+            /** Id */
+            id: number;
+            /** Job Id */
+            job_id: number;
+            /** Version */
+            version: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Model */
+            model: string;
+            /** Ats Passed */
+            ats_passed: boolean;
+            /** Coverage Before */
+            coverage_before: number | null;
+            /** Coverage After */
+            coverage_after: number | null;
+            /** Resume Current */
+            resume_current: boolean | null;
+            /** Changes */
+            changes: components["schemas"]["Change"][];
+            /** Violations */
+            violations: components["schemas"]["Violation"][];
+            ats: components["schemas"]["AtsReport"];
+            coverage: components["schemas"]["CoverageReport"] | null;
+            /** Files */
+            files: components["schemas"]["TailoredFile"][];
+        };
+        /** TailoredResumeSummary */
+        TailoredResumeSummary: {
+            /** Id */
+            id: number;
+            /** Job Id */
+            job_id: number;
+            /** Version */
+            version: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Model */
+            model: string;
+            /** Ats Passed */
+            ats_passed: boolean;
+            /** Coverage Before */
+            coverage_before: number | null;
+            /** Coverage After */
+            coverage_after: number | null;
+            /** Resume Current */
+            resume_current: boolean | null;
+        };
         /**
          * TailoringGuide
          * @description What to change in the resume for one listing. Built from the resume, never added to it.
@@ -976,6 +1255,23 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * Violation
+         * @description Something a reworded piece says that its source doesn't (FR-16). The piece is put back as
+         *     the master has it, and the violation is reported.
+         */
+        Violation: {
+            /** Ref */
+            ref: string;
+            /** Source */
+            source: string | null;
+            /** Kind */
+            kind: string;
+            /** Found */
+            found: string;
+            /** Message */
+            message: string;
         };
         /**
          * WordingDifference
@@ -1457,6 +1753,187 @@ export interface operations {
             };
         };
     };
+    tailor_jobs__job_id__tailor_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TailorOut"];
+                };
+            };
+            /** @description No job with that id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
+                };
+            };
+            /** @description The local model is busy with another request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The resume, config or model is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
+                };
+            };
+        };
+    };
+    versions_jobs__job_id__resumes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TailoredResumeSummary"][];
+                };
+            };
+            /** @description No job with that id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_resumes__resume_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resume_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TailoredResumeOut"];
+                };
+            };
+            /** @description No tailored resume with this id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_resumes__resume_id__download_get: {
+        parameters: {
+            query?: {
+                format?: string;
+            };
+            header?: never;
+            path: {
+                resume_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": unknown;
+                };
+            };
+            /** @description No tailored resume with this id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     recompute_scores_recompute_post: {
         parameters: {
             query?: never;
@@ -1645,7 +2122,7 @@ export interface operations {
                     "application/json": components["schemas"]["Message"];
                 };
             };
-            /** @description An explanation is already being written. */
+            /** @description The local model is busy with another request. */
             409: {
                 headers: {
                     [name: string]: unknown;

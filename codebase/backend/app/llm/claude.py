@@ -21,7 +21,14 @@ class ClaudeProvider:
         self.embed_model = embedder.embed_model
 
     def generate_json[T: BaseModel](
-        self, system: str, user: str, schema: type[T], *, purpose: str, max_tokens: int = 2048
+        self,
+        system: str,
+        user: str,
+        schema: type[T],
+        *,
+        purpose: str,
+        max_tokens: int = 2048,
+        think: bool = False,
     ) -> T:
         raise LLMError(
             "Claude generation isn't built yet (Stage 11). Set LLM_PROVIDER=ollama in .env."

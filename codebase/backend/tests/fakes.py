@@ -28,15 +28,24 @@ class FakeProvider:
         self.replies = replies or {}
         self.calls: list[list[str]] = []  # texts per embed call
         self.prompts: list[tuple[str, str, str]] = []  # (purpose, system, user) per generate call
+        self.thought: list[bool] = []  # `think` per generate call
 
     def embed(self, texts: Sequence[str]) -> list[list[float]]:
         self.calls.append(list(texts))
         return [[float(t.lower().count(w)) for w in VOCAB] for t in texts]
 
     def generate_json[T: BaseModel](
-        self, system: str, user: str, schema: type[T], *, purpose: str, max_tokens: int = 2048
+        self,
+        system: str,
+        user: str,
+        schema: type[T],
+        *,
+        purpose: str,
+        max_tokens: int = 2048,
+        think: bool = False,
     ) -> T:
         self.prompts.append((purpose, system, user))
+        self.thought.append(think)
         if purpose not in self.replies:  # like a model that can't be reached
             raise LLMError(f"no canned reply for {purpose}")
         return schema.model_validate(self.replies[purpose])

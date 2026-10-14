@@ -84,6 +84,19 @@ def test_generate_sends_the_schema_and_returns_a_typed_result() -> None:
     assert body["options"]["num_predict"] == 2048
 
 
+def test_thinking_is_off_unless_asked_for() -> None:
+    sent: list[bool] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content)["think"])
+        return chat_reply(GOOD, thinking="Internship, because the title says so.")
+
+    llm = provider(handler)
+    ask(llm)
+    assert llm.generate_json("s", "u", Verdict, purpose="t", think=True).job_type == "internship"
+    assert sent == [False, True]
+
+
 def test_generate_strips_a_thinking_block() -> None:
     reply = chat_reply("<think>\nhmm, an intern role\n</think>\n" + GOOD)
     assert ask(provider(lambda _: reply)).job_type == "internship"
@@ -117,6 +130,15 @@ def test_a_cut_off_reply_is_not_retried() -> None:
     with pytest.raises(LLMOutputError, match="cut off"):
         ask(provider(lambda _: chat_reply('{"job_ty', done_reason="length"), log))
     assert len(log.calls) == 1
+
+
+def test_a_prompt_that_may_have_been_cut_is_refused() -> None:
+    # 8000 + 2048 > 8192: Ollama may have dropped the start (the system prompt) to make room.
+    log = ListCallLog()
+    with pytest.raises(LLMOutputError, match="don't fit"):
+        ask(provider(lambda _: chat_reply(GOOD, prompt_eval_count=8000), log))
+    assert [c.error for c in log.calls] == ["prompt too long for the context"]
+    assert ask(provider(lambda _: chat_reply(GOOD, prompt_eval_count=6000))).job_type
 
 
 def test_a_generation_read_timeout_is_not_retried() -> None:

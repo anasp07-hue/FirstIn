@@ -17,11 +17,13 @@ import math
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
+from sqlalchemy.dialects.sqlite import insert
 from sqlmodel import Session, col, select
 
 from app.llm.base import Embedder
 from app.models import Embedding
 from app.resume.schema import MasterResume
+from app.resume.units import piece_texts
 
 # nomic-embed-text is trained with task prefixes. The resume is the "query", each job a "document"
 # searched. The prefixes are part of the hashed text, so changing them re-embeds.
@@ -53,6 +55,12 @@ def document_text(title: str, company: str, description: str) -> str:
     return DOCUMENT_PREFIX + f"{title} at {company}\n{description}"[:MAX_CHARS]
 
 
+def piece_documents(resume: MasterResume) -> list[str]:
+    """Each resume line (app/resume/units.py `piece_texts`) as embedded for the tailoring ranking:
+    a "document", compared with the job's own document vector (ADR 0023)."""
+    return [DOCUMENT_PREFIX + text for text in piece_texts(resume).values()]
+
+
 def _hash(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
@@ -80,16 +88,24 @@ def embed_cached(session: Session, embedder: Embedder, texts: Sequence[str]) -> 
     for start in range(0, len(missing), BATCH_SIZE):
         batch = missing[start : start + BATCH_SIZE]
         vectors = embedder.embed([by_hash[h] for h in batch])
+        rows = []
         for content_hash, vector in zip(batch, vectors, strict=True):
             known[content_hash] = vector
-            session.add(
-                Embedding(
-                    content_hash=content_hash,
-                    model=model,
-                    vector=vector,
-                    created_at=datetime.now(UTC),
-                )
+            rows.append(
+                {
+                    "content_hash": content_hash,
+                    "model": model,
+                    "vector": vector,
+                    "created_at": datetime.now(UTC),
+                }
             )
+        # Tailoring and scoring can embed the same text at once (they hold different locks):
+        # the second insert of a (hash, model) row is skipped, not an error.
+        session.exec(
+            insert(Embedding)
+            .values(rows)
+            .on_conflict_do_nothing(index_elements=["content_hash", "model"])
+        )
         session.commit()  # keep finished batches if a later one fails
     return [known[h] for h in hashes]
 
