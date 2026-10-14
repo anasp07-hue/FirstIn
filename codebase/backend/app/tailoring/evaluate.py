@@ -283,19 +283,42 @@ def comparison(rows: list[EvalRow], master: MasterResume) -> str:
         if row.error:
             lines += [f"No tailored resume: {row.error}", ""]
             continue
-        result = TailorResult(
-            content=row.content,
-            problems=row.problems,
-            violations=row.violations,
-            reply=row.reply or TailorReply(roles=[], projects=[]),
-            coverage=row.coverage,
-            model="",
-        )
-        lines += piece_report(result, master)
+        lines += piece_report(_result(row), master)
         if row.ats:
             lines += ["", "### ATS check", "", *ats_lines(row.ats)]
         lines.append("")
     return "\n".join(lines)
+
+
+def _result(row: EvalRow) -> TailorResult:
+    """The row as the `TailorResult` it came from, for `changes()` and `piece_report`."""
+    return TailorResult(
+        content=row.content,
+        problems=row.problems,
+        violations=row.violations,
+        reply=row.reply or TailorReply(roles=[], projects=[]),
+        coverage=row.coverage,
+        model="",
+    )
+
+
+def rewording(rows: list[EvalRow], master: MasterResume) -> str:
+    """What happened to the bullets the tailored resumes kept, and how many summaries changed:
+    the numbers Stage 8f compares step by step (ADR 0024). A reverted bullet is one the model
+    reworded and the fabrication check put back."""
+    statuses: Counter[str] = Counter()
+    summaries = 0
+    valid = [r for r in rows if r.content is not None]
+    for row in valid:
+        bullets = [c for c in changes(_result(row), master) if c.kind == "bullet"]
+        statuses.update(c.status for c in bullets if c.status != "left_out")
+        content = row.content
+        summaries += content is not None and content.resume.summary != master.summary
+    total = sum(statuses.values())
+    return (
+        f"Bullets kept: {total}; reworded {statuses['reworded']}, reverted {statuses['reverted']}, "
+        f"unchanged {statuses['kept']}; summaries tailored: {summaries}/{len(valid)}"
+    )
 
 
 def piece_report(result: TailorResult, master: MasterResume) -> list[str]:

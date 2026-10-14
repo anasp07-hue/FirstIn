@@ -1,4 +1,5 @@
 """`uv run python -m app.tailoring tailor JOB_ID` · `eval [--resume PATH] [--only NAME ...]`
+· `corpus`
 
 tailor  Tailor your resume for one saved job and save it as a new version, like the dashboard's
         "Tailor resume" button: the PDF and DOCX go to generated/job-<id>/v<N>.*, and the ATS check
@@ -6,6 +7,9 @@ tailor  Tailor your resume for one saved job and save it as a new version, like 
 eval    Tailor for each fixture listing in tests/tailoring/fixtures/eval/ and report validity,
         problems, coverage and latency. Results go to data/private/tailoring_eval/ because they
         contain your resume. Run it before and after every prompt or model change.
+corpus  Run the fabrication check on the hand-labelled rewrites in
+        tests/tailoring/fixtures/rewrites.yaml and print its precision and recall. No model.
+        Run it after every change to the checker (ADR 0024).
 """
 
 import argparse
@@ -21,8 +25,11 @@ from app.llm import LLMError, build_provider
 from app.llm.calls import DbCallLog
 from app.resume.errors import ResumeError
 from app.scoring.service import load_context
+from app.scoring.skills import load_matcher
 from app.settings import load_env_settings
 from app.tailoring.ats_check import AtsReport, RenderedResume
+from app.tailoring.corpus import report as corpus_report
+from app.tailoring.corpus import run_corpus
 from app.tailoring.evaluate import (
     RecordingLog,
     ats_lines,
@@ -30,6 +37,7 @@ from app.tailoring.evaluate import (
     evaluate_one,
     load_listings,
     piece_report,
+    rewording,
     summarize,
 )
 from app.tailoring.service import JobNotFound, tailor_job, write_private
@@ -114,6 +122,7 @@ def run_eval(config: AppConfig, resume: Path | None, only: list[str] | None, out
     report = path.with_suffix(".md")
     write_private(report, comparison(rows, ctx.resume).encode())
     print(summarize(rows), file=out)
+    print(rewording(rows, ctx.resume), file=out)
     print(f"Full results: {path}", file=out)
     print(f"Before and after, piece by piece: {report}", file=out)
     if files:
@@ -124,6 +133,18 @@ def run_eval(config: AppConfig, resume: Path | None, only: list[str] | None, out
     return EXIT_OK
 
 
+def run_corpus_check(config: AppConfig, out: TextIO) -> int:
+    """Your skills dictionary (with `scoring.extra_skills`), as tailoring uses it."""
+    matcher = load_matcher(config.scoring.skills_file, config.scoring.extra_skills)
+    results = run_corpus(matcher)
+    print(corpus_report(results), file=out)
+    unexpected = [r for r in results if r.correct == bool(r.case.known)]
+    for row in unexpected:
+        state = "now right" if row.correct else "now wrong"
+        print(f"Changed from the labels: {row.case.id} is {state}; update its `known`.", file=out)
+    return EXIT_FAILED if unexpected else EXIT_OK
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.tailoring")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -132,12 +153,15 @@ def main(argv: list[str] | None = None) -> int:
     run = commands.add_parser("eval", help="measure auto-tailor on the fixture listings")
     run.add_argument("--resume", type=Path, help="resume YAML (default: resume_path in config)")
     run.add_argument("--only", nargs="+", metavar="NAME", help="fixture names, without .yaml")
+    commands.add_parser("corpus", help="measure the fabrication check on labelled rewrites")
     args = parser.parse_args(argv)
 
     try:
         config = load_config()
         if args.command == "tailor":
             return run_tailor(config, args.job_id, sys.stdout)
+        if args.command == "corpus":
+            return run_corpus_check(config, sys.stdout)
         return run_eval(config, args.resume, args.only, sys.stdout)
     except (ConfigError, ResumeError, LLMError) as error:
         print(error, file=sys.stderr)
