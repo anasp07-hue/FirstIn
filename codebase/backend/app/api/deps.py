@@ -22,12 +22,17 @@ from app.ingest.refresh import RefreshReport, refresh_dashboard
 from app.ingest.run import build_sources
 from app.llm import LLMProvider
 from app.resume.errors import ResumeError
-from app.scoring.context import ScoringContext
+from app.resume.loader import load_resume
+from app.scoring.context import ScoringContext, resume_digest
 from app.scoring.service import load_context, score_all
 from app.sources.http import PoliteHttp, make_client
 
 log = logging.getLogger(__name__)
 _scoring_lock = threading.Lock()  # one scoring pass at a time
+# One generation at a time across Explain more and tailoring: the local model answers one request
+# at a time anyway, and a second click would only queue minutes of work behind the first.
+model_lock = threading.Lock()
+MODEL_BUSY = "the local model is busy with another request (Explain more or a tailoring)"
 
 # refresh(dashboard_id) -> what happened. Raises ConfigError if the config can't be read.
 Refresher = Callable[[int], RefreshReport]
@@ -66,7 +71,7 @@ SessionDep = Annotated[Session, Depends(get_session)]
 UNREADABLE = "the resume or config couldn't be read (run `python -m app.resume check` for details)"
 
 
-def _load_context(config: AppConfig, llm: LLMProvider) -> ScoringContext | None:
+def context_or_none(config: AppConfig, llm: LLMProvider) -> ScoringContext | None:
     """None if the resume or config can't be read. Their errors name file paths and can quote
     resume values, so they go to the server log, never into a response."""
     try:
@@ -108,7 +113,7 @@ def get_scorer(engine: EngineDep, config: ConfigDep, llm: LLMDep) -> Scorer:
         if not _scoring_lock.acquire(blocking=False):
             return "scoring is already running; new jobs will be scored by that pass"
         try:
-            ctx = _load_context(config, llm)
+            ctx = context_or_none(config, llm)
             if ctx is None:
                 return f"not scored: {UNREADABLE}"
             run = score_all(engine, ctx)
@@ -122,9 +127,19 @@ def get_scorer(engine: EngineDep, config: ConfigDep, llm: LLMDep) -> Scorer:
     return score
 
 
+def current_resume_version(config: AppConfig) -> str | None:
+    """The master resume's digest, to tell whether a saved version was made from it. Reads only
+    the resume (not the skills dictionary). None if it can't be read (logged, as above)."""
+    try:
+        return resume_digest(load_resume(config.resume_path))
+    except ResumeError:
+        log.exception("resume can't be read")
+        return None
+
+
 def scoring_context_or_503(config: AppConfig, llm: LLMProvider) -> ScoringContext:
     """The resume and skills dictionary, read now so edits show up without a restart."""
-    ctx = _load_context(config, llm)
+    ctx = context_or_none(config, llm)
     if ctx is None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, UNREADABLE)
     return ctx

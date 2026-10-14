@@ -2,7 +2,15 @@ import { cache } from "react";
 import { api } from "./client";
 import type { paths } from "./schema";
 import { detailMessage, type Result } from "./errors";
-import type { Dashboard, JobDetail, JobPage, Stats, TailoringGuideOut } from "./types";
+import type {
+  Dashboard,
+  JobDetail,
+  JobPage,
+  Stats,
+  TailoredResume,
+  TailoredResumeSummary,
+  TailoringGuideOut,
+} from "./types";
 
 type Query = NonNullable<paths["/jobs"]["get"]["parameters"]["query"]>;
 
@@ -44,5 +52,15 @@ export const getTailoringGuide = cache(
   (id: number): Promise<Result<TailoringGuideOut>> =>
     wrap(() => api.GET("/jobs/{job_id}/tailoring-guide", { params: { path: { job_id: id } } })),
 );
+
+// Every saved tailored resume for a job, newest first (summaries only).
+export function getTailoredResumes(jobId: number): Promise<Result<TailoredResumeSummary[]>> {
+  return wrap(() => api.GET("/jobs/{job_id}/resumes", { params: { path: { job_id: jobId } } }));
+}
+
+// One version in full: what changed, the ATS check and its files.
+export function getTailoredResume(id: number): Promise<Result<TailoredResume>> {
+  return wrap(() => api.GET("/resumes/{resume_id}", { params: { path: { resume_id: id } } }));
+}
 
 export type JobsQuery = Query;

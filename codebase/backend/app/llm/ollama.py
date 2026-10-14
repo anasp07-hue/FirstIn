@@ -75,7 +75,14 @@ class OllamaProvider:
         self._clock = clock
 
     def generate_json[T: BaseModel](
-        self, system: str, user: str, schema: type[T], *, purpose: str, max_tokens: int = 2048
+        self,
+        system: str,
+        user: str,
+        schema: type[T],
+        *,
+        purpose: str,
+        max_tokens: int = 2048,
+        think: bool = False,
     ) -> T:
         messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         for attempt in range(2):  # the first answer, then one re-ask
@@ -84,7 +91,9 @@ class OllamaProvider:
                 "messages": messages,
                 "format": schema.model_json_schema(),
                 "stream": False,
-                "think": False,  # qwen3 "thinks" out loud first; slow, and not needed for JSON
+                # qwen3 can reason before answering. Off by default: slow, and most JSON calls are
+                # simple. The reasoning comes back in message.thinking, which is never read.
+                "think": think,
                 "options": {
                     "temperature": 0,
                     "num_predict": max_tokens,
@@ -92,6 +101,16 @@ class OllamaProvider:
                 },
             }
             reply = self._send("generate", purpose, "/api/chat", body, GENERATE_TIMEOUT, LLMError)
+            prompt_tokens = _count(reply.data, "prompt_eval_count")
+            if prompt_tokens is not None and prompt_tokens + max_tokens > CONTEXT_TOKENS:
+                # Ollama makes room by silently dropping the prompt's start: the system prompt,
+                # with its rules about untrusted text. Callers size prompts to stay well clear;
+                # this catches what their estimates missed (non-English text costs more tokens).
+                self._record("generate", purpose, reply, "prompt too long for the context")
+                raise LLMOutputError(
+                    f"the prompt ({prompt_tokens} tokens) and a {max_tokens}-token reply don't "
+                    f"fit {self.model}'s {CONTEXT_TOKENS}-token context"
+                )
             if reply.data.get("done_reason") == "length":
                 # The same request would be cut off at the same place, so don't re-ask.
                 self._record("generate", purpose, reply, "reply cut off at max_tokens")

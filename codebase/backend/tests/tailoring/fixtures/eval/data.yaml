@@ -1,0 +1,19 @@
+title: Data Engineering Intern
+company: Lumen Analytics
+location: New York, NY
+employment_type: internship
+description: |
+  What you'll do
+  Build batch and streaming pipelines that feed our customer dashboards.
+
+  Requirements:
+  - Strong SQL and Python
+  - Data modeling and ETL
+  - Apache Airflow or a similar orchestrator
+
+  Nice to have:
+  - Apache Spark, Apache Kafka
+  - dbt, Snowflake
+
+  About us
+  Lumen is a 200-person analytics company.

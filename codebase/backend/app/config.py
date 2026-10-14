@@ -164,6 +164,30 @@ class ScoringConfig(BaseModel):
         return self
 
 
+SectionName = Literal["summary", "education", "experience", "projects", "skills", "certifications"]
+SECTION_ORDER: tuple[SectionName, ...] = (
+    "summary", "experience", "projects", "education", "skills", "certifications"
+)  # fmt: skip
+
+
+class TailoringConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # Paper size of tailored resumes (Stage 8d): US Letter, or A4 everywhere else.
+    page_size: Literal["letter", "a4"] = "letter"
+    # Longest a tailored resume may run; past it, the lines least relevant to the job go first.
+    max_pages: int = Field(default=1, ge=1, le=2)
+    # The resume's sections, top to bottom; each one once. Students often put education first.
+    section_order: list[SectionName] = Field(default_factory=lambda: list(SECTION_ORDER))
+
+    @field_validator("section_order")
+    @classmethod
+    def _every_section_once(cls, order: list[SectionName]) -> list[SectionName]:
+        if sorted(order) != sorted(SECTION_ORDER):
+            raise ValueError(f"list each of {', '.join(SECTION_ORDER)} exactly once")
+        return order
+
+
 class AppConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -180,8 +204,11 @@ class AppConfig(BaseModel):
     # Your own extra groups, added to keyword_groups_file's.
     keyword_groups: list[list[str]] = []
     scoring: ScoringConfig = ScoringConfig()
+    tailoring: TailoringConfig = TailoringConfig()
     # Your hand-labelled jobs for checking score quality (Stage 4c). Personal, so it stays private.
     labels_path: Path = Path("data/private/labels.yaml")
+    # Tailored resume files (Stage 8e), one folder per job. Gitignored: your resume is in them.
+    generated_path: Path = Path("generated")
 
     _check_groups = field_validator("keyword_groups")(_check_keyword_groups)
 
@@ -228,6 +255,7 @@ def load_config(root: Path = REPO_ROOT) -> AppConfig:
     config.resume_path = _resolve(config.resume_path, root)
     config.database_path = _resolve(config.database_path, root)
     config.labels_path = _resolve(config.labels_path, root)
+    config.generated_path = _resolve(config.generated_path, root)
     if config.companies_file is not None:
         config.companies_file = _resolve(config.companies_file, root)
     if config.keyword_groups_file is not None:

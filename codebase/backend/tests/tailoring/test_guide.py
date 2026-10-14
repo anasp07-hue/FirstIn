@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 
 from app.resume.schema import MasterResume
+from app.resume.units import piece_texts
 from app.scoring.keywords import resume_skills
 from app.scoring.score import score_job
 from app.tailoring.guide import MAX_BULLETS_PER_ROLE, build_guide
@@ -114,10 +115,11 @@ def test_bullets_rank_within_each_role_and_roles_keep_their_order() -> None:
     g = guide("headings")
     assert [role.ref for role in g.bullets] == ["E1", "E2"]
     acme = g.bullets[0].bullets
-    # Python + PostgreSQL (2 required = 4), JavaScript (required = 2), Docker (nice = 1)
-    assert [(b.ref, b.relevance) for b in acme] == [("E1.3", 4), ("E1.4", 2), ("E1.2", 1)]
+    # Python + PostgreSQL (2 required = 4) and "data" (in a nice-to-have line, 0.5),
+    # JavaScript (required = 2), Docker (nice = 1)
+    assert [(b.ref, b.relevance) for b in acme] == [("E1.3", 4.5), ("E1.4", 2), ("E1.2", 1)]
     assert acme[0].position == 3
-    assert acme[0].skills == ["Python", "PostgreSQL"]
+    assert (acme[0].skills, acme[0].matches) == (["Python", "PostgreSQL"], ["data"])
     assert "E1.1" not in [b.ref for b in acme]  # mentions none of the listing's skills
 
 
@@ -199,3 +201,71 @@ def test_guide_agrees_with_the_score_explanation(path: Path) -> None:
     assert [h.skill for h in g.matched if h.tier == "required"] == explanation.matched_required
     assert [h.skill for h in g.matched if h.tier == "nice"] == explanation.matched_nice
     assert g.gaps == explanation.missing_required
+
+
+def test_bullets_that_name_no_skill_rank_by_the_words_they_share() -> None:
+    # Bullets about what was built, not which tool: the listing's words still find them.
+    bullets = [
+        "Ran the help desk",
+        "Developed a digital signage system deployed across multiple stores",
+        "Built a delivery tracking system monitoring furniture shipments",
+    ]
+    cv = resume(experience=[{"company": "A", "title": "Dev", "dates": "2020", "bullets": bullets}])
+    listing_text = (
+        "Requirements:\n- Experience deploying systems at scale\n- Tracking and monitoring"
+    )
+    g = build_guide(listing_text, cv, matcher(), title="Site Reliability Engineer Intern")
+    ranked = g.bullets[0].bullets
+    assert [(b.ref, b.relevance) for b in ranked] == [("E1.3", 4.0), ("E1.2", 2.0)]
+    # "Monitoring" is a dictionary skill, so it counts once, as a skill, not again as a word.
+    assert (ranked[0].skills, ranked[0].matches) == (["Monitoring"], ["tracking", "system"])
+    assert ranked[1].matches == ["system", "deployed"]
+    assert "E1.1" not in [b.ref for b in ranked]
+
+
+def test_the_job_titles_words_count_most_and_common_words_not_at_all() -> None:
+    bullets = ["Built a security scanner", "Worked with a strong team on experience design"]
+    cv = resume(experience=[{"company": "A", "title": "Dev", "dates": "2020", "bullets": bullets}])
+    g = build_guide(
+        "Requirements:\n- Strong team experience", cv, matcher(), title="Security Intern"
+    )
+    assert [(b.ref, b.relevance, b.matches) for b in g.bullets[0].bullets] == [
+        ("E1.1", 1.5, ["security"])
+    ]
+
+
+def test_with_embeddings_meaning_counts_half() -> None:
+    bullets = ["Built a tracking system", "Ran a retail store", "Wrote the team newsletter"]
+    cv = resume(experience=[{"company": "A", "title": "Dev", "dates": "2020", "bullets": bullets}])
+    listing_text = "Requirements:\n- tracking systems"
+    words_only = build_guide(listing_text, cv, matcher())
+    assert [b.ref for b in words_only.bullets[0].bullets] == ["E1.1"]
+    assert words_only.bullets[0].bullets[0].meaning is None
+    # The retail bullet shares no words but is closest in meaning: it now shows, after E1.1.
+    sims = {ref: 0.2 for ref in piece_texts(cv)} | {"E1.1": 0.6, "E1.2": 0.8}
+    blended = build_guide(listing_text, cv, matcher(), similarity=sims)
+    ranked = blended.bullets[0].bullets
+    assert [b.ref for b in ranked] == ["E1.1", "E1.2"]  # words 1.0 + 0.67 meaning > 0 + 1.0
+    assert ranked[1].matches == [] and ranked[1].meaning == 1.0
+    assert "E1.3" not in [b.ref for b in ranked]  # neither words nor meaning
+
+
+def test_a_partial_similarity_is_ignored() -> None:
+    cv = resume()
+    partial = build_guide(listing("headings"), cv, matcher(), similarity={"E1.1": 0.9})
+    assert partial.bullets[0].bullets[0].meaning is None
+
+
+def test_hyphenated_titles_keep_their_words() -> None:
+    from app.tailoring.guide import listing_terms
+
+    assert {"front", "end", "engin"} <= set(listing_terms("", "Front-End Engineer Intern"))
+    assert "backend" not in listing_terms("", "Software Engineer - Backend")  # a real break
+
+
+def test_meaning_below_the_floor_counts_for_nothing() -> None:
+    bullets = ["Ran a retail store", "Built a tracking system"]
+    cv = resume(experience=[{"company": "A", "title": "Dev", "dates": "2020", "bullets": bullets}])
+    sims = dict.fromkeys(piece_texts(cv), 0.5) | {"E1.1": 0.52, "E1.2": 0.53}  # all under 0.55
+    g = build_guide("Requirements:\n- Kubernetes operators", cv, matcher(), similarity=sims)
+    assert g.bullets == []  # nothing fits: nothing is shown as relevant

@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 from sqlmodel import Session, select
 
-from app.api import tailoring
+from app.api import deps
 from app.config import AppConfig, ScoringConfig
 from app.llm import LLMOutputError
 from app.main import create_app
@@ -155,11 +155,11 @@ def test_explain_with_an_unusable_reply(engine: Engine, job_id: int) -> None:
 
 
 def test_one_explanation_at_a_time(client: TestClient, job_id: int) -> None:
-    assert tailoring._explaining.acquire(blocking=False)
+    assert deps.model_lock.acquire(blocking=False)
     try:
         response = client.post(f"/jobs/{job_id}/tailoring-guide/explain")
     finally:
-        tailoring._explaining.release()
+        deps.model_lock.release()
     assert response.status_code == 409
     assert client.post(f"/jobs/{job_id}/tailoring-guide/explain").status_code == 200
 
@@ -175,10 +175,10 @@ def test_a_busy_explain_answers_409_before_reading_the_resume(
     engine: Engine, job_id: int, tmp_path: Path
 ) -> None:
     app = create_app(engine=engine, config=make_config(tmp_path / "gone.yaml"), llm=FakeProvider())
-    assert tailoring._explaining.acquire(blocking=False)
+    assert deps.model_lock.acquire(blocking=False)
     try:
         with TestClient(app, base_url="http://localhost") as client:
             response = client.post(f"/jobs/{job_id}/tailoring-guide/explain")
     finally:
-        tailoring._explaining.release()
+        deps.model_lock.release()
     assert response.status_code == 409

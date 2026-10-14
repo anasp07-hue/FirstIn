@@ -30,6 +30,20 @@ def test_cache_only_embeds_what_is_missing(session: Session) -> None:
     assert len(session.exec(select(Embedding)).all()) == 3
 
 
+def test_a_row_written_meanwhile_is_not_an_error(session: Session) -> None:
+    # Tailoring and scoring may embed the same text at once: the other one's row lands between
+    # this call's cache read and its write.
+    class Racing(FakeProvider):
+        def embed(self, texts: list[str]) -> list[list[float]]:
+            vectors = super().embed(texts)
+            with Session(session.get_bind()) as other:
+                embed_cached(other, FakeProvider(), texts)
+            return vectors
+
+    embed_cached(session, Racing(), ["python"])
+    assert len(session.exec(select(Embedding)).all()) == 1
+
+
 def test_a_different_model_misses_the_cache(session: Session) -> None:
     a, b = FakeProvider(embed_model="a"), FakeProvider(embed_model="b")
     embed_cached(session, a, ["python"])

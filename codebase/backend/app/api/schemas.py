@@ -13,7 +13,15 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.models.applications import STATUSES
 from app.scoring.types import Explanation, Priority
-from app.tailoring.types import Suggestion, TailoringGuide
+from app.tailoring.ats_check import AtsReport
+from app.tailoring.changes import Change
+from app.tailoring.types import (
+    CoverageReport,
+    Problem,
+    Suggestion,
+    TailoringGuide,
+    Violation,
+)
 
 ApplicationStatus = Literal[
     "new", "saved", "applied", "interviewing", "offer", "rejected", "archived"
@@ -303,6 +311,39 @@ class TailoringGuideOut(BaseModel):
 class ExplainOut(BaseModel):
     suggestions: list[Suggestion]
     dropped: int  # suggestions removed by the checks (e.g. naming a skill you don't show)
+    model: str
+
+
+class TailoredFile(BaseModel):
+    format: Literal["pdf", "docx"]
+    download_name: str  # "Firstname_Lastname_Company_Title.pdf" (FR-17)
+    available: bool  # False if that format failed to render, or the file is gone
+
+
+class TailoredResumeSummary(BaseModel):
+    id: int
+    job_id: int
+    version: int
+    created_at: datetime
+    model: str
+    ats_passed: bool  # both files read back cleanly (FR-18a)
+    coverage_before: float | None  # skill coverage, 0-1
+    coverage_after: float | None
+    # Made from the master resume as it is now. None: the resume can't be read right now.
+    resume_current: bool | None
+
+
+class TailoredResumeOut(TailoredResumeSummary):
+    changes: list[Change]  # piece by piece, against the master as it was when this was made
+    violations: list[Violation]  # what the fabrication check put back
+    ats: AtsReport
+    coverage: CoverageReport | None
+    files: list[TailoredFile]
+
+
+class TailorOut(BaseModel):
+    resume: TailoredResumeOut | None  # the new version; None when nothing was saved
+    problems: list[Problem]  # why nothing was saved (bad structure, or the listing steered it)
     model: str
 
 

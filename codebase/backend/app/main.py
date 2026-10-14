@@ -10,7 +10,7 @@ from sqlalchemy import Engine
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.api import dashboards, jobs, scores, similar, sources, stats, tailoring
+from app.api import dashboards, jobs, resumes, scores, similar, sources, stats, tailoring
 from app.config import AppConfig, load_config
 from app.db import open_database
 from app.llm import LLMProvider, build_provider
@@ -88,7 +88,7 @@ def create_app(
         """The server is up and answering requests."""
         return {"status": "ok"}
 
-    for module in (dashboards, jobs, scores, similar, sources, stats, tailoring):
+    for module in (dashboards, jobs, resumes, scores, similar, sources, stats, tailoring):
         app.include_router(module.router)
     return app
 

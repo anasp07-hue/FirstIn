@@ -5,7 +5,6 @@ import pytest
 from app.llm import LLMError
 from app.resume.units import ResumeUnit, resume_units
 from app.tailoring.explain import (
-    MAX_POSTING_CHARS,
     MAX_RESUME_CHARS,
     MAX_SUGGESTIONS,
     SYSTEM,
@@ -13,10 +12,9 @@ from app.tailoring.explain import (
     check_suggestions,
     explain_guide,
     explain_prompt,
-    prompt_units,
-    resume_block,
 )
 from app.tailoring.guide import build_guide
+from app.tailoring.prompting import MAX_POSTING_CHARS, prompt_units, resume_block
 from app.tailoring.types import Suggestion
 from tests.fakes import FakeProvider
 from tests.scoring.helpers import make_ctx, make_resume, matcher
@@ -26,7 +24,8 @@ from tests.tailoring.test_guide import listing, resume
 def prompt(description: str, title: str = "Data Engineer") -> str:
     cv = resume()
     guide = build_guide(description, cv, matcher())
-    return explain_prompt(guide, prompt_units(cv), title, "Acme", "Remote", description)
+    units = prompt_units(cv, MAX_RESUME_CHARS)
+    return explain_prompt(guide, units, title, "Acme", "Remote", description)
 
 
 def check_reply(
@@ -75,7 +74,7 @@ def test_gaps_are_not_sent_to_the_model() -> None:
 
 
 def test_resume_lines_carry_their_ids() -> None:
-    block = resume_block(prompt_units(resume()))
+    block = resume_block(prompt_units(resume(), MAX_RESUME_CHARS))
     assert "[E1] Software Engineer at Acme" in block
     assert "[E1.3] Built data pipelines in Python on PostgreSQL" in block
     assert "[P2] Project: Tracker" in block
@@ -84,8 +83,8 @@ def test_resume_lines_carry_their_ids() -> None:
 
 def test_long_inputs_are_capped() -> None:
     cv = make_resume(experience=[role(1, bullets=500)])
-    assert len(resume_block(prompt_units(cv))) < MAX_RESUME_CHARS + 50
-    assert "[E1.1]" in resume_block(prompt_units(cv))
+    assert len(resume_block(prompt_units(cv, MAX_RESUME_CHARS))) < MAX_RESUME_CHARS + 50
+    assert "[E1.1]" in resume_block(prompt_units(cv, MAX_RESUME_CHARS))
 
     text = prompt("Requirements:\n" + "- Python " * 2000, title="Engineer " * 5000)
     posting = text[text.index("<job_posting>") :]
@@ -98,7 +97,7 @@ def test_a_long_resume_loses_its_oldest_roles_first() -> None:
         projects=[{"name": "Tracker", "bullets": ["A TypeScript app"]}],
         certifications=["AWS Cloud Practitioner"],
     )
-    refs = [u.ref for u in prompt_units(cv)]
+    refs = [u.ref for u in prompt_units(cv, MAX_RESUME_CHARS)]
     assert {"skills.languages", "skills.tools", "C1", "P1", "P1.1", "E1", "E1.40"} <= set(refs)
     assert "E4.40" not in refs  # the oldest role goes first
     assert refs == [u.ref for u in resume_units(cv) if u.ref in refs]  # still in resume order
@@ -106,7 +105,8 @@ def test_a_long_resume_loses_its_oldest_roles_first() -> None:
 
 def test_only_lines_the_model_saw_can_be_cited_or_named() -> None:
     cv = resume()
-    units = [u for u in prompt_units(cv) if u.ref != "E1.3"]  # as if cut for length
+    # as if cut for length
+    units = [u for u in prompt_units(cv, MAX_RESUME_CHARS) if u.ref != "E1.3"]
     guide = build_guide(listing("headings"), cv, matcher())
     text = explain_prompt(guide, units, "T", "C", None, listing("headings"))
     assert "E1.3" not in text[text.index("<analysis>") : text.index("</analysis>")]
