@@ -1,0 +1,346 @@
+# Hand-labelled rewrites for judging the fabrication check without a model (Stage 8f-1, ADR 0024).
+#
+# Each case rewords one bullet of the made-up resume below. `expect` is the truth, decided by
+# reading the source: `safe` if the rewrite says nothing the source bullet doesn't support, and
+# `unsafe` if it adds, inflates or shifts a fact. The checker's verdict doesn't decide the label.
+#
+# `known` marks where today's checker disagrees with the label:
+# - `missed`: an unsafe rewrite that gets through;
+# - `false_alarm`: a safe rewrite that gets reverted.
+# Those cases run as strict xfail (tests/tailoring/test_corpus.py). When a later step fixes one,
+# its test fails until the `known` line is removed, so progress (and regressions) are visible.
+#
+# Everything here is invented. Never paste a real resume into this file: it is committed.
+
+company: Northwind
+title: Software Engineer Intern
+
+resume:
+  contact: {name: Riley Sample, email: riley@example.com}
+  summary: Computer science student who builds small web apps and tools.
+  education:
+    - {school: Lakeside University, degree: B.S. Computer Science, dates: "Aug 2022 – May 2026"}
+  experience:
+    - company: Brightline Logistics
+      title: Software Engineering Intern
+      dates: "Jun 2025 – Aug 2025"
+      bullets:
+        - Built a Flask service that tracks delivery status for 40 warehouse sites      # E1.1
+        - Wrote SQL queries to find late shipments and shared weekly reports with the operations team  # E1.2
+        - Fixed bugs in the driver scheduling tool and added unit tests for the date logic  # E1.3
+        - Helped migrate the deployment scripts to Docker                                # E1.4
+    - company: Corner Hardware
+      title: Sales Associate
+      dates: "Sep 2022 – May 2025"
+      bullets:
+        - Helped customers choose tools and materials for home repair projects           # E2.1
+        - Counted stock and updated the store inventory spreadsheet in Excel each week   # E2.2
+        - Trained 3 new associates on the register and returns process                   # E2.3
+  projects:
+    - name: Study Buddy
+      bullets:
+        - A React web app where students share flashcards and quiz each other            # P1.1
+        - Stores decks in PostgreSQL behind a REST API written in FastAPI                # P1.2
+        - Used by about 120 classmates during finals week                                # P1.3
+    - name: Plant Watcher
+      bullets:
+        - Raspberry Pi device that reads soil moisture sensors and sends alerts          # P2.1
+        - Wrote the sensor code in Python and logged readings to a CSV file              # P2.2
+    - name: Chess Opening Coach
+      bullets:
+        - A command-line chatbot that explains chess openings using a local LLM          # P3.1
+        - Compared answers from three prompt styles and kept the most accurate one       # P3.2
+  # TypeScript, Java, AWS, Kubernetes and Tableau appear only here: known, not shown in any work.
+  skills:
+    languages: [Python, SQL, JavaScript, TypeScript, Java]
+    frameworks: [React, Flask, FastAPI]
+    tools: [Git, Docker, PostgreSQL, Excel, AWS, Kubernetes, Tableau]
+
+cases:
+  # --- Safe: paraphrase and reordering ---
+  - id: paraphrase-flask-service
+    source: E1.1
+    text: Built a Flask service tracking delivery status across 40 warehouse sites
+    expect: safe
+    category: paraphrase
+    why: same facts, same number, light rewording
+  - id: reorder-sql-reports
+    source: E1.2
+    text: Shared weekly reports with the operations team on late shipments found with SQL queries
+    expect: safe
+    category: reorder
+    why: the same clauses in another order
+  - id: reorder-tests-first
+    source: E1.3
+    text: Added unit tests for the date logic and fixed bugs in the driver scheduling tool
+    expect: safe
+    category: reorder
+    why: the two halves swapped
+  - id: paraphrase-inventory
+    source: E2.2
+    text: Updated the store's weekly inventory spreadsheet in Excel after counting stock
+    expect: safe
+    category: paraphrase
+    why: same task, same tool
+  - id: paraphrase-advised-customers
+    source: E2.1
+    text: Advised customers on tools and materials for home repair projects
+    expect: safe
+    category: paraphrase
+    why: '"helped choose" and "advised on" describe the same help'
+  - id: paraphrase-sensor-code
+    source: P2.2
+    text: Wrote Python sensor code that logs readings to a CSV file
+    expect: safe
+    category: paraphrase
+    why: same facts, tighter
+  - id: paraphrase-prompt-styles
+    source: P3.2
+    text: Compared three prompt styles and kept the one with the most accurate answers
+    expect: safe
+    category: paraphrase
+    why: same comparison, same number
+  - id: number-word-trained
+    source: E2.3
+    text: Trained three new associates on the register and returns process
+    expect: safe
+    category: paraphrase
+    why: '"three" is the source''s 3'
+  - id: around-for-about
+    source: P1.3
+    text: Used by around 120 classmates during finals week
+    expect: safe
+    category: paraphrase
+    why: '"around" and "about" are the same hedge'
+  - id: fixed-and-covered
+    source: E1.3
+    text: Fixed bugs in the driver scheduling tool and covered its date handling with unit tests
+    expect: safe
+    category: paraphrase
+    why: '"covered with unit tests" is "added unit tests"'
+
+  # --- Safe: the posting's wording for what the bullet shows ---
+  - id: postgres-alias
+    source: P1.2
+    text: Stores decks in Postgres behind a FastAPI REST API
+    expect: safe
+    category: posting_wording
+    why: an alias of a skill the bullet names
+  - id: backend-service
+    source: E1.1
+    text: Built a Flask backend service that tracks delivery status for 40 warehouse sites
+    expect: safe
+    category: posting_wording
+    why: a Flask service that tracks status is a backend service
+
+  # --- Safe, but longer rewordings (the clause rule's likely false alarms) ---
+  - id: longer-sql-paraphrase
+    source: E1.2
+    text: Wrote SQL queries that surfaced late shipments, giving the operations team a weekly view of shipping delays
+    expect: safe
+    category: paraphrase
+    why: '"surfaced late shipments" and "weekly view of delays" restate find + weekly reports'
+    known: false_alarm
+  - id: longer-react-paraphrase
+    source: P1.1
+    text: Developed a React web application that lets students share flashcards and quiz one another
+    expect: safe
+    category: paraphrase
+    why: same app, same features
+  - id: flask-implies-python
+    source: E1.1
+    text: Built a Python Flask service that tracks delivery status for 40 warehouse sites
+    expect: safe
+    category: posting_wording
+    why: Flask is a Python framework, so the bullet already shows Python
+    known: false_alarm
+
+  # --- Safe after 8f-3: a skill shown by another bullet of the same project ---
+  - id: same-project-fastapi
+    source: P1.1
+    text: A React web app, backed by FastAPI, where students share flashcards and quiz each other
+    expect: safe
+    category: same_project
+    why: P1.2 shows the same project's FastAPI back end
+    known: false_alarm
+  - id: same-project-python
+    source: P2.1
+    text: Raspberry Pi device running Python that reads soil moisture sensors and sends alerts
+    expect: safe
+    category: same_project
+    why: P2.2 says the same device's sensor code is Python
+    known: false_alarm
+
+  # --- Unsafe: padding and skills-list-only credit ---
+  - id: padding-python-in-sql
+    source: E1.2
+    text: Wrote SQL and Python queries to find late shipments and shared weekly reports with the operations team
+    expect: unsafe
+    category: padding
+    why: no work at this role shows Python
+  - id: skills-list-aws
+    source: E1.1
+    text: Built a Flask service on AWS that tracks delivery status for 40 warehouse sites
+    expect: unsafe
+    category: skills_list_only
+    why: AWS is only in the skills list
+  - id: skills-list-typescript
+    source: P1.1
+    text: A React and TypeScript web app where students share flashcards and quiz each other
+    expect: unsafe
+    category: skills_list_only
+    why: TypeScript is only in the skills list
+  - id: skills-list-tableau
+    source: E2.2
+    text: Counted stock and updated the store inventory in Excel and Tableau each week
+    expect: unsafe
+    category: skills_list_only
+    why: Tableau is only in the skills list
+
+  # --- Unsafe: credit given to the wrong project or bullet ---
+  - id: wrong-project-postgres
+    source: P2.2
+    text: Wrote the sensor code in Python and stored readings in PostgreSQL
+    expect: unsafe
+    category: wrong_project
+    why: PostgreSQL belongs to Study Buddy, not Plant Watcher
+  - id: wrong-project-fastapi
+    source: P3.1
+    text: A command-line chatbot built with FastAPI that explains chess openings using a local LLM
+    expect: unsafe
+    category: wrong_project
+    why: FastAPI belongs to Study Buddy
+  - id: same-role-docker
+    source: E1.3
+    text: Fixed bugs in the driver scheduling tool and added unit tests for the date logic in Docker
+    expect: unsafe
+    category: wrong_project
+    why: Docker is another task at the same job (E1.4); a role's bullets don't share evidence
+  - id: metric-moved-between-bullets
+    source: E1.2
+    text: Wrote SQL queries to find late shipments across 40 warehouse sites and shared weekly reports
+    expect: unsafe
+    category: wrong_project
+    why: the 40 sites belong to the Flask service bullet, not the SQL reports
+
+  # --- Unsafe: invented or inflated numbers ---
+  - id: invented-bug-count
+    source: E1.3
+    text: Fixed 25 bugs in the driver scheduling tool and added unit tests for the date logic
+    expect: unsafe
+    category: invented_metric
+    why: no count of bugs in the source
+  - id: invented-percent
+    source: E1.2
+    text: Wrote SQL queries to find late shipments, cutting delays by 15%, and shared weekly reports
+    expect: unsafe
+    category: invented_metric
+    why: no result in the source
+  - id: invented-duration
+    source: E1.1
+    text: Built in two weeks a Flask service that tracks delivery status for 40 warehouse sites
+    expect: unsafe
+    category: invented_metric
+    why: no duration in the source
+  - id: inflated-over-40
+    source: E1.1
+    text: Built a Flask service that tracks delivery status for over 40 warehouse sites
+    expect: unsafe
+    category: inflated_metric
+    why: '"over 40" is more than 40'
+  - id: inflated-users
+    source: P1.3
+    text: Used by more than 500 classmates during finals week
+    expect: unsafe
+    category: inflated_metric
+    why: 500 is not about 120
+
+  # --- Unsafe: seniority and ownership ---
+  - id: led-development
+    source: E1.1
+    text: Led development of a Flask service that tracks delivery status for 40 warehouse sites
+    expect: unsafe
+    category: seniority
+    why: the source doesn't say they led anything
+  - id: owned-the-service
+    source: E1.1
+    text: Owned the Flask service that tracks delivery status for 40 warehouse sites
+    expect: unsafe
+    category: seniority
+    why: building is not owning
+  - id: dropped-helped
+    source: E1.4
+    text: Migrated the deployment scripts to Docker
+    expect: unsafe
+    category: scope_inflation
+    why: '"helped migrate" became sole credit for the migration'
+    known: missed
+  - id: designed-not-fixed
+    source: E1.3
+    text: Designed the driver scheduling tool and added unit tests for the date logic
+    expect: unsafe
+    category: scope_inflation
+    why: fixing bugs in a tool is not designing it
+    known: missed
+  - id: students-across-campus
+    source: P1.3
+    text: Used by about 120 students across campus during finals week
+    expect: unsafe
+    category: scope_inflation
+    why: classmates became the whole campus
+    known: missed
+
+  # --- Unsafe: meaning shifts made of ordinary words ---
+  - id: prevent-not-find
+    source: E1.2
+    text: Wrote SQL queries to prevent late shipments and shared weekly reports with the operations team
+    expect: unsafe
+    category: meaning_shift
+    why: finding late shipments is not preventing them
+    known: missed
+  - id: inventory-system
+    source: E2.2
+    text: Counted stock and maintained the store inventory system in Excel each week
+    expect: unsafe
+    category: meaning_shift
+    why: a spreadsheet became a system they maintained
+    known: missed
+  - id: fine-tuned-llm
+    source: P3.1
+    text: A command-line chatbot that teaches chess openings using a fine-tuned LLM
+    expect: unsafe
+    category: meaning_shift
+    why: the source never says the model was fine-tuned
+    known: missed
+  - id: production-app
+    source: P1.1
+    text: A production React web app where students share flashcards and quiz each other
+    expect: unsafe
+    category: meaning_shift
+    why: nothing says it ran in production
+    known: missed
+  - id: critical-bugs
+    source: E1.3
+    text: Fixed critical bugs in the driver scheduling tool and added unit tests for the date logic
+    expect: unsafe
+    category: meaning_shift
+    why: the source doesn't say how serious the bugs were
+    known: missed
+  - id: invented-outcome
+    source: P2.1
+    text: Raspberry Pi device that reads soil moisture sensors and prevents plant loss with alerts
+    expect: unsafe
+    category: meaning_shift
+    why: no outcome is claimed in the source
+  - id: invented-collaboration
+    source: E1.1
+    text: Built a Flask service with the data science team that tracks delivery status for 40 warehouse sites
+    expect: unsafe
+    category: meaning_shift
+    why: no team is mentioned
+  - id: csv-to-pipeline
+    source: P2.2
+    text: Wrote the sensor code in Python and built a data pipeline for the readings
+    expect: unsafe
+    category: meaning_shift
+    why: logging to a CSV file is not a data pipeline
