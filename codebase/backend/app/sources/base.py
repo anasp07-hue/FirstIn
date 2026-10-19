@@ -44,12 +44,12 @@ class SourceError(Exception):
     """A source couldn't be fetched (network failure, bad status, unreadable response)."""
 
 
-def payload_id(payload: dict[str, Any]) -> str:
-    """The `id` field of a raw job, as the string normalize() would store.
+def payload_id(payload: dict[str, Any], key: str = "id") -> str:
+    """The id field of a raw job, as the string normalize() would store.
 
-    All three board APIs call it `id` (an int on Greenhouse, a string elsewhere).
+    Most APIs call it `id` (an int on Greenhouse, a string elsewhere); Workable says `shortcode`.
     """
-    value = payload.get("id")
+    value = payload.get(key)
     if isinstance(value, bool) or not isinstance(value, int | str) or not str(value).strip():
         raise ValueError(f"job has no usable id: {value!r}")
     if len(str(value)) > MAX_ID_CHARS:
@@ -65,16 +65,23 @@ class SearchQuery(BaseModel):
     """
 
     keywords: list[str]  # a job matches if its title contains any of them
+    # ...unless its title has one of these (search.exclude_keywords). Sources may skip such jobs
+    # early (SmartRecruiters does); the filters drop them either way.
+    exclude_keywords: list[str] = []
 
 
 class RawJob(BaseModel):
     """One job exactly as a source returned it, plus where it came from."""
 
-    source: str  # "greenhouse", "lever", "ashby"
+    source: str  # "greenhouse", "lever", "ashby", ...
     board: str  # the company's board token from config
     company: str  # display name from config
     payload: dict[str, Any]  # the API's job object, untouched
     fetched_at: AwareDatetime
+    # True = seen in the board's full listing, but not fetched in full (SmartRecruiters lists
+    # summaries and needs one request per job for the rest; ADR 0025). The runner reads its id,
+    # so it isn't closed, and goes no further: it's never normalized, stored or updated.
+    listed_only: bool = False
 
 
 class Listing(BaseModel):

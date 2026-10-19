@@ -7,6 +7,8 @@
 #   Greenhouse  boards.greenhouse.io/<token>   or  job-boards.greenhouse.io/<token>
 #   Lever       jobs.lever.co/<token>
 #   Ashby       jobs.ashbyhq.com/<token>
+#   SmartRecruiters  jobs.smartrecruiters.com/<token>   (often not the plain name, e.g. Wix2)
+#   Workable    apply.workable.com/<token>
 
 greenhouse:
   airbnb: Airbnb
@@ -33,3 +35,17 @@ ashby:
   notion: Notion
   openai: OpenAI
   ramp: Ramp
+
+smartrecruiters:
+  Canva: Canva
+  Experian: Experian
+  NielsenIQ: NielsenIQ
+  ServiceNow: ServiceNow
+  Ubisoft2: Ubisoft
+  WesternDigital: Western Digital
+  Wix2: Wix
+
+workable:
+  blueground: Blueground
+  huggingface: Hugging Face
+  skroutz: Skroutz

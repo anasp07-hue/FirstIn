@@ -24,6 +24,7 @@ from app.config import (
     CompanyBoards,
     ConfigError,
     SearchDefaults,
+    SourcesConfig,
     load_companies,
     load_config,
     load_keyword_groups,
@@ -87,6 +88,8 @@ def print_table(jobs: list[Listing], out: TextIO) -> None:
 
 def _board_line(result: BoardResult) -> str:
     counts = f"fetched {result.fetched:>4}  kept {result.kept:>3}  skipped {result.skipped}"
+    if result.listed_only:
+        counts += f"  id only {result.listed_only}"
     status = f"  ERROR: {result.error}" if result.error else ""
     return f"  {result.label:<24} {counts}{status}"
 
@@ -110,8 +113,9 @@ def dry_run(
     http: PoliteHttp,
     now: datetime,
     out: TextIO = sys.stdout,
+    settings: SourcesConfig | None = None,
 ) -> int:
-    sources = build_sources(companies, http)
+    sources = build_sources(companies, http, settings)
     if not sources:
         print(
             "No company boards configured; add some to data/companies.yaml or config.yaml.",
@@ -122,7 +126,7 @@ def dry_run(
     print(f"Fetching {len(sources)} boards (about 1 request/second)...", file=out)
     report = collect(
         sources,
-        SearchQuery(keywords=keywords),
+        SearchQuery(keywords=keywords, exclude_keywords=search.exclude_keywords),
         search,
         now,
         # Progress on stderr, so the table on stdout stays clean if it's piped to a file.
@@ -146,6 +150,8 @@ def _refresh_line(outcome: BoardOutcome) -> str:
         line += f"  reopened {counts.reopened}"
     if result.skipped:
         line += f"  skipped {result.skipped}"
+    if result.listed_only:
+        line += f"  id only {result.listed_only}"
     if counts.duplicate_ids:
         line += f"  already stored under another board {counts.duplicate_ids}"
     if counts.close_skipped_reason and result.full_listing:
@@ -268,7 +274,7 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_FAILED
     search = _search(config, args.job_type)
     with make_client() as client:
-        sources = build_sources(companies, PoliteHttp(client))
+        sources = build_sources(companies, PoliteHttp(client), config.sources)
         if args.dry_run:
             return dry_run(
                 expand_keywords(keywords, groups if args.include_similar else []),
@@ -276,6 +282,7 @@ def main(argv: list[str] | None = None) -> int:
                 search,
                 PoliteHttp(client),
                 datetime.now(UTC),
+                settings=config.sources,
             )
         try:
             engine = open_database(config.database_path)

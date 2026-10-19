@@ -143,6 +143,25 @@ def test_board_tokens_allow_dots_dashes_and_underscores(tmp_path: Path) -> None:
     assert load_config(tmp_path).companies.lever == {"acme-co.eu_2": "Acme"}
 
 
+@pytest.mark.parametrize("ats", ["smartrecruiters", "workable"])
+def test_new_boards_are_merged_and_checked(tmp_path: Path, ats: str) -> None:
+    write_companies(tmp_path, f"{ats}:\n  ServiceNow: ServiceNow\n")
+    (tmp_path / "config.yaml").write_text(f"companies:\n  {ats}:\n    acme: Acme\n")
+    companies = load_companies(load_config(tmp_path))
+    assert getattr(companies, ats) == {"ServiceNow": "ServiceNow", "acme": "Acme"}
+    assert companies.count() == 2
+    (tmp_path / "config.yaml").write_text(f'companies:\n  {ats}:\n    "../x": X\n')
+    with pytest.raises(ConfigError, match="plain name from the careers URL"):
+        load_config(tmp_path)
+
+
+def test_smartrecruiters_detail_cap_defaults_and_is_bounded(tmp_path: Path) -> None:
+    assert load_config(tmp_path).sources.smartrecruiters_max_details == 100
+    (tmp_path / "config.yaml").write_text("sources:\n  smartrecruiters_max_details: 0\n")
+    with pytest.raises(ConfigError, match="smartrecruiters_max_details"):
+        load_config(tmp_path)
+
+
 def write_groups(root: Path, text: str) -> None:
     (root / "data").mkdir(exist_ok=True)
     (root / "data/keyword_groups.yaml").write_text(text)

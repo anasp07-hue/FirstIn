@@ -13,6 +13,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from app.sources.job_type import JobType
+from app.sources.smartrecruiters import DEFAULT_MAX_DETAILS
 
 # app/config.py -> app -> backend -> codebase -> repo root
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -50,8 +51,10 @@ class CompanyBoards(BaseModel):
     greenhouse: dict[str, str] = {}
     lever: dict[str, str] = {}
     ashby: dict[str, str] = {}
+    smartrecruiters: dict[str, str] = {}
+    workable: dict[str, str] = {}
 
-    @field_validator("greenhouse", "lever", "ashby")
+    @field_validator("greenhouse", "lever", "ashby", "smartrecruiters", "workable")
     @classmethod
     def _tokens_are_plain_names(cls, boards: dict[str, str]) -> dict[str, str]:
         # Tokens go into the API URL path, so "../x" or "a?b" would quietly hit the wrong page.
@@ -69,10 +72,12 @@ class CompanyBoards(BaseModel):
             greenhouse=self.greenhouse | other.greenhouse,
             lever=self.lever | other.lever,
             ashby=self.ashby | other.ashby,
+            smartrecruiters=self.smartrecruiters | other.smartrecruiters,
+            workable=self.workable | other.workable,
         )
 
     def count(self) -> int:
-        return len(self.greenhouse) + len(self.lever) + len(self.ashby)
+        return sum(len(boards) for boards in self.model_dump().values())
 
 
 def _check_keyword_groups(groups: list[list[str]]) -> list[list[str]]:
@@ -188,6 +193,16 @@ class TailoringConfig(BaseModel):
         return order
 
 
+class SourcesConfig(BaseModel):
+    """How the job sources behave (Stage 9). Which companies to watch is `companies`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # SmartRecruiters needs one request per job for its description (1 per second), so at most
+    # this many matching jobs per company are fetched in full each refresh (ADR 0025).
+    smartrecruiters_max_details: int = Field(default=DEFAULT_MAX_DETAILS, ge=1, le=1000)
+
+
 class AppConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -199,6 +214,7 @@ class AppConfig(BaseModel):
     # Your own extra companies, added on top of companies_file.
     companies: CompanyBoards = CompanyBoards()
     search: SearchDefaults = SearchDefaults()
+    sources: SourcesConfig = SourcesConfig()
     # Shared starter list of related job-title terms, committed to the repo. null = don't use it.
     keyword_groups_file: Path | None = Path("data/keyword_groups.yaml")
     # Your own extra groups, added to keyword_groups_file's.

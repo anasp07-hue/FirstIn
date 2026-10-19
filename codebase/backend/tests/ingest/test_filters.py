@@ -5,8 +5,9 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from app.config import SearchDefaults
-from app.ingest.filters import contains_phrase, expand_keywords, reject_reason
+from app.ingest.filters import expand_keywords, reject_reason
 from app.sources.base import Listing
+from app.sources.text import contains_phrase
 
 NOW = datetime(2026, 9, 27, 12, 0, tzinfo=UTC)
 

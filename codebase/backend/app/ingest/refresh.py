@@ -83,7 +83,7 @@ def refresh_dashboard(
             log.exception("couldn't get similar titles; searching without them")
 
     report = RefreshReport(keywords=keywords)
-    query = SearchQuery(keywords=keywords)
+    query = SearchQuery(keywords=keywords, exclude_keywords=search.exclude_keywords)
     for source in sources:
         started_at = clock()
         result = process_board(source, query, search, started_at, classify)

@@ -15,7 +15,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from app.config import CompanyBoards, SearchDefaults
+from app.config import CompanyBoards, SearchDefaults, SourcesConfig
 from app.ingest.filters import JOB_TYPE_REASON, reject_reason
 from app.sources.ashby import AshbySource
 from app.sources.base import JobSource, Listing, RawJob, SearchQuery, SourceError
@@ -23,6 +23,8 @@ from app.sources.greenhouse import GreenhouseSource
 from app.sources.http import PoliteHttp
 from app.sources.job_type import JobType
 from app.sources.lever import LeverSource
+from app.sources.smartrecruiters import SmartRecruitersSource
+from app.sources.workable import WorkableSource
 
 log = logging.getLogger(__name__)
 
@@ -40,6 +42,7 @@ class BoardResult:
     full_listing: bool = False
     fetched: int = 0
     skipped: int = 0  # couldn't be normalized, so not stored
+    listed_only: int = 0  # only their id was fetched (RawJob.listed_only), so not stored
     error: str | None = None  # the fetch failed; nothing else in this result is meaningful
     listings: list[Listing] = field(default_factory=list)  # every job that normalized
     matched: list[Listing] = field(default_factory=list)  # the ones that passed the filters
@@ -65,12 +68,20 @@ class IngestReport:
         return sum(1 for result in self.results if result.error is None)
 
 
-def build_sources(companies: CompanyBoards, http: PoliteHttp) -> list[JobSource]:
+def build_sources(
+    companies: CompanyBoards, http: PoliteHttp, settings: SourcesConfig | None = None
+) -> list[JobSource]:
     """One adapter per (ATS, company) in the config."""
+    settings = settings or SourcesConfig()
     sources: list[JobSource] = []
     sources += [GreenhouseSource(http, token, name) for token, name in companies.greenhouse.items()]
     sources += [LeverSource(http, token, name) for token, name in companies.lever.items()]
     sources += [AshbySource(http, token, name) for token, name in companies.ashby.items()]
+    sources += [
+        SmartRecruitersSource(http, token, name, settings.smartrecruiters_max_details)
+        for token, name in companies.smartrecruiters.items()
+    ]
+    sources += [WorkableSource(http, token, name) for token, name in companies.workable.items()]
     return sources
 
 
@@ -104,7 +115,10 @@ def process_board(
 
     result.fetched = len(raws)
     for raw in raws:
-        _read_id(source, raw, result)
+        _read_id(source, raw, result)  # first, so a listed-only job still counts as listed
+        if raw.listed_only:
+            result.listed_only += 1
+            continue
         try:
             listing = source.normalize(raw)
         except Exception as error:  # a malformed job (or adapter bug) skips only this job

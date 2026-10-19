@@ -19,6 +19,14 @@ companies:
   greenhouse: {}   # e.g. {acme: Acme Corp}
   lever: {}
   ashby: {}
+  smartrecruiters: {}
+  workable: {}
+
+# How job sources behave.
+sources:
+  # SmartRecruiters needs one request per job for its description (about 1 per second), so at
+  # most this many jobs whose titles match are fetched in full per company and refresh.
+  smartrecruiters_max_details: 100
 
 # Filters applied to every search.
 search:

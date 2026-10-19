@@ -1,4 +1,4 @@
-"""Text helpers shared by adapters: HTML to plain text, remote detection, location lists.
+"""Text helpers shared by adapters: HTML to plain text, phrase match, remote detection, locations.
 
 Scoring and keyword filters need words, not markup. Block tags become line breaks so bullet
 lists stay readable; everything else is dropped. This is *not* sanitizing HTML for display —
@@ -52,6 +52,25 @@ def html_to_text(markup: str | None, *, escaped: bool = False) -> str:
     lines = (re.sub(r"[ \t]+", " ", line).strip() for line in text.splitlines())
     # Keep single blank lines between blocks, drop runs of them.
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+
+
+def contains_phrase(text: str, phrase: str) -> bool:
+    """Case-insensitive whole-word match: "go" doesn't match "Google".
+
+    Lookarounds instead of \\b so keywords ending in symbols ("C++", "C#") still work.
+    """
+    pattern = rf"(?<!\w){re.escape(phrase.strip())}(?!\w)"
+    return re.search(pattern, text, re.IGNORECASE) is not None
+
+
+def has_keyword(title: str, keywords: list[str]) -> bool:
+    """True if the title has any of the search keywords (the first search filter)."""
+    return any(contains_phrase(title, keyword) for keyword in keywords)
+
+
+def excluded_word(title: str, words: list[str]) -> str | None:
+    """The first of `words` in the title, if any (the search's exclude-keywords filter)."""
+    return next((word for word in words if contains_phrase(title, word)), None)
 
 
 REMOTE_WORD = re.compile(r"\bremote\b", re.IGNORECASE)

@@ -9,12 +9,11 @@ import re
 from dataclasses import dataclass, field
 from datetime import date
 
-from app.ingest.filters import contains_phrase
 from app.models import Job
 from app.resume.schema import ApplicationInfo, MasterResume
 from app.scoring.sections import NICE_LINE
 from app.scoring.types import Check
-from app.sources.text import mentions_remote
+from app.sources.text import contains_phrase, mentions_remote
 
 MAX_YEARS = 15  # "20 years in business" style noise
 

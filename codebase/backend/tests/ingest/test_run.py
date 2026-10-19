@@ -4,10 +4,11 @@ from datetime import UTC, datetime
 
 import httpx
 
-from app.config import CompanyBoards, SearchDefaults
+from app.config import CompanyBoards, SearchDefaults, SourcesConfig
 from app.ingest.run import build_sources, collect
 from app.sources.base import Listing, RawJob, SearchQuery
 from app.sources.http import PoliteHttp, make_client
+from app.sources.smartrecruiters import SmartRecruitersSource
 from tests.sources.helpers import load_fixture
 
 NOW = datetime(2026, 9, 27, 12, 0, tzinfo=UTC)
@@ -26,10 +27,27 @@ def routed_http(routes: dict[str, httpx.Response]) -> PoliteHttp:
 
 def test_build_sources_makes_one_adapter_per_company() -> None:
     companies = CompanyBoards(
-        greenhouse={"stripe": "Stripe"}, lever={"zoox": "Zoox"}, ashby={"ramp": "Ramp"}
+        greenhouse={"stripe": "Stripe"},
+        lever={"zoox": "Zoox"},
+        ashby={"ramp": "Ramp"},
+        smartrecruiters={"Wix2": "Wix"},
+        workable={"huggingface": "Hugging Face"},
     )
     labels = [source.label for source in build_sources(companies, routed_http({}))]
-    assert labels == ["greenhouse:stripe", "lever:zoox", "ashby:ramp"]
+    assert labels == [
+        "greenhouse:stripe",
+        "lever:zoox",
+        "ashby:ramp",
+        "smartrecruiters:Wix2",
+        "workable:huggingface",
+    ]
+
+
+def test_the_detail_cap_reaches_smartrecruiters() -> None:
+    companies = CompanyBoards(smartrecruiters={"Wix2": "Wix"})
+    settings = SourcesConfig(smartrecruiters_max_details=7)
+    (source,) = build_sources(companies, routed_http({}), settings)
+    assert isinstance(source, SmartRecruitersSource) and source.max_details == 7
 
 
 def test_one_failing_board_does_not_stop_the_others() -> None:

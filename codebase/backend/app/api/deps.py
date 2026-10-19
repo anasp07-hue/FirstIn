@@ -88,7 +88,7 @@ def get_refresher(engine: EngineDep, config: ConfigDep, llm: LLMDep) -> Refreshe
         classify = JobTypeClassifier(engine, llm)
         similar = SimilarTitleFinder(engine, llm)
         with make_client() as client:
-            sources = build_sources(companies, PoliteHttp(client))
+            sources = build_sources(companies, PoliteHttp(client), config.sources)
             report = refresh_dashboard(
                 engine,
                 dashboard_id,
