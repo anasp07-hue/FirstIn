@@ -1,7 +1,7 @@
 # 0024. Tailoring quality: rank per requirement, rewrite only, cited summary, revert-only verifier
 
 Date: 2026-10-14
-Status: Proposed (Stage 8f; becomes Accepted, with measured numbers, when 8f is built)
+Status: Deferred after 8f-1 (2026-10-19). Step 1 is built; steps 2–6 are the plan if 8f resumes.
 
 ## Context
 Stage 8 tailors truthfully but barely:
@@ -96,6 +96,22 @@ rebuilt and no safeguard is removed.
    - It never sees the posting. Its only power is to revert.
    - If it fails or times out, everything it would have judged reverts (*fail closed*: when the
      check can't run, the safe outcome wins).
+
+## Deferred (2026-10-19)
+After 8f-1 the rest of 8f was parked:
+- **Why:** the baseline shows the auto-tailor is truthful but only reorders lines. Making it reword
+  safely needs 8f-2 to 8f-5 together (better ranking, a new prompt, a meaning-shift guard and a
+  model verifier), each measured by hand. The tailoring guide and "Explain more" already give
+  most of the value: which lines to lead with, the listing's wording, and the gaps.
+- **What stays:**
+  - the auto-tailor as built in Stage 8;
+  - the 8f-1 corpus, as the fabrication check's regression test;
+  - the eval's reworded / reverted / unchanged counts.
+- **Started, then dropped:** a ranking check for 8f-2 (hand-picked lines per fixture listing,
+  scored by concordance). It was never run.
+- **If 8f resumes:** start at 8f-2 with that ranking check, since the eval barely sees ranking.
+  Steps 2–6 below are still the plan. 8f-3 still must not ship without a meaning-shift guard.
+  Stage 11 (Claude) may be the cheaper way to real rewording, behind the same checks and corpus.
 
 ## Alternatives considered
 - **A new architecture or a Hugging Face model stack in-process.** Rejected: more memory and
