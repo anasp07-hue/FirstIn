@@ -18,16 +18,26 @@ from datetime import datetime
 from app.config import CompanyBoards, SearchDefaults, SourcesConfig
 from app.ingest.filters import JOB_TYPE_REASON, reject_reason
 from app.sources.ashby import AshbySource
-from app.sources.base import JobSource, Listing, RawJob, SearchQuery, SourceError
+from app.sources.base import (
+    FetchIncomplete,
+    JobSource,
+    Listing,
+    RawJob,
+    SearchQuery,
+    SourceError,
+    SourceSkipped,
+)
 from app.sources.greenhouse import GreenhouseSource
 from app.sources.http import PoliteHttp
 from app.sources.job_type import JobType
 from app.sources.lever import LeverSource
+from app.sources.search import SearchSource
 from app.sources.smartrecruiters import SmartRecruitersSource
 from app.sources.workable import WorkableSource
 
 log = logging.getLogger(__name__)
 
+DRY_RUN_REASON = "dry runs don't spend API call budgets; refresh a dashboard to search it"
 # A listing -> its job type, for listings the rules left undecided (app/ingest/job_type_llm.py).
 Classify = Callable[[Listing], JobType | None]
 
@@ -44,6 +54,14 @@ class BoardResult:
     skipped: int = 0  # couldn't be normalized, so not stored
     listed_only: int = 0  # only their id was fetched (RawJob.listed_only), so not stored
     error: str | None = None  # the fetch failed; nothing else in this result is meaningful
+    # The source didn't run, on purpose (no API key, call budget used up, nothing configured,
+    # a dry run). Not a failure: the run log shows it as "not run".
+    not_run_reason: str | None = None
+    # A search source stopped partway (budget, or a later request failed). What it found is kept,
+    # but its since-date doesn't move, so the next refresh searches those dates again.
+    incomplete_reason: str | None = None
+    since: datetime | None = None  # the since-date sent to a search source (for display)
+    calls: int = 0  # requests counted against the source's budget (budgeted sources only)
     listings: list[Listing] = field(default_factory=list)  # every job that normalized
     matched: list[Listing] = field(default_factory=list)  # the ones that passed the filters
     # The id of every fetched job, including skipped ones (read with source.external_id), so
@@ -56,6 +74,11 @@ class BoardResult:
     def kept(self) -> int:
         return len(self.matched)
 
+    @property
+    def ok(self) -> bool:
+        """It ran and didn't fail (it may still be incomplete)."""
+        return self.error is None and self.not_run_reason is None
+
 
 @dataclass
 class IngestReport:
@@ -65,7 +88,11 @@ class IngestReport:
 
     @property
     def boards_ok(self) -> int:
-        return sum(1 for result in self.results if result.error is None)
+        return sum(1 for result in self.results if result.ok)
+
+    @property
+    def boards_not_run(self) -> int:
+        return sum(1 for result in self.results if result.not_run_reason is not None)
 
 
 def build_sources(
@@ -105,6 +132,15 @@ def process_board(
     )
     try:
         raws = source.fetch(query)
+    except SourceSkipped as error:
+        result.not_run_reason = str(error)
+        return result
+    except FetchIncomplete as error:
+        if source.full_listing:
+            # A partial full listing would close every job left out of it, so it's a failure.
+            result.error = f"incomplete fetch: {error.reason}"
+            return result
+        raws, result.incomplete_reason = error.raws, error.reason
     except SourceError as error:
         result.error = str(error)
         return result
@@ -170,7 +206,15 @@ def collect(
     rejected: Counter[str] = Counter()
 
     for source in sources:
-        result = process_board(source, query, search, now)
+        if isinstance(source, SearchSource) and source.budget is not None:
+            result = BoardResult(
+                label=source.label,
+                source=source.name,
+                board=source.board,
+                not_run_reason=DRY_RUN_REASON,
+            )
+        else:
+            result = process_board(source, query, search, now)
         jobs += result.matched
         rejected += result.rejected
         results.append(result)

@@ -24,9 +24,12 @@ TABLES = {
     "job_type_guess",
     "similar_title",
     "tailored_resume",
+    "source_call_count",
+    "search_watermark",
 }
 LLM_CACHES = {"job_type_guess", "similar_title"}
 TAILORED = {"tailored_resume"}
+SEARCH = {"source_call_count", "search_watermark"}
 
 
 def _tables(path: Path) -> set[str]:
@@ -77,25 +80,43 @@ def _dashboard_columns(path: Path) -> set[str]:
         engine.dispose()
 
 
-def test_one_step_down_drops_only_the_tailored_resumes(tmp_path: Path) -> None:
+def _columns(path: Path, table: str) -> set[str]:
+    engine = create_engine(sqlite_url(path))
+    try:
+        return {column["name"] for column in inspect(engine).get_columns(table)}
+    finally:
+        engine.dispose()
+
+
+def test_one_step_down_drops_only_the_search_tables_and_columns(tmp_path: Path) -> None:
     path = tmp_path / "auto_job.db"
     upgrade_to_head(path)
+    run_states = {"not_run_reason", "incomplete_reason"}
+    assert run_states <= _columns(path, "source_run")
     command.downgrade(alembic_config(path), "-1")
-    assert _tables(path) == TABLES - TAILORED
+    assert _tables(path) == TABLES - SEARCH
+    assert not run_states & _columns(path, "source_run")
+
+
+def test_down_to_0007_drops_the_tailored_resumes(tmp_path: Path) -> None:
+    path = tmp_path / "auto_job.db"
+    upgrade_to_head(path)
+    command.downgrade(alembic_config(path), "0007")
+    assert _tables(path) == TABLES - SEARCH - TAILORED
 
 
 def test_down_to_0006_drops_the_llm_caches(tmp_path: Path) -> None:
     path = tmp_path / "auto_job.db"
     upgrade_to_head(path)
     command.downgrade(alembic_config(path), "0006")
-    assert _tables(path) == TABLES - TAILORED - LLM_CACHES
+    assert _tables(path) == TABLES - SEARCH - TAILORED - LLM_CACHES
 
 
 def test_down_to_0005_drops_the_llm_tables(tmp_path: Path) -> None:
     path = tmp_path / "auto_job.db"
     upgrade_to_head(path)
     command.downgrade(alembic_config(path), "0005")
-    assert _tables(path) == TABLES - TAILORED - LLM_CACHES - {"llm_call"}
+    assert _tables(path) == TABLES - SEARCH - TAILORED - LLM_CACHES - {"llm_call"}
 
 
 def test_down_to_0004_drops_only_the_dashboard_columns(tmp_path: Path) -> None:
@@ -103,7 +124,7 @@ def test_down_to_0004_drops_only_the_dashboard_columns(tmp_path: Path) -> None:
     upgrade_to_head(path)
     assert {"filters_json", "last_viewed_at"} <= _dashboard_columns(path)
     command.downgrade(alembic_config(path), "0004")
-    assert _tables(path) == TABLES - TAILORED - LLM_CACHES - {"llm_call"}
+    assert _tables(path) == TABLES - SEARCH - TAILORED - LLM_CACHES - {"llm_call"}
     assert not {"filters_json", "last_viewed_at"} & _dashboard_columns(path)
 
 
@@ -111,4 +132,4 @@ def test_down_to_0003_drops_applications(tmp_path: Path) -> None:
     path = tmp_path / "auto_job.db"
     upgrade_to_head(path)
     command.downgrade(alembic_config(path), "0003")
-    assert _tables(path) == TABLES - TAILORED - LLM_CACHES - {"application", "llm_call"}
+    assert _tables(path) == TABLES - SEARCH - TAILORED - LLM_CACHES - {"application", "llm_call"}

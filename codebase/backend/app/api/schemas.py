@@ -268,7 +268,13 @@ class SourceRunOut(BaseModel):
     updated: int
     closed: int
     reopened: int
-    error: str | None
+    error: str | None = Field(description="Why the fetch failed; null = it didn't fail.")
+    not_run_reason: str | None = Field(
+        description="Why the source didn't run (no API key, call budget used up); not a failure."
+    )
+    incomplete_reason: str | None = Field(
+        description="Why a search source stopped partway; what it found was still saved."
+    )
     close_skipped_reason: str | None
 
 

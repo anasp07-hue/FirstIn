@@ -8,8 +8,9 @@ from app.models.embeddings import Embedding
 from app.models.jobs import Job, JobSourceLink
 from app.models.llm_cache import JobTypeGuess, SimilarTitle
 from app.models.llm_calls import LLMCall
-from app.models.runs import SourceRun
+from app.models.runs import SourceCallCount, SourceRun
 from app.models.scores import MatchScore
+from app.models.search import SearchWatermark
 from app.models.tailored import TailoredResume
 
 __all__ = [
@@ -22,7 +23,9 @@ __all__ = [
     "JobTypeGuess",
     "LLMCall",
     "MatchScore",
+    "SearchWatermark",
     "SimilarTitle",
+    "SourceCallCount",
     "SourceRun",
     "TailoredResume",
 ]

@@ -1,0 +1,285 @@
+"""Search sources in the refresh (Stage 9b, ADR 0026): not run vs failed vs incomplete, call
+budgets, since-dates, closing by age, and which link owns a job's details.
+
+FakeSearch stands in for Adzuna/Jooble/The Muse: not a full listing, a fixed board, an optional
+call budget it spends one call per "page", and scripted ways to stop.
+"""
+
+from datetime import UTC, date, datetime, timedelta
+from io import StringIO
+from typing import Any
+
+import pytest
+from sqlalchemy import Engine
+from sqlmodel import Session, select
+
+from app.config import SearchDefaults
+from app.ingest.__main__ import print_refresh_summary, print_summary
+from app.ingest.call_counts import add_calls, calls_ever, calls_on
+from app.ingest.refresh import RefreshReport, refresh_dashboard
+from app.ingest.run import collect, process_board
+from app.models import SourceRun
+from app.sources.base import (
+    BudgetSpent,
+    FetchIncomplete,
+    RawJob,
+    SearchQuery,
+    SourceError,
+    SourceSkipped,
+)
+from app.sources.budget import CallBudget
+from app.sources.search import SearchSource, stop_partway
+from tests.ingest.test_refresh import NOW, FakeSource, make_dashboard, posting
+
+ANYTHING = SearchDefaults(max_age_days=None)
+
+
+class FakeSearch(FakeSource):
+    """A search API. Each job is one "page": one budgeted call each. `skip` makes it not run,
+    `fail_after` makes the request after that many jobs fail."""
+
+    full_listing = False
+
+    def __init__(
+        self,
+        jobs: list[dict[str, Any]],
+        name: str = "adzuna",
+        budget: CallBudget | None = None,
+        company: str = "Acme",
+    ) -> None:
+        super().__init__(name, "us", company, jobs)
+        self.budget = budget
+        self.search_settings = "country=us"
+        self.skip: str | None = None
+        self.fail_after: int | None = None
+        self.queries: list[SearchQuery] = []
+
+    def fetch(self, query: SearchQuery) -> list[RawJob]:
+        self.queries.append(query)
+        if self.skip:
+            raise SourceSkipped(self.skip)
+        raws: list[RawJob] = []
+        for job in self.jobs:
+            try:
+                if self.fail_after is not None and len(raws) == self.fail_after:
+                    raise SourceError("HTTP 500 for a later page")
+                if self.budget is not None:
+                    self.budget.spend()
+            except (BudgetSpent, SourceError) as error:
+                raise stop_partway(raws, error, f"{len(raws)} of {len(self.jobs)} pages") from None
+            raws.append(
+                RawJob(
+                    source=self.name,
+                    board=self.board,
+                    company=self.company,
+                    payload=job,
+                    fetched_at=NOW,
+                )
+            )
+        return raws
+
+
+def refresh(engine: Engine, dashboard_id: int, sources: list[Any], **kwargs: Any) -> RefreshReport:
+    now = kwargs.pop("now", NOW)
+    return refresh_dashboard(
+        engine,
+        dashboard_id,
+        sources,
+        [],
+        kwargs.pop("search", ANYTHING),
+        clock=lambda: now,
+        **kwargs,
+    )
+
+
+def runs(engine: Engine) -> list[SourceRun]:
+    with Session(engine) as session:
+        return list(session.exec(select(SourceRun).order_by(SourceRun.id)).all())
+
+
+def test_a_fake_search_counts_as_a_search_source() -> None:
+    assert isinstance(FakeSearch([]), SearchSource)
+    assert not isinstance(FakeSource("greenhouse", "acme", "Acme", []), SearchSource)
+
+
+# --- not run / failed / incomplete ---------------------------------------------------------
+
+
+def test_a_skipped_source_is_not_run_not_failed() -> None:
+    source = FakeSearch([posting("1")])
+    source.skip = "no ADZUNA_APP_ID / ADZUNA_APP_KEY in .env"
+    result = process_board(source, SearchQuery(keywords=["data"]), ANYTHING, NOW)
+    assert result.not_run_reason == "no ADZUNA_APP_ID / ADZUNA_APP_KEY in .env"
+    assert result.error is None and not result.ok and result.fetched == 0
+
+
+def test_an_incomplete_search_keeps_what_it_found() -> None:
+    source = FakeSearch([posting("1"), posting("2", "Data Engineer II"), posting("3")])
+    source.fail_after = 2
+    result = process_board(source, SearchQuery(keywords=["data engineer"]), ANYTHING, NOW)
+    assert result.ok and result.fetched == 2 and result.kept == 2
+    assert result.incomplete_reason == "stopped after 2 of 3 pages: HTTP 500 for a later page"
+
+
+def test_a_search_failing_on_its_first_request_is_failed() -> None:
+    source = FakeSearch([posting("1")])
+    source.fail_after = 0
+    result = process_board(source, SearchQuery(keywords=["data"]), ANYTHING, NOW)
+    assert result.error == "HTTP 500 for a later page" and result.incomplete_reason is None
+
+
+def test_an_incomplete_full_listing_is_a_failure() -> None:
+    # A partial full listing would close every job it left out.
+    class Partial(FakeSource):
+        def fetch(self, query: SearchQuery) -> list[RawJob]:
+            raise FetchIncomplete(super().fetch(query), "page 2 failed")
+
+    source = Partial("greenhouse", "acme", "Acme", [posting("1")])
+    result = process_board(source, SearchQuery(keywords=["data"]), ANYTHING, NOW)
+    assert result.error == "incomplete fetch: page 2 failed" and not result.listings
+
+
+def test_dry_runs_never_spend_a_budget() -> None:
+    budgeted = FakeSearch([posting("1")], budget=CallBudget(daily_limit=10))
+    unbudgeted = FakeSearch([posting("2", "Data Engineer II")], name="muse")
+    report = collect([budgeted, unbudgeted], SearchQuery(keywords=["data"]), ANYTHING, NOW)
+    assert budgeted.queries == [] and budgeted.budget and budgeted.budget.made == 0
+    assert report.results[0].not_run_reason and "dry run" in report.results[0].not_run_reason
+    assert [job.external_id for job in report.jobs] == ["2"]
+    out = StringIO()
+    print_summary(report, out)
+    assert "Boards: 1 ok, 0 failed, 1 not run" in out.getvalue()
+    assert "adzuna:us                NOT RUN: dry runs" in out.getvalue()
+
+
+# --- the run log -----------------------------------------------------------------------------
+
+
+def test_the_run_log_tells_not_run_failed_and_incomplete_apart(engine: Engine) -> None:
+    dashboard = make_dashboard(engine, "Data", "data engineer")
+    skipped = FakeSearch([posting("1")], name="jooble")
+    skipped.skip = "no JOOBLE_API_KEY in .env"
+    failed = FakeSource("greenhouse", "acme", "Acme", [posting("2")])
+    failed.fail = True
+    partial = FakeSearch([posting("3", "Data Engineer II"), posting("4", "Data Engineer III")])
+    partial.fail_after = 1
+
+    report = refresh(engine, dashboard, [skipped, failed, partial])
+
+    rows = [(r.source, r.error, r.not_run_reason, r.incomplete_reason) for r in runs(engine)]
+    assert rows == [
+        ("jooble", None, "no JOOBLE_API_KEY in .env", None),
+        ("greenhouse", "HTTP 503 from greenhouse:acme", None, None),
+        ("adzuna", None, None, "stopped after 1 of 2 pages: HTTP 500 for a later page"),
+    ]
+    assert (report.boards_ok, report.boards_not_run) == (1, 1)
+    out = StringIO()
+    print_refresh_summary(report, out)
+    text = out.getvalue()
+    assert "Boards: 1 ok, 1 failed, 1 not run" in text
+    assert "NOT RUN: no JOOBLE_API_KEY in .env" in text
+    assert "(incomplete: stopped after 1 of 2 pages" in text
+
+
+def test_a_refresh_where_nothing_ran_does_not_count_as_refreshed(engine: Engine) -> None:
+    from app.models import Dashboard
+
+    dashboard = make_dashboard(engine, "Data", "data engineer")
+    skipped = FakeSearch([posting("1")])
+    skipped.skip = "no key"
+    refresh(engine, dashboard, [skipped])
+    with Session(engine) as session:
+        stored = session.get(Dashboard, dashboard)
+        assert stored is not None and stored.last_refreshed_at is None
+
+
+def test_keys_are_scrubbed_from_the_run_log(engine: Engine) -> None:
+    class Leaky(FakeSource):
+        def fetch(self, query: SearchQuery) -> list[RawJob]:
+            raise RuntimeError("bug while calling https://jooble.org/api/k3y-123")
+
+    dashboard = make_dashboard(engine, "Data", "data engineer")
+    refresh(engine, dashboard, [Leaky("jooble", "all", "", [])], secrets=["k3y-123"])
+    (run,) = runs(engine)
+    assert run.error and "k3y-123" not in run.error and "/api/***" in run.error
+
+
+# --- call budgets ----------------------------------------------------------------------------
+
+
+def test_call_counts_add_up_per_source_and_day(session: Session) -> None:
+    day = date(2026, 11, 3)
+    add_calls(session, "adzuna", day, 3)
+    add_calls(session, "adzuna", day, 2)
+    add_calls(session, "adzuna", day - timedelta(days=1), 7)
+    add_calls(session, "jooble", day, 1)
+    add_calls(session, "jooble", day, 0)  # nothing to add: no row change
+    session.commit()
+    assert calls_on(session, "adzuna", day) == 5
+    assert calls_ever(session, "adzuna") == 12
+    assert (calls_on(session, "muse", day), calls_ever(session, "muse")) == (0, 0)
+
+
+def test_the_budget_carries_over_between_refreshes_on_the_same_day(engine: Engine) -> None:
+    dashboard = make_dashboard(engine, "Data", "data engineer")
+    jobs = [posting(str(i), f"Data Engineer {i}") for i in range(3)]
+    source = FakeSearch(jobs, budget=CallBudget(daily_limit=4))
+
+    first = refresh(engine, dashboard, [source])
+    second = refresh(engine, dashboard, [source])
+
+    assert first.boards[0].result.calls == 3 and first.boards[0].result.incomplete_reason is None
+    assert second.boards[0].result.calls == 1
+    assert second.boards[0].result.incomplete_reason == (
+        "stopped after 1 of 3 pages: daily call budget of 4 used up; it resets at midnight UTC"
+    )
+    with Session(engine) as session:
+        assert calls_on(session, "adzuna", NOW.date()) == 4
+
+    third = refresh(engine, dashboard, [source])
+    assert third.boards[0].result.not_run_reason == (
+        "daily call budget of 4 used up; it resets at midnight UTC"
+    )
+
+    next_day = refresh(engine, dashboard, [source], now=NOW + timedelta(days=1))
+    assert next_day.boards[0].result.calls == 3
+
+
+def test_a_lifetime_budget_counts_every_day(engine: Engine) -> None:
+    dashboard = make_dashboard(engine, "Data", "data engineer")
+    source = FakeSearch(
+        [posting("1"), posting("2", "Data Engineer II")],
+        name="jooble",
+        budget=CallBudget(daily_limit=10, total_limit=3),
+    )
+    refresh(engine, dashboard, [source])
+    later = refresh(engine, dashboard, [source], now=NOW + timedelta(days=5))
+    assert later.boards[0].result.incomplete_reason == (
+        "stopped after 1 of 2 pages: lifetime call budget of 3 used up"
+    )
+
+
+def test_calls_are_recorded_even_when_saving_fails(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import app.ingest.refresh as refresh_module
+
+    def broken_save(*_: Any, **__: Any) -> Any:
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(refresh_module, "save_board", broken_save)
+    dashboard = make_dashboard(engine, "Data", "data engineer")
+    source = FakeSearch([posting("1")], budget=CallBudget(daily_limit=10))
+    report = refresh(engine, dashboard, [source])
+    assert report.boards[0].result.error == "couldn't save: RuntimeError: disk full"
+    with Session(engine) as session:
+        assert calls_on(session, "adzuna", NOW.date()) == 1
+
+
+def test_calls_are_counted_by_utc_day(engine: Engine) -> None:
+    dashboard = make_dashboard(engine, "Data", "data engineer")
+    late = datetime(2026, 11, 3, 23, 30, tzinfo=UTC)
+    source = FakeSearch([posting("1")], budget=CallBudget(daily_limit=10))
+    refresh(engine, dashboard, [source], now=late)
+    with Session(engine) as session:
+        assert calls_on(session, "adzuna", date(2026, 11, 3)) == 1

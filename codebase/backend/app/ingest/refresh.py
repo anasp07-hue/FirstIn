@@ -11,7 +11,7 @@ refresh again is safe because saving is idempotent.
 """
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
@@ -19,11 +19,14 @@ from sqlalchemy import Engine
 from sqlmodel import Session
 
 from app.config import SearchDefaults
+from app.ingest.call_counts import add_calls, calls_ever, calls_on
 from app.ingest.filters import add_terms, expand_keywords
 from app.ingest.run import BoardResult, Classify, process_board
 from app.ingest.store import BoardCounts, save_board
 from app.models import Dashboard, SourceRun
 from app.sources.base import JobSource, SearchQuery
+from app.sources.http import scrub
+from app.sources.search import SearchSource
 
 log = logging.getLogger(__name__)
 # A dashboard's keywords -> related titles to search too (app/dashboards/similar.py).
@@ -53,7 +56,11 @@ class RefreshReport:
 
     @property
     def boards_ok(self) -> int:
-        return sum(1 for board in self.boards if board.result.error is None)
+        return sum(1 for board in self.boards if board.result.ok)
+
+    @property
+    def boards_not_run(self) -> int:
+        return sum(1 for board in self.boards if board.result.not_run_reason is not None)
 
 
 def refresh_dashboard(
@@ -66,10 +73,15 @@ def refresh_dashboard(
     on_board: Callable[[BoardOutcome], None] | None = None,
     classify: Classify | None = None,
     similar: SimilarTitles | None = None,
+    secrets: Sequence[str] = (),
 ) -> RefreshReport:
     """Optional LLM helpers (Stage 7): `classify` decides job types the rules can't
     (app/ingest/job_type_llm.py); `similar` adds related titles when "Include similar
-    listings" is on (app/dashboards/similar.py)."""
+    listings" is on (app/dashboards/similar.py).
+
+    `secrets` are the API keys in use; they're scrubbed from the run log's text once more before
+    it's saved (PoliteHttp already does, but an adapter bug's message might not go through it).
+    """
     with Session(engine) as session:
         dashboard = session.get(Dashboard, dashboard_id)
         if dashboard is None:
@@ -86,11 +98,19 @@ def refresh_dashboard(
     query = SearchQuery(keywords=keywords, exclude_keywords=search.exclude_keywords)
     for source in sources:
         started_at = clock()
+        budget = source.budget if isinstance(source, SearchSource) else None
+        if budget is not None:
+            with Session(engine) as session:
+                day = started_at.date()
+                budget.start(calls_on(session, source.name, day), calls_ever(session, source.name))
         result = process_board(source, query, search, started_at, classify)
+        if budget is not None:
+            result.calls = budget.made
+            _record_calls(engine, source.name, started_at, budget.made)
         try:
             with Session(engine) as session:
                 counts = save_board(session, dashboard_id, result, clock())
-                session.add(_source_run(dashboard_id, result, counts, started_at, clock()))
+                session.add(_source_run(dashboard_id, result, counts, started_at, clock(), secrets))
                 session.commit()
         except Exception as error:  # one board's save must not stop the others (FR-8)
             # Leaving the `with` block without commit rolled this board's changes back. The
@@ -100,7 +120,7 @@ def refresh_dashboard(
             result.error = f"couldn't save: {type(error).__name__}: {_first_line(error)}"
             counts = BoardCounts(close_skipped_reason="save failed")
             with Session(engine) as session:
-                session.add(_source_run(dashboard_id, result, counts, started_at, clock()))
+                session.add(_source_run(dashboard_id, result, counts, started_at, clock(), secrets))
                 session.commit()
         outcome = BoardOutcome(result, counts)
         report.boards.append(outcome)
@@ -118,12 +138,28 @@ def refresh_dashboard(
     return report
 
 
+def _record_calls(engine: Engine, source: str, started_at: datetime, calls: int) -> None:
+    """Add a fetch's calls to the day's count, in a commit of its own (app/ingest/call_counts.py).
+    A failure here is logged, not raised: the jobs are still worth saving."""
+    try:
+        with Session(engine) as session:
+            add_calls(session, source, started_at.date(), calls)
+            session.commit()
+    except Exception:
+        log.exception("couldn't record %d calls to %s", calls, source)
+
+
+def _text(value: str | None, secrets: Sequence[str]) -> str | None:
+    return scrub(value, secrets)[:MAX_ERROR_CHARS] if value else None
+
+
 def _source_run(
     dashboard_id: int,
     result: BoardResult,
     counts: BoardCounts,
     started_at: datetime,
     finished_at: datetime,
+    secrets: Sequence[str] = (),
 ) -> SourceRun:
     return SourceRun(
         dashboard_id=dashboard_id,
@@ -138,6 +174,8 @@ def _source_run(
         updated=counts.updated,
         closed=counts.closed,
         reopened=counts.reopened,
-        error=result.error[:MAX_ERROR_CHARS] if result.error else None,
+        error=_text(result.error, secrets),
+        not_run_reason=_text(result.not_run_reason, secrets),
+        incomplete_reason=_text(result.incomplete_reason, secrets),
         close_skipped_reason=counts.close_skipped_reason,
     )

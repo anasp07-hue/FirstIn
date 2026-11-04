@@ -87,11 +87,26 @@ def print_table(jobs: list[Listing], out: TextIO) -> None:
 
 
 def _board_line(result: BoardResult) -> str:
+    if result.not_run_reason:
+        return f"  {result.label:<24} NOT RUN: {result.not_run_reason}"
     counts = f"fetched {result.fetched:>4}  kept {result.kept:>3}  skipped {result.skipped}"
     if result.listed_only:
         counts += f"  id only {result.listed_only}"
     status = f"  ERROR: {result.error}" if result.error else ""
-    return f"  {result.label:<24} {counts}{status}"
+    return f"  {result.label:<24} {counts}{status}{_incomplete(result)}"
+
+
+def _incomplete(result: BoardResult) -> str:
+    if not result.incomplete_reason:
+        return ""
+    return (
+        f"  (incomplete: {result.incomplete_reason}; the next refresh searches these dates again)"
+    )
+
+
+def _boards_line(ok: int, total: int, not_run: int) -> str:
+    line = f"Boards: {ok} ok, {total - ok - not_run} failed"
+    return line + (f", {not_run} not run" if not_run else "")
 
 
 def print_summary(report: IngestReport, out: TextIO) -> None:
@@ -100,8 +115,7 @@ def print_summary(report: IngestReport, out: TextIO) -> None:
     if report.rejected:
         reasons = ", ".join(f"{reason}: {n}" for reason, n in report.rejected.most_common())
         print(f"Filtered out: {reasons}", file=out)
-    failed = len(report.results) - report.boards_ok
-    print(f"Boards: {report.boards_ok} ok, {failed} failed", file=out)
+    print(_boards_line(report.boards_ok, len(report.results), report.boards_not_run), file=out)
     for result in report.results:
         print(_board_line(result), file=out)
 
@@ -140,12 +154,18 @@ def dry_run(
 
 def _refresh_line(outcome: BoardOutcome) -> str:
     result, counts = outcome.result, outcome.counts
+    if result.not_run_reason:
+        return f"  {result.label:<24} NOT RUN: {result.not_run_reason}"
     if result.error:
         return f"  {result.label:<24} ERROR: {result.error}"
     line = (
         f"  {result.label:<24} fetched {result.fetched:>4}  matched {result.kept:>3}  "
         f"new {counts.new:>3}  updated {counts.updated:>3}  closed {counts.closed:>3}"
     )
+    if result.since:
+        line += f"  since {result.since:%Y-%m-%d}"
+    if result.calls:
+        line += f"  calls {result.calls}"
     if counts.reopened:
         line += f"  reopened {counts.reopened}"
     if result.skipped:
@@ -156,7 +176,7 @@ def _refresh_line(outcome: BoardOutcome) -> str:
         line += f"  already stored under another board {counts.duplicate_ids}"
     if counts.close_skipped_reason and result.full_listing:
         line += f"  (not closing: {counts.close_skipped_reason})"
-    return line
+    return line + _incomplete(result)
 
 
 def print_refresh_summary(report: RefreshReport, out: TextIO) -> None:
@@ -164,13 +184,12 @@ def print_refresh_summary(report: RefreshReport, out: TextIO) -> None:
     new = sum(board.counts.new for board in report.boards)
     updated = sum(board.counts.updated for board in report.boards)
     closed = sum(board.counts.closed for board in report.boards)
-    failed = len(report.boards) - report.boards_ok
     print(
         f"\n{added} jobs added to the dashboard, {new} new overall, "
         f"{updated} updated, {closed} closed.",
         file=out,
     )
-    print(f"Boards: {report.boards_ok} ok, {failed} failed", file=out)
+    print(_boards_line(report.boards_ok, len(report.boards), report.boards_not_run), file=out)
     for outcome in report.boards:
         print(_refresh_line(outcome), file=out)
 
