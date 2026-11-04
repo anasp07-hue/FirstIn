@@ -39,7 +39,7 @@ from app.sources.base import (
 from app.sources.budget import CallBudget
 from app.sources.http import PoliteHttp
 from app.sources.job_type import classify_job_type
-from app.sources.search import dedupe_key, stop_partway
+from app.sources.search import dedupe_key, server_query, stop_partway
 from app.sources.text import contains_phrase, html_to_text, mentions_remote
 
 API_URL = "https://jooble.org/api/{key}"
@@ -95,7 +95,7 @@ class JoobleSource:
         for done, keyword in enumerate(keywords):
             for page in range(1, self.config.max_pages + 1):
                 try:
-                    jobs = self._page(keyword, page)
+                    jobs = self._page(server_query(keyword, query.job_types), page)
                 except (BudgetSpent, SourceError) as error:
                     progress = f"{done} of {len(keywords)} keywords"
                     raise stop_partway(list(raws.values()), error, succeeded, progress) from None

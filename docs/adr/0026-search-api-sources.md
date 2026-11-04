@@ -29,7 +29,10 @@ neither of its sort orders is by date.
   in `source_call_count` (source, UTC day), added with an atomic `ON CONFLICT DO UPDATE` and committed
   right after the fetch. The defaults are Adzuna 200 a day, and Jooble 5 a day with 450 for its lifetime.
   `BudgetSpent` is a `SourceSkipped`, never a `SourceError`, which adapters swallow per item.
-- **One query per keyword**, your typed keywords first, capped per source (`max_keywords`).
+- **One query per keyword**, your typed keywords first, capped per source (`max_keywords`). A search for
+  internships only adds "intern" to each query (`server_query`): the first real refresh found 0 matches
+  without it, because "software engineer" alone returns the newest full-time jobs. The fingerprint has a
+  version, bumped when adapters change what they send, so since-dates start over.
 - **Partial results**: a search that stops after at least one good request raises `FetchIncomplete`. Its
   jobs are saved, but the since-date doesn't move. For a full-listing source, the same exception is an error.
 - **Run states**: `SourceRun.not_run_reason` (no key, budget spent, nothing configured, dry run) and

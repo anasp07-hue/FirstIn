@@ -108,6 +108,9 @@ class SearchQuery(BaseModel):
     # Search APIs only: ask for jobs posted since then (the dashboard's since-date, FR-8b).
     # None = no date limit. Company boards ignore it: they're full listings.
     since: AwareDatetime | None = None
+    # search.job_types, so search APIs can ask for them (a search for "software engineer" alone
+    # returns the newest full-time jobs, which an internship search then filters out).
+    job_types: list[str] = []
 
 
 class RawJob(BaseModel):

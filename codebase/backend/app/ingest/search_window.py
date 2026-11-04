@@ -25,6 +25,10 @@ from app.config import SearchDefaults
 from app.models import SearchWatermark
 from app.sources.base import SearchQuery
 
+# Bump when what the adapters send for the same search changes, so every since-date starts over
+# with the full window. 2: internship searches add "intern" to the query (2026-11-04).
+FINGERPRINT_VERSION = 2
+
 
 def search_fingerprint(
     query: SearchQuery,
@@ -37,6 +41,7 @@ def search_fingerprint(
     case of those keywords and the since-date itself."""
     sent = query.keywords[:max_keywords] if max_keywords is not None else query.keywords
     canonical = {
+        "version": FINGERPRINT_VERSION,
         "keywords": sorted({keyword.casefold() for keyword in sent}),
         "exclude": sorted({word.casefold() for word in query.exclude_keywords}),
         # The local filters count too: a job they rejected was never stored, so widening one

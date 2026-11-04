@@ -117,3 +117,9 @@ def test_the_key_never_appears_in_an_error(status: int) -> None:
 def test_the_key_never_appears_in_the_source_repr_or_label() -> None:
     jooble = source()
     assert KEY not in jooble.label and KEY not in jooble.search_settings
+
+
+def test_an_internship_search_asks_jooble_for_interns() -> None:
+    http, seen = scripted_http(lambda _: page(1))
+    source(http).fetch(SearchQuery(keywords=["backend"], job_types=["internship"]))
+    assert json.loads(seen[0].content)["keywords"] == "backend intern"

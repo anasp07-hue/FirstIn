@@ -718,3 +718,36 @@ def test_a_turned_off_search_source_is_not_run_and_its_jobs_still_age_out(engine
         "turned off in config.yaml (sources.adzuna.enabled)"
     )
     assert seen == [] and only_job(engine).closed_at is not None
+
+
+@pytest.mark.parametrize(
+    ("keyword", "job_types", "sent"),
+    [
+        ("software engineer", ["internship"], "software engineer intern"),
+        ("Software Engineering Internship", ["internship"], "Software Engineering Internship"),
+        ("SWE Intern", ["internship"], "SWE Intern"),
+        ("software engineer", [], "software engineer"),  # every type: nothing added
+        ("software engineer", ["internship", "full-time"], "software engineer"),
+        ("software engineer", ["contract"], "software engineer"),
+    ],
+)
+def test_server_query(keyword: str, job_types: list[str], sent: str) -> None:
+    from app.sources.search import server_query
+
+    assert server_query(keyword, job_types) == sent
+
+
+def test_the_refresh_tells_search_sources_the_job_types(engine: Engine) -> None:
+    dashboard = make_dashboard(engine, "Data", "data engineer")
+    source = search_job()
+    refresh(engine, dashboard, [source], search=SearchDefaults(job_types=["internship"]))
+    assert source.queries[0].job_types == ["internship"]
+
+
+def test_the_fingerprint_has_a_version(monkeypatch: pytest.MonkeyPatch) -> None:
+    import app.ingest.search_window as window
+
+    query = SearchQuery(keywords=["a"])
+    before = window.search_fingerprint(query, MONTH, "s")
+    monkeypatch.setattr(window, "FINGERPRINT_VERSION", window.FINGERPRINT_VERSION + 1)
+    assert window.search_fingerprint(query, MONTH, "s") != before

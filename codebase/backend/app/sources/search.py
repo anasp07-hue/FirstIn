@@ -7,6 +7,7 @@ have small quotas, and a page or keyword after the first can fail. What they fou
 is kept, marked incomplete (`stop_partway`).
 """
 
+import re
 from typing import Any, Protocol, runtime_checkable
 
 from app.sources.base import (
@@ -18,6 +19,8 @@ from app.sources.base import (
     payload_id,
 )
 from app.sources.budget import CallBudget
+
+INTERN_WORD = re.compile(r"\bintern", re.IGNORECASE)  # intern, interns, internship
 
 
 @runtime_checkable
@@ -47,6 +50,16 @@ def stop_partway(
     if not succeeded:
         return error
     return FetchIncomplete(raws, f"stopped after {done}: {error}")
+
+
+def server_query(keyword: str, job_types: list[str]) -> str:
+    """The text a search API is sent for one keyword. A search for internships only adds "intern"
+    ("software engineer intern"); both APIs match words in any order and Adzuna stems them, so
+    "Software Engineering Internship" still matches. Other job types aren't in titles reliably,
+    so they're left to the local filter."""
+    if job_types == ["internship"] and not INTERN_WORD.search(keyword):
+        return f"{keyword} intern"
+    return keyword
 
 
 def dedupe_key(payload: dict[str, Any], key: str = "id") -> str:

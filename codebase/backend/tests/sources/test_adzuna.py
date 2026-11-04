@@ -216,3 +216,10 @@ def test_a_turned_off_source_makes_no_request() -> None:
     with pytest.raises(SourceSkipped, match="sources.adzuna.enabled"):
         source(http, AdzunaConfig(enabled=False)).fetch(SearchQuery(keywords=["x"]))
     assert seen == []
+
+
+def test_an_internship_search_asks_adzuna_for_interns() -> None:
+    http, seen = scripted_http(lambda _: page(1))
+    query = SearchQuery(keywords=["software engineer", "swe intern"], job_types=["internship"])
+    source(http).fetch(query)
+    assert [r.url.params["title_only"] for r in seen] == ["software engineer intern", "swe intern"]

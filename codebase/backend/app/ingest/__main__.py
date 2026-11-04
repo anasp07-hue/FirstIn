@@ -143,7 +143,9 @@ def dry_run(
     print(f"Fetching {len(sources)} boards (about 1 request/second)...", file=out)
     report = collect(
         sources,
-        SearchQuery(keywords=keywords, exclude_keywords=search.exclude_keywords),
+        SearchQuery(
+            keywords=keywords, exclude_keywords=search.exclude_keywords, job_types=search.job_types
+        ),
         search,
         now,
         # Progress on stderr, so the table on stdout stays clean if it's piped to a file.

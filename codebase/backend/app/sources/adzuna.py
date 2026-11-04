@@ -46,7 +46,7 @@ from app.sources.base import (
 from app.sources.budget import CallBudget
 from app.sources.http import PoliteHttp
 from app.sources.job_type import classify_job_type
-from app.sources.search import dedupe_key, stop_partway
+from app.sources.search import dedupe_key, server_query, stop_partway
 from app.sources.text import html_to_text, mentions_remote
 
 log = logging.getLogger(__name__)
@@ -123,7 +123,8 @@ class AdzunaSource:
         for done, keyword in enumerate(keywords):
             for page in range(1, self.config.max_pages + 1):
                 try:
-                    results = self._page(keyword, page, query.since, fetched_at)
+                    text = server_query(keyword, query.job_types)
+                    results = self._page(text, page, query.since, fetched_at)
                 except (BudgetSpent, SourceError) as error:
                     progress = f"{done} of {len(keywords)} keywords"
                     raise stop_partway(list(raws.values()), error, succeeded, progress) from None
