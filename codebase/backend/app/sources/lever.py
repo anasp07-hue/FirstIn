@@ -37,8 +37,9 @@ class _Section(BaseModel):
 class _Salary(BaseModel):
     currency: str | None = None
     interval: str | None = None
-    min: int | None = None
-    max: int | None = None
+    # Floats: hourly rates have cents (18.5), and an int here would fail the whole job.
+    min: float | None = None
+    max: float | None = None
 
 
 class _LeverJob(BaseModel):
@@ -103,8 +104,8 @@ class LeverSource:
             location=join_locations(*locations),
             remote=_remote(job.workplaceType, locations),
             employment_type=classify_job_type(job.text, job.categories.commitment),
-            salary_min=salary.min if salary else None,
-            salary_max=salary.max if salary else None,
+            salary_min=_whole(salary.min) if salary else None,
+            salary_max=_whole(salary.max) if salary else None,
             salary_currency=salary.currency if salary else None,
             description=_description(job),
             posted_at=(
@@ -129,3 +130,7 @@ def _description(job: _LeverJob) -> str:
         parts.append(html_to_text(section.content))
     parts.append(html_to_text(job.additional))
     return "\n\n".join(part for part in parts if part)
+
+
+def _whole(amount: float | None) -> int | None:
+    return round(amount) if amount is not None else None

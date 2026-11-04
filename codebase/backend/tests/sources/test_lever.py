@@ -41,6 +41,20 @@ def test_hourly_wage_is_not_a_salary() -> None:
     assert (job.salary_min, job.salary_max, job.salary_currency) == (None, None, None)
 
 
+def test_an_hourly_rate_with_cents_does_not_lose_the_job() -> None:
+    # Regression: salaryRange min/max were ints, so 18.5 failed the whole job (774 jobs skipped
+    # in one refresh). Hourly rates are still not salaries.
+    payload = dict(JOBS[1], salaryRange={**JOBS[1]["salaryRange"], "min": 18.5, "max": 20.1})
+    job = source.normalize(raw_job("lever", payload))
+    assert job.title and job.salary_min is None
+
+
+def test_a_yearly_salary_with_cents_is_rounded() -> None:
+    payload = dict(JOBS[0], salaryRange={**JOBS[0]["salaryRange"], "min": 85000.5, "max": 99999.4})
+    job = source.normalize(raw_job("lever", payload))
+    assert (job.salary_min, job.salary_max) == (85000, 99999)
+
+
 def test_permanent_commitment_is_full_time() -> None:
     assert normalize(3).employment_type == "full-time"  # Spotify says "Permanent"
 
