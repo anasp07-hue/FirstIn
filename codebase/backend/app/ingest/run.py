@@ -17,6 +17,7 @@ from datetime import datetime
 
 from app.config import CompanyBoards, SearchDefaults, SourcesConfig
 from app.ingest.filters import JOB_TYPE_REASON, reject_reason
+from app.sources.adzuna import AdzunaSource
 from app.sources.ashby import AshbySource
 from app.sources.base import (
     FetchIncomplete,
@@ -27,10 +28,14 @@ from app.sources.base import (
     SourceError,
     SourceSkipped,
 )
+from app.sources.budget import CallBudget
 from app.sources.greenhouse import GreenhouseSource
 from app.sources.http import PoliteHttp
 from app.sources.job_type import JobType
+from app.sources.jooble import JoobleSource
+from app.sources.keys import SourceKeys
 from app.sources.lever import LeverSource
+from app.sources.muse import MuseSource
 from app.sources.search import SearchSource
 from app.sources.smartrecruiters import SmartRecruitersSource
 from app.sources.workable import WorkableSource
@@ -96,10 +101,19 @@ class IngestReport:
 
 
 def build_sources(
-    companies: CompanyBoards, http: PoliteHttp, settings: SourcesConfig | None = None
+    companies: CompanyBoards,
+    http: PoliteHttp,
+    settings: SourcesConfig | None = None,
+    keys: SourceKeys | None = None,
 ) -> list[JobSource]:
-    """One adapter per (ATS, company) in the config."""
+    """One adapter per (ATS, company) in the config, then the enabled search APIs.
+
+    A search API without its key is still built: its fetch says "not run: no key", so the run
+    log shows it was skipped rather than leaving it out silently. Pass the same keys to
+    PoliteHttp(secrets=keys.secrets()) so they're scrubbed from errors.
+    """
     settings = settings or SourcesConfig()
+    keys = keys or SourceKeys()
     sources: list[JobSource] = []
     sources += [GreenhouseSource(http, token, name) for token, name in companies.greenhouse.items()]
     sources += [LeverSource(http, token, name) for token, name in companies.lever.items()]
@@ -109,6 +123,17 @@ def build_sources(
         for token, name in companies.smartrecruiters.items()
     ]
     sources += [WorkableSource(http, token, name) for token, name in companies.workable.items()]
+    if settings.adzuna.enabled:
+        budget = CallBudget(daily_limit=settings.adzuna.daily_calls)
+        sources.append(
+            AdzunaSource(http, settings.adzuna, keys.adzuna_app_id, keys.adzuna_app_key, budget)
+        )
+    if settings.jooble.enabled:
+        jooble = settings.jooble
+        budget = CallBudget(daily_limit=jooble.daily_calls, total_limit=jooble.total_calls)
+        sources.append(JoobleSource(http, jooble, keys.jooble_api_key, budget))
+    if settings.muse.enabled:
+        sources.append(MuseSource(http, settings.muse, keys.muse_api_key))
     return sources
 
 

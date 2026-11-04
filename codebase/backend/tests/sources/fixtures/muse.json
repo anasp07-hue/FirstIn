@@ -1,0 +1,151 @@
+[
+  {
+    "page": 0,
+    "page_count": 2,
+    "items_per_page": 20,
+    "took": 10,
+    "timed_out": false,
+    "total": 3,
+    "results": [
+      {
+        "contents": "<div><p>SpaceX was founded under the belief that a future where humanity is out exploring the stars is fundamentally more exciting than one where we are not. Today SpaceX is actively developing the technologies to make this possible, with the ultimate goal of&nbsp;enabling human life on Mars.</p></div>\n\n<p><strong>SUMMER 2027 SOFTWARE ENGINEERING INTERNSHIP/CO-OP</strong></p>\n\n</p>",
+        "name": "Summer 2027 Software Engineering Internship/Co-op",
+        "type": "external",
+        "publication_date": "2026-11-03T18:37:59Z",
+        "short_name": "summer-2027-software-engineering-internshipcoop",
+        "model_type": "jobs",
+        "id": 22024069,
+        "locations": [
+          {
+            "name": "Brownsville, TX"
+          },
+          {
+            "name": "El Segundo, CA"
+          },
+          {
+            "name": "Irvine, CA"
+          },
+          {
+            "name": "Lockhart, TX"
+          },
+          {
+            "name": "Palo Alto, CA"
+          },
+          {
+            "name": "Redmond, WA"
+          },
+          {
+            "name": "Rockledge, FL"
+          },
+          {
+            "name": "Waco, TX"
+          }
+        ],
+        "categories": [
+          {
+            "name": "Software Engineering"
+          }
+        ],
+        "levels": [
+          {
+            "name": "Internship",
+            "short_name": "internship"
+          }
+        ],
+        "tags": [],
+        "refs": {
+          "landing_page": "https://www.themuse.com/jobs/spacex/summer-2027-software-engineering-internshipcoop"
+        },
+        "company": {
+          "id": 15000190,
+          "short_name": "spacex",
+          "name": "SpaceX"
+        }
+      },
+      {
+        "contents": "<p>About Us<br>\nThe Muse is the go-to destination for the next-generation workforce to research companies and careers. Every year, tens of millions of professionals turn to our platform to find trusted guidance on career growth, skills development, and job opportunities.</p>",
+        "name": "Back-end Developer - Remote Internship",
+        "type": "external",
+        "publication_date": "2025-12-05T14:42:34Z",
+        "short_name": "backend-developer-remote-internship",
+        "model_type": "jobs",
+        "id": 20839023,
+        "locations": [
+          {
+            "name": "Flexible / Remote"
+          }
+        ],
+        "categories": [
+          {
+            "name": "Software Engineering"
+          }
+        ],
+        "levels": [
+          {
+            "name": "Entry Level",
+            "short_name": "entry"
+          },
+          {
+            "name": "Internship",
+            "short_name": "internship"
+          }
+        ],
+        "tags": [],
+        "refs": {
+          "landing_page": "https://www.themuse.com/jobs/themuse/backend-developer-remote-internship"
+        },
+        "company": {
+          "id": 1327,
+          "short_name": "themuse",
+          "name": "The Muse"
+        }
+      }
+    ],
+    "aggregations": {}
+  },
+  {
+    "page": 1,
+    "page_count": 2,
+    "items_per_page": 20,
+    "took": 10,
+    "timed_out": false,
+    "total": 3,
+    "results": [
+      {
+        "contents": "<p><strong>About GlossGenius</strong></p>\n\n<p>Genius AI is building technology to help local businesses run themselves. Genius AI products do the admin work that keeps practitioners from the work they love and the people they serve. From GlossGenius to Reception, its products work 24/7 on busywork like booking, marketing, client management, finances, staff and inventory management, and more.</p>\n\n<p>Genius AI technology has saved businesses 106M in admin hours, earned them $2.0B in additional revenue, and facilitated more than 624M client touch points.</p>\n\n<p><strong>About the Role</strong></p>",
+        "name": "Engineering Intern (Summer 2027)",
+        "type": "external",
+        "publication_date": "2026-08-26T23:44:40Z",
+        "short_name": "engineering-intern-summer-2027",
+        "model_type": "jobs",
+        "id": 22099622,
+        "locations": [
+          {
+            "name": "New York, NY"
+          }
+        ],
+        "categories": [
+          {
+            "name": "Software Engineering"
+          }
+        ],
+        "levels": [
+          {
+            "name": "Internship",
+            "short_name": "internship"
+          }
+        ],
+        "tags": [],
+        "refs": {
+          "landing_page": "https://www.themuse.com/jobs/glossgenius/engineering-intern-summer-2027"
+        },
+        "company": {
+          "id": 15000202,
+          "short_name": "glossgenius",
+          "name": "GlossGenius"
+        }
+      }
+    ],
+    "aggregations": {}
+  }
+]

@@ -53,8 +53,13 @@ def test_dry_run_fails_when_every_board_fails() -> None:
 
 def test_dry_run_with_no_companies() -> None:
     out = io.StringIO()
-    assert dry_run(["x"], CompanyBoards(), SearchDefaults(), http_for({}), NOW, out) == EXIT_FAILED
-    assert "No company boards configured" in out.getvalue()
+    from tests.ingest.test_run import BOARDS_ONLY
+
+    code = dry_run(
+        ["x"], CompanyBoards(), SearchDefaults(), http_for({}), NOW, out, settings=BOARDS_ONLY
+    )
+    assert code == EXIT_FAILED
+    assert "No job sources configured" in out.getvalue()
 
 
 def test_a_mode_is_required() -> None:

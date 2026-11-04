@@ -193,6 +193,60 @@ class TailoringConfig(BaseModel):
         return order
 
 
+# The Muse's level names, spelled as its API wants them.
+MuseLevel = Literal["Entry Level", "Mid Level", "Senior Level", "management", "Internship"]
+
+
+class AdzunaConfig(BaseModel):
+    """Adzuna's job search API (keys ADZUNA_APP_ID / ADZUNA_APP_KEY in .env). The free key allows
+    25 calls a minute and 250 a day; each keyword and page is one call."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = True
+    # Which country's jobs to search: two letters, as in Adzuna's URLs (us, gb, ca, de, ...).
+    country: str = Field(default="us", pattern=r"^[a-z]{2}$")
+    # Calls per UTC day, kept under Adzuna's 250 to leave a margin. null = no limit; 0 = off.
+    daily_calls: int | None = Field(default=200, ge=0)
+    # One query per keyword (your own keywords first, then synonyms and similar titles).
+    max_keywords: int = Field(default=10, ge=1, le=50)
+    max_pages: int = Field(default=2, ge=1, le=20)  # per keyword; 50 jobs a page, newest first
+
+
+class JoobleConfig(BaseModel):
+    """Jooble's job search API (key JOOBLE_API_KEY in .env). Its free key allows 500 calls in its
+    whole lifetime, so the defaults are small: about 3 months of daily refreshes."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = True
+    location: str = Field(default="", max_length=100)  # a city, region or country; blank = any
+    # The country your key covers (a key from jooble.org covers the US). Added to each job's
+    # location, which Jooble gives without it ("Redmond, WA"), so a "US" location filter matches.
+    # Blank = add nothing.
+    country: str = Field(default="US", max_length=50)
+    daily_calls: int | None = Field(default=5, ge=0)  # null = no daily limit; 0 = off
+    total_calls: int | None = Field(default=450, ge=0)  # calls ever; under the key's 500
+    max_keywords: int = Field(default=3, ge=1, le=50)
+    max_pages: int = Field(default=1, ge=1, le=20)
+
+
+class MuseConfig(BaseModel):
+    """The Muse's public jobs API (no key needed; MUSE_API_KEY in .env raises its rate limit).
+    It can't search by keyword: it lists jobs by category, level and location, and the keywords
+    are matched locally. It runs only once `categories` or `levels` are set."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = True
+    # E.g. ["Software Engineering", "Data Science"]; see themuse.com/developers/api/v2.
+    categories: list[str] = []
+    levels: list[MuseLevel] = []
+    locations: list[str] = []  # e.g. ["New York, NY", "Flexible / Remote"]; empty = anywhere
+    # 20 jobs a page, at 1 request/s. Its order isn't by date, so every page up to this is read.
+    max_pages: int = Field(default=50, ge=1, le=500)
+
+
 class SourcesConfig(BaseModel):
     """How the job sources behave (Stage 9). Which companies to watch is `companies`."""
 
@@ -201,6 +255,12 @@ class SourcesConfig(BaseModel):
     # SmartRecruiters needs one request per job for its description (1 per second), so at most
     # this many matching jobs per company are fetched in full each refresh (ADR 0025).
     smartrecruiters_max_details: int = Field(default=DEFAULT_MAX_DETAILS, ge=1, le=1000)
+    # Search APIs ask for jobs posted since their last complete search, minus this many days,
+    # for listings they indexed late (FR-8b).
+    search_overlap_days: int = Field(default=2, ge=0, le=30)
+    adzuna: AdzunaConfig = AdzunaConfig()
+    jooble: JoobleConfig = JoobleConfig()
+    muse: MuseConfig = MuseConfig()
 
 
 class AppConfig(BaseModel):

@@ -27,6 +27,33 @@ sources:
   # SmartRecruiters needs one request per job for its description (about 1 per second), so at
   # most this many jobs whose titles match are fetched in full per company and refresh.
   smartrecruiters_max_details: 100
+  # Search APIs ask only for jobs posted since their last complete search, minus this many days
+  # (for listings they index late). Changing a dashboard's keywords or the search filters starts
+  # over with the full max_age_days window.
+  search_overlap_days: 2
+  # Search APIs need free keys in .env (see .env.example); without one, that source is skipped
+  # ("not run"), not failed. Each keyword and page is one call; your own keywords go first.
+  # Adzuna snippets and Jooble snippets are ~500 characters, so those jobs score on less text.
+  adzuna:                # ADZUNA_APP_ID + ADZUNA_APP_KEY; free key: 25 calls/minute, 250/day
+    enabled: true
+    country: us          # two letters: us, gb, ca, de, ...
+    daily_calls: 200     # stop before Adzuna's 250/day; null = no limit
+    max_keywords: 10
+    max_pages: 2         # per keyword, 50 jobs each
+  jooble:                # JOOBLE_API_KEY; the free key allows 500 calls in its whole lifetime
+    enabled: true
+    location: ""         # a city, region or country; blank = anywhere the key covers
+    country: US          # the key's country (jooble.org = US), added to locations for filters
+    daily_calls: 5
+    total_calls: 450     # calls ever, kept under the key's 500
+    max_keywords: 3
+    max_pages: 1
+  muse:                  # no key needed (MUSE_API_KEY raises its rate limit); no keyword search:
+    enabled: true        #   it lists by category/level/location and keywords are matched locally
+    categories: []       # e.g. ["Software Engineering", "Data Science"]; runs once this or levels is set
+    levels: []           # any of: Entry Level, Mid Level, Senior Level, management, Internship
+    locations: []        # e.g. ["New York, NY", "Flexible / Remote"]; empty = anywhere
+    max_pages: 50        # 20 jobs a page; every page is read (its order isn't by date)
 
 # Filters applied to every search.
 search:

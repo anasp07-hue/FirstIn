@@ -98,3 +98,45 @@ def test_ids_listed_without_details_keep_jobs_open_and_closing_still_works(
     without = [s for s in SUMMARIES if s["id"] != ML_ENGINEER]
     refresh(engine, managers, [smartrecruiters(without)])
     assert links(engine)[f"smartrecruiters:{ML_ENGINEER}"].closed_at is not None
+
+
+# --- Stage 9b: search APIs and company boards -------------------------------------------------
+
+
+def test_a_search_api_job_also_on_a_company_board_is_one_job(engine: Engine) -> None:
+    """Adzuna (real adapter, saved response) and the company's board list the same job: one Job,
+    two links, in the dashboard once, the board's full text kept; a second refresh adds and
+    changes nothing."""
+    from app.config import AdzunaConfig
+    from app.sources.adzuna import AdzunaSource
+    from app.sources.budget import CallBudget
+    from tests.ingest.test_search_sources import refresh as search_refresh
+    from tests.sources.helpers import scripted_http
+
+    adzuna_page = load_fixture("adzuna.json")
+    microsoft = adzuna_page["results"][1]  # "Software Engineer: Intern Opportunities ..."
+    board = FakeSource(
+        "greenhouse",
+        "microsoft",
+        "Microsoft",
+        [posting("gh-ms", microsoft["title"], location="Redmond, Washington, US",
+                 description="The full description. " * 20)],
+    )  # fmt: skip
+    http, _ = scripted_http(lambda _: httpx.Response(200, json=adzuna_page))
+    adzuna = AdzunaSource(http, AdzunaConfig(), "id", "key", CallBudget(daily_limit=50))
+    dashboard = make_dashboard(engine, "Interns", "software engineer")
+
+    first = search_refresh(engine, dashboard, [adzuna, board])
+    assert counts(engine) == {"job": 2, "job_source_link": 3, "dashboard_job": 2}
+    merged = {
+        link.job_id for key, link in links(engine).items() if "5951410790" in key or "gh-ms" in key
+    }
+    assert len(merged) == 1
+    # Two of the three saved titles say "software engineer" (the third, "Software Engineering").
+    assert [b.counts.new for b in first.boards] == [2, 0]
+
+    second = search_refresh(engine, dashboard, [adzuna, board])
+    assert counts(engine) == {"job": 2, "job_source_link": 3, "dashboard_job": 2}
+    assert [(b.counts.new, b.counts.updated) for b in second.boards] == [(0, 0), (0, 0)]
+    (job,) = [job for job in jobs(engine) if job.id in merged]
+    assert job.description.startswith("The full description.")

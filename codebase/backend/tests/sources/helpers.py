@@ -61,3 +61,18 @@ def smartrecruiters_http(
 
     client = make_client(httpx.MockTransport(handler))
     return PoliteHttp(client, sleep=lambda _: None), seen
+
+
+def scripted_http(
+    answer: Any, secrets: list[str] | None = None
+) -> tuple[PoliteHttp, list[httpx.Request]]:
+    """A PoliteHttp whose every request is answered by `answer(request)` (an httpx.Response);
+    also returns the requests. For search APIs, whose responses depend on the query."""
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return answer(request)
+
+    client = make_client(httpx.MockTransport(handler))
+    return PoliteHttp(client, secrets=secrets or [], sleep=lambda _: None), seen

@@ -253,3 +253,29 @@ def test_example_config_loads() -> None:
     from app.config import AppConfig
 
     assert AppConfig.model_validate(example).scoring.priority_thresholds.high == 65
+
+
+def test_search_source_defaults_and_limits(tmp_path: Path) -> None:
+    sources = load_config(tmp_path).sources
+    assert (sources.search_overlap_days, sources.adzuna.country, sources.adzuna.daily_calls) == (
+        2,
+        "us",
+        200,
+    )
+    assert (sources.jooble.daily_calls, sources.jooble.total_calls) == (5, 450)
+    assert sources.muse.categories == [] and sources.muse.levels == []
+    for bad, setting in [
+        ("adzuna: {country: USA}", "country"),
+        ("adzuna: {daily_calls: -1}", "daily_calls"),
+        ("muse: {levels: [intern]}", "levels"),
+        ("jooble: {surprise: 1}", "surprise"),
+    ]:
+        (tmp_path / "config.yaml").write_text(f"sources:\n  {bad}\n")
+        with pytest.raises(ConfigError, match=setting):
+            load_config(tmp_path)
+
+
+def test_the_example_config_is_valid() -> None:
+    from app.config import REPO_ROOT, AppConfig, _read_yaml
+
+    AppConfig.model_validate(_read_yaml(REPO_ROOT / "config.example.yaml"))

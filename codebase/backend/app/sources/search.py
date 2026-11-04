@@ -26,13 +26,14 @@ class SearchSource(JobSource, Protocol):
 
 
 def stop_partway(
-    raws: list[RawJob], error: BudgetSpent | SourceError, done: str
+    raws: list[RawJob], error: BudgetSpent | SourceError, succeeded: bool, done: str
 ) -> FetchIncomplete | BudgetSpent | SourceError:
     """The exception to raise when a search stops early: FetchIncomplete with what it found so
-    far, or the error itself if nothing was found yet (then it's "not run" or "failed").
+    far if at least one request `succeeded`, or else the error itself (then the source shows as
+    "not run" or "failed").
 
     `done` says how far it got, e.g. "3 of 10 keywords".
     """
-    if not raws:
+    if not succeeded:
         return error
     return FetchIncomplete(raws, f"stopped after {done}: {error}")

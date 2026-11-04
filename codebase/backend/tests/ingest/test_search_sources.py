@@ -66,7 +66,8 @@ class FakeSearch(FakeSource):
                 if self.budget is not None:
                     self.budget.spend()
             except (BudgetSpent, SourceError) as error:
-                raise stop_partway(raws, error, f"{len(raws)} of {len(self.jobs)} pages") from None
+                done = f"{len(raws)} of {len(self.jobs)} pages"
+                raise stop_partway(raws, error, bool(raws), done) from None
             raws.append(
                 RawJob(
                     source=self.name,

@@ -16,6 +16,12 @@ ANYTHING = SearchDefaults(max_age_days=None)  # no filters except the keyword
 GREENHOUSE = load_fixture("greenhouse.json")
 
 
+# Company boards only; the search APIs are tested in tests/ingest/test_search_sources.py.
+BOARDS_ONLY = SourcesConfig.model_validate(
+    {"adzuna": {"enabled": False}, "jooble": {"enabled": False}, "muse": {"enabled": False}}
+)
+
+
 def routed_http(routes: dict[str, httpx.Response]) -> PoliteHttp:
     """Answers each URL path from `routes`; anything else is a 404."""
 
@@ -40,12 +46,17 @@ def test_build_sources_makes_one_adapter_per_company() -> None:
         "ashby:ramp",
         "smartrecruiters:Wix2",
         "workable:huggingface",
+        "adzuna:us",
+        "jooble:all",
+        "muse:all",
     ]
+    boards = [source.label for source in build_sources(companies, routed_http({}), BOARDS_ONLY)]
+    assert boards == labels[:5]
 
 
 def test_the_detail_cap_reaches_smartrecruiters() -> None:
     companies = CompanyBoards(smartrecruiters={"Wix2": "Wix"})
-    settings = SourcesConfig(smartrecruiters_max_details=7)
+    settings = BOARDS_ONLY.model_copy(update={"smartrecruiters_max_details": 7})
     (source,) = build_sources(companies, routed_http({}), settings)
     assert isinstance(source, SmartRecruitersSource) and source.max_details == 7
 
@@ -56,7 +67,10 @@ def test_one_failing_board_does_not_stop_the_others() -> None:
     )  # "typo" gets a 404
     companies = CompanyBoards(greenhouse={"typo": "Typo Inc", "discord": "Discord"})
     report = collect(
-        build_sources(companies, http), SearchQuery(keywords=["engineer"]), ANYTHING, NOW
+        build_sources(companies, http, BOARDS_ONLY),
+        SearchQuery(keywords=["engineer"]),
+        ANYTHING,
+        NOW,
     )
     typo, discord = report.results
     assert typo.error is not None and "HTTP 404" in typo.error
@@ -70,7 +84,7 @@ def test_one_failing_board_does_not_stop_the_others() -> None:
 def test_a_malformed_job_is_skipped_and_the_rest_kept() -> None:
     body = {"jobs": [*GREENHOUSE["jobs"], {"id": 99, "title": "Engineer"}]}  # no URL
     http = routed_http({"/v1/boards/discord/jobs": httpx.Response(200, json=body)})
-    sources = build_sources(CompanyBoards(greenhouse={"discord": "Discord"}), http)
+    sources = build_sources(CompanyBoards(greenhouse={"discord": "Discord"}), http, BOARDS_ONLY)
     report = collect(sources, SearchQuery(keywords=["engineer"]), ANYTHING, NOW)
     (result,) = report.results
     assert (result.fetched, result.skipped, result.kept) == (4, 1, 2)
@@ -117,7 +131,10 @@ class BrokenNormalizeSource:
 
 def test_a_bug_in_normalize_skips_the_job_not_the_run() -> None:
     http = routed_http({"/v1/boards/d/jobs": httpx.Response(200, json=GREENHOUSE)})
-    sources = [BrokenNormalizeSource(), *build_sources(CompanyBoards(greenhouse={"d": "D"}), http)]
+    sources = [
+        BrokenNormalizeSource(),
+        *build_sources(CompanyBoards(greenhouse={"d": "D"}), http, BOARDS_ONLY),
+    ]
     report = collect(sources, SearchQuery(keywords=["engineer"]), ANYTHING, NOW)
     assert (report.results[0].fetched, report.results[0].skipped) == (1, 1)
     assert report.results[1].kept == 2
@@ -125,7 +142,10 @@ def test_a_bug_in_normalize_skips_the_job_not_the_run() -> None:
 
 def test_a_bug_in_one_adapter_does_not_stop_the_run() -> None:
     http = routed_http({"/v1/boards/d/jobs": httpx.Response(200, json=GREENHOUSE)})
-    sources = [BuggySource(), *build_sources(CompanyBoards(greenhouse={"d": "D"}), http)]
+    sources = [
+        BuggySource(),
+        *build_sources(CompanyBoards(greenhouse={"d": "D"}), http, BOARDS_ONLY),
+    ]
     report = collect(sources, SearchQuery(keywords=["engineer"]), ANYTHING, NOW)
     assert report.results[0].error == "unexpected ZeroDivisionError: oops"
     assert report.results[1].kept == 2
@@ -133,14 +153,14 @@ def test_a_bug_in_one_adapter_does_not_stop_the_run() -> None:
 
 def test_rejections_are_counted_by_reason() -> None:
     http = routed_http({"/v1/boards/d/jobs": httpx.Response(200, json=GREENHOUSE)})
-    sources = build_sources(CompanyBoards(greenhouse={"d": "D"}), http)
+    sources = build_sources(CompanyBoards(greenhouse={"d": "D"}), http, BOARDS_ONLY)
     report = collect(sources, SearchQuery(keywords=["engineer"]), ANYTHING, NOW)
     assert report.rejected == {"keyword not in title": 1}  # "Senior Stock Administrator"
 
 
 def test_jobs_are_sorted_newest_first() -> None:
     http = routed_http({"/v1/boards/d/jobs": httpx.Response(200, json=GREENHOUSE)})
-    sources = build_sources(CompanyBoards(greenhouse={"d": "D"}), http)
+    sources = build_sources(CompanyBoards(greenhouse={"d": "D"}), http, BOARDS_ONLY)
     report = collect(sources, SearchQuery(keywords=["engineer"]), ANYTHING, NOW)
     dates = [job.posted_at for job in report.jobs]
     assert dates == sorted(dates, reverse=True)
@@ -148,7 +168,7 @@ def test_jobs_are_sorted_newest_first() -> None:
 
 def test_progress_callback_gets_every_board() -> None:
     http = routed_http({})
-    sources = build_sources(CompanyBoards(greenhouse={"a": "A", "b": "B"}), http)
+    sources = build_sources(CompanyBoards(greenhouse={"a": "A", "b": "B"}), http, BOARDS_ONLY)
     seen: list[str] = []
     collect(
         sources,

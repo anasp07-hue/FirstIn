@@ -45,6 +45,7 @@ from app.settings import load_env_settings
 from app.sources.base import JobSource, Listing, SearchQuery
 from app.sources.http import PoliteHttp, make_client
 from app.sources.job_type import JOB_TYPES
+from app.sources.keys import SourceKeys
 
 EXIT_OK, EXIT_FAILED = 0, 1
 
@@ -128,11 +129,13 @@ def dry_run(
     now: datetime,
     out: TextIO = sys.stdout,
     settings: SourcesConfig | None = None,
+    keys: SourceKeys | None = None,
 ) -> int:
-    sources = build_sources(companies, http, settings)
+    sources = build_sources(companies, http, settings, keys)
     if not sources:
         print(
-            "No company boards configured; add some to data/companies.yaml or config.yaml.",
+            "No job sources configured; add company boards to data/companies.yaml or "
+            "config.yaml, or enable a search API under sources: in config.yaml.",
             file=out,
         )
         return EXIT_FAILED
@@ -215,6 +218,7 @@ def refresh(
     out: TextIO = sys.stdout,
     config: AppConfig | None = None,
     llm: LLMProvider | None = None,
+    secrets: list[str] | None = None,
 ) -> int:
     """Refresh the dashboard, then score its jobs if `config` is given.
 
@@ -223,7 +227,8 @@ def refresh(
     """
     if not sources:
         print(
-            "No company boards configured; add some to data/companies.yaml or config.yaml.",
+            "No job sources configured; add company boards to data/companies.yaml or "
+            "config.yaml, or enable a search API under sources: in config.yaml.",
             file=out,
         )
         return EXIT_FAILED
@@ -243,6 +248,8 @@ def refresh(
         on_board=lambda outcome: print(f"  done {outcome.result.label}", file=sys.stderr),
         classify=classify,
         similar=similar,
+        secrets=secrets or [],
+        search_overlap_days=config.sources.search_overlap_days if config else 2,
     )
     print(f"Searched job titles for: {', '.join(report.keywords)}", file=out)
     print_refresh_summary(report, out)
@@ -292,21 +299,38 @@ def main(argv: list[str] | None = None) -> int:
         print(error, file=sys.stderr)
         return EXIT_FAILED
     search = _search(config, args.job_type)
+    try:
+        env = load_env_settings()
+    except ConfigError as error:
+        print(error, file=sys.stderr)
+        return EXIT_FAILED
+    keys = SourceKeys.from_settings(env)
     with make_client() as client:
-        sources = build_sources(companies, PoliteHttp(client), config.sources)
+        http = PoliteHttp(client, secrets=keys.secrets())
+        sources = build_sources(companies, http, config.sources, keys)
         if args.dry_run:
             return dry_run(
                 expand_keywords(keywords, groups if args.include_similar else []),
                 companies,
                 search,
-                PoliteHttp(client),
+                http,
                 datetime.now(UTC),
                 settings=config.sources,
+                keys=keys,
             )
         try:
             engine = open_database(config.database_path)
-            llm = build_provider(load_env_settings(), DbCallLog(engine))
-            return refresh(args.dashboard, engine, sources, groups, search, config=config, llm=llm)
+            llm = build_provider(env, DbCallLog(engine))
+            return refresh(
+                args.dashboard,
+                engine,
+                sources,
+                groups,
+                search,
+                config=config,
+                llm=llm,
+                secrets=keys.secrets(),
+            )
         except (DashboardError, ConfigError) as error:
             print(error, file=sys.stderr)
             return EXIT_FAILED
