@@ -1,10 +1,20 @@
 """PoliteHttp against a fake transport: no real network, no real sleeping."""
 
+import json
+import logging
+
 import httpx
 import pytest
 
-from app.sources.base import SourceError
-from app.sources.http import USER_AGENT, PoliteHttp, make_client
+from app.sources.base import BudgetSpent, SourceError
+from app.sources.budget import CallBudget
+from app.sources.http import (
+    HOST_MIN_INTERVAL_S,
+    USER_AGENT,
+    PoliteHttp,
+    make_client,
+    scrub,
+)
 
 URL = "https://api.example.com/jobs"
 
@@ -177,3 +187,147 @@ def test_a_declared_length_over_the_limit_is_refused_before_reading(
     http, _ = make_http([response], FakeTime())
     with pytest.raises(SourceError, match="larger than"):
         http.get_json(URL)
+
+
+# --- Stage 9b: POST, per-host intervals, call budgets, keys kept out of errors ---
+
+SECRET = "s3cr3t/key+v@l"  # has characters that change when percent-encoded
+
+
+def test_post_json_sends_the_body_as_json_and_retries_server_errors() -> None:
+    http, seen = make_http([httpx.Response(503), ok({"jobs": [2]})], FakeTime())
+    assert http.post_json(URL, {"keywords": "intern"}) == {"jobs": [2]}
+    assert [request.method for request in seen] == ["POST", "POST"]
+    assert json.loads(seen[1].content) == {"keywords": "intern"}
+    assert seen[1].headers["Content-Type"] == "application/json"
+
+
+def test_list_params_repeat_the_parameter() -> None:
+    http, seen = make_http([ok()], FakeTime())
+    http.get_json(URL, params={"level": ["Internship", "Entry Level"], "page": "0"})
+    assert seen[0].url.params.get_list("level") == ["Internship", "Entry Level"]
+
+
+def test_a_host_with_its_own_interval_waits_longer() -> None:
+    time = FakeTime()
+    seen: list[httpx.Request] = []
+    client = make_client(httpx.MockTransport(lambda r: seen.append(r) or ok()))
+    http = PoliteHttp(
+        client, host_intervals={"slow.example.com": 2.5}, sleep=time.sleep, clock=time.clock
+    )
+    for url in ("https://slow.example.com/a", "https://slow.example.com/b"):
+        http.get_json(url)
+    http.get_json("https://api.example.com/a")
+    http.get_json("https://api.example.com/b")
+    assert time.sleeps == [2.5, 1.0]
+
+
+def test_adzuna_gets_its_own_interval_by_default() -> None:
+    assert HOST_MIN_INTERVAL_S["api.adzuna.com"] == 2.5
+
+
+def test_every_attempt_spends_from_the_budget() -> None:
+    budget = CallBudget(daily_limit=10)
+    http, seen = make_http([httpx.Response(429), ok()], FakeTime())
+    http.get_json(URL, budget=budget)
+    assert budget.made == 2 == len(seen)
+
+
+def test_a_spent_budget_stops_the_request_before_it_is_sent() -> None:
+    budget = CallBudget(daily_limit=5)
+    budget.start(used_today=5, used_total=5)
+    http, seen = make_http([ok()], FakeTime())
+    with pytest.raises(BudgetSpent, match="daily call budget of 5"):
+        http.get_json(URL, budget=budget)
+    assert seen == []
+
+
+def test_a_budget_running_out_between_retries_stops_the_retries() -> None:
+    budget = CallBudget(daily_limit=1)
+    http, seen = make_http([httpx.Response(503), ok()], FakeTime())
+    with pytest.raises(BudgetSpent):
+        http.get_json(URL, budget=budget)
+    assert len(seen) == 1
+
+
+def test_a_spent_budget_is_not_a_source_error() -> None:
+    # Adapters catch SourceError for one item and carry on; a spent budget must get past them.
+    assert not issubclass(BudgetSpent, SourceError)
+
+
+def _secret_http(responses: list[httpx.Response | Exception]) -> PoliteHttp:
+    queue = list(responses)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        result = queue.pop(0)
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    client = make_client(httpx.MockTransport(handler))
+    return PoliteHttp(client, secrets=[SECRET], sleep=lambda _: None)
+
+
+def _forms(secret: str) -> list[str]:
+    from urllib.parse import quote, quote_plus
+
+    return [secret, quote(secret, safe=""), quote(secret), quote_plus(secret)]
+
+
+@pytest.mark.parametrize(
+    "responses",
+    [
+        [httpx.Response(404)],
+        [httpx.Response(500)] * 3,
+        [httpx.ReadTimeout("timed out")] * 3,
+        [httpx.Response(200, content=b"not json")],
+        [httpx.TooManyRedirects("too many")],
+    ],
+    ids=["404", "500 after retries", "timeout", "invalid json", "redirect loop"],
+)
+def test_keys_never_appear_in_errors(responses: list[httpx.Response | Exception]) -> None:
+    http = _secret_http(responses)
+    url = f"https://jooble.example/api/{quote_path(SECRET)}"
+    with pytest.raises(SourceError) as caught:
+        http.post_json(url, {"keywords": "x"})
+    message = str(caught.value)
+    assert "***" in message
+    assert not any(form in message for form in _forms(SECRET))
+    # No chained httpx error (it would repeat the URL in a logged traceback).
+    error = caught.value
+    assert error.__cause__ is None and (error.__context__ is None or error.__suppress_context__)
+
+
+def test_keys_in_query_params_are_scrubbed() -> None:
+    http = _secret_http([httpx.Response(401)])
+    with pytest.raises(SourceError) as caught:
+        http.get_json("https://api.example.com/search", params={"app_key": SECRET})
+    assert not any(form in str(caught.value) for form in _forms(SECRET))
+
+
+def test_an_invalid_url_is_a_scrubbed_source_error() -> None:
+    http = _secret_http([])
+    with pytest.raises(SourceError) as caught:
+        http.get_json(f"https://exa\x00mple.com/{SECRET}")
+    assert SECRET not in str(caught.value)
+
+
+def test_scrub_replaces_every_form_and_ignores_blank_secrets() -> None:
+    text = " ".join(_forms(SECRET))
+    assert scrub(text, ["", SECRET]) == " ".join(["***"] * 4)
+    assert scrub("nothing here", [""]) == "nothing here"
+
+
+def test_no_request_url_is_logged(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG)
+    http = _secret_http([ok(), httpx.Response(404)])
+    http.get_json("https://api.example.com/search", params={"app_key": SECRET})
+    with pytest.raises(SourceError):
+        http.get_json("https://api.example.com/search", params={"app_key": SECRET})
+    assert not any(form in caplog.text for form in _forms(SECRET))
+
+
+def quote_path(secret: str) -> str:
+    from urllib.parse import quote
+
+    return quote(secret, safe="")

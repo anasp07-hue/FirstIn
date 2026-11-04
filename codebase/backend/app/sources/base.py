@@ -44,6 +44,30 @@ class SourceError(Exception):
     """A source couldn't be fetched (network failure, bad status, unreadable response)."""
 
 
+class SourceSkipped(Exception):  # noqa: N818 (it's an outcome, not a failure)
+    """The source didn't run, on purpose: no API key, nothing configured, or no calls left today.
+
+    Not a SourceError on purpose: adapters catch SourceError for one item's failure and carry on
+    (SmartRecruiters' details do), which would swallow this and keep spending calls. The run log
+    shows it as "not run", not "failed" (BoardResult.not_run_reason).
+    """
+
+
+class BudgetSpent(SourceSkipped):
+    """The source's call budget is used up (app/sources/budget.py)."""
+
+
+class FetchIncomplete(Exception):  # noqa: N818
+    """A search source got some results and then had to stop (budget spent, or a later request
+    failed). Only for sources that aren't full listings: their results are kept, but the search
+    counts as incomplete, so the next refresh covers the same dates again (ADR 0026)."""
+
+    def __init__(self, raws: list["RawJob"], reason: str) -> None:
+        super().__init__(reason)
+        self.raws = raws
+        self.reason = reason
+
+
 def payload_id(payload: dict[str, Any], key: str = "id") -> str:
     """The id field of a raw job, as the string normalize() would store.
 
@@ -61,21 +85,25 @@ class SearchQuery(BaseModel):
     """What the user is searching for.
 
     Company boards have no search API, so their adapters ignore it and the runner filters locally.
-    Search APIs (a later stage) send the keywords to the server.
+    Search APIs send the keywords to the server. The runner filters every source's results either
+    way, so what a server returns never decides on its own what's kept.
     """
 
     keywords: list[str]  # a job matches if its title contains any of them
     # ...unless its title has one of these (search.exclude_keywords). Sources may skip such jobs
     # early (SmartRecruiters does); the filters drop them either way.
     exclude_keywords: list[str] = []
+    # Search APIs only: ask for jobs posted since then (the dashboard's since-date, FR-8b).
+    # None = no date limit. Company boards ignore it: they're full listings.
+    since: AwareDatetime | None = None
 
 
 class RawJob(BaseModel):
     """One job exactly as a source returned it, plus where it came from."""
 
     source: str  # "greenhouse", "lever", "ashby", ...
-    board: str  # the company's board token from config
-    company: str  # display name from config
+    board: str  # the company's board token from config, or a search API's fixed name ("us")
+    company: str  # display name from config; empty for search APIs (normalize() reads the payload)
     payload: dict[str, Any]  # the API's job object, untouched
     fetched_at: AwareDatetime
     # True = seen in the board's full listing, but not fetched in full (SmartRecruiters lists
@@ -90,7 +118,9 @@ class Listing(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     source: str
-    board: str  # the company's board token, e.g. "stripe"; jobs close per (source, board)
+    # The company's board token, e.g. "stripe", or a search API's fixed name; jobs close per
+    # (source, board). It must never change for a given source and id.
+    board: str
     external_id: str  # the source's own id, always a string
     url: str  # the listing's page, where the user applies
     title: str

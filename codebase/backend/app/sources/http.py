@@ -1,7 +1,7 @@
 """`PoliteHttp`: the one way sources make HTTP requests.
 
 Being polite to free public APIs is part of the deal for using them, and it keeps us from being
-blocked. Every request goes through `get_json`, which adds:
+blocked. Every request goes through `get_json` or `post_json`, which add:
 
 - **Timeouts**, so one hung server can't stall the whole run.
 - **Retries with exponential backoff**: temporary failures (timeouts, 429 Too Many Requests,
@@ -9,23 +9,38 @@ blocked. Every request goes through `get_json`, which adds:
   clients don't retry in lockstep. A `Retry-After` header from the server wins. Permanent
   failures (404, 403, ...) fail at once, because retrying can't fix them.
 - **A rate limit** of one request per second per host, so a long company list never hammers
-  one API.
+  one API. Hosts that allow less get their own interval (`HOST_MIN_INTERVAL_S`).
+- **A call budget** (optional, per request): keyed search APIs have small quotas, and every
+  attempt, retries included, counts against them (app/sources/budget.py).
+- **No API keys in errors.** Some APIs take the key in the URL (Jooble puts it in the path), and
+  error messages name the URL. Every known key is replaced with `***` in every error this
+  raises, whatever form it's in (`scrub`). httpx's own request log is turned down for the same
+  reason.
 - **A descriptive User-Agent** naming the project (never the user).
 - **A size limit** on responses, read in chunks and stopped once it's passed, so a broken or
   hostile server can't fill memory or the database.
 """
 
 import json
+import logging
 import math
 import random
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, quote_plus, urlsplit
 
 import httpx
 
 from app.sources.base import SourceError
+from app.sources.budget import CallBudget
+
+log = logging.getLogger(__name__)
+# httpx logs every request's full URL at INFO, and some URLs carry an API key. Keep it quiet even
+# if someone turns on INFO logging for the app.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
+Params = Mapping[str, str | Sequence[str]]  # a list value repeats the parameter (?a=1&a=2)
 
 USER_AGENT = "auto-job/0.1 (personal job-search assistant; low-volume, respects rate limits)"
 TIMEOUT = httpx.Timeout(connect=5.0, read=20.0, write=5.0, pool=5.0)
@@ -34,6 +49,25 @@ MAX_RETRY_AFTER_S = 30.0
 # The largest real board is a few MB (about 900 jobs with descriptions); this leaves lots of room.
 # It counts decompressed bytes, so a small gzip "zip bomb" can't get around it.
 MAX_RESPONSE_BYTES = 50_000_000
+# Hosts whose own rate limit is stricter than one request per second. Adzuna allows 25 calls a
+# minute. These are facts about the APIs, not user settings, so they live here, not in config.
+HOST_MIN_INTERVAL_S = {"api.adzuna.com": 2.5}
+SCRUBBED = "***"
+
+
+def scrub(text: str, secrets: Sequence[str]) -> str:
+    """`text` with every secret replaced by `***`, as typed and as it looks inside a URL.
+
+    This is *redaction* of known values: whatever built the message (our code, httpx, a library
+    error), a key it contains is hidden. It fails closed: a new code path that puts a URL in a
+    message can't leak a key by forgetting a rule.
+    """
+    for secret in secrets:
+        if not secret:
+            continue
+        for form in {secret, quote(secret, safe=""), quote(secret), quote_plus(secret)}:
+            text = text.replace(form, SCRUBBED)
+    return text
 
 
 def make_client(transport: httpx.BaseTransport | None = None) -> httpx.Client:
@@ -52,52 +86,89 @@ class PoliteHttp:
         client: httpx.Client,
         *,
         min_interval_s: float = 1.0,
+        host_intervals: Mapping[str, float] = HOST_MIN_INTERVAL_S,
         max_attempts: int = 3,
+        secrets: Sequence[str] = (),
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         # sleep and clock are parameters so tests can run instantly and check the waits.
         self._client = client
         self._min_interval_s = min_interval_s
+        self._host_intervals = dict(host_intervals)
         self._max_attempts = max_attempts
+        self._secrets = [secret for secret in secrets if secret]
         self._sleep = sleep
         self._clock = clock
         self._last_request_at: dict[str, float] = {}  # host -> clock() of its last request
 
-    def get_json(self, url: str, params: dict[str, str] | None = None) -> Any:
-        """GET `url` and return the parsed JSON body. Raises SourceError when it can't."""
+    def get_json(
+        self, url: str, params: Params | None = None, *, budget: CallBudget | None = None
+    ) -> Any:
+        """GET `url` and return the parsed JSON body. Raises SourceError when it can't, and
+        BudgetSpent (before sending) when `budget` has no calls left."""
+        return self._request("GET", url, params=params, budget=budget)
+
+    def post_json(self, url: str, body: Any, *, budget: CallBudget | None = None) -> Any:
+        """POST `body` as JSON and return the parsed JSON reply. Only for APIs that search with
+        POST (Jooble): it's a read, so retrying it is as safe as retrying a GET."""
+        return self._request("POST", url, json_body=body, budget=budget)
+
+    def _request(
+        self,
+        method: str,
+        url: str,
+        *,
+        params: Params | None = None,
+        json_body: Any = None,
+        budget: CallBudget | None,
+    ) -> Any:
         for attempt in range(1, self._max_attempts + 1):
             is_last = attempt == self._max_attempts
+            if budget is not None:
+                budget.spend()  # every attempt is a call the quota counts, retries included
             self._wait_for_rate_limit(url)
             retry_wait: float | None = None
             try:
-                with self._client.stream("GET", url, params=params) as response:
+                with self._client.stream(method, url, params=params, json=json_body) as response:
                     if response.status_code in RETRY_STATUSES and not is_last:
                         retry_wait = self._retry_after(response) or self._backoff(attempt)
                     elif response.is_error:
-                        raise SourceError(
+                        raise self._error(
                             f"HTTP {response.status_code} {response.reason_phrase} for {url}"
                         )
                     else:
                         body = self._read_capped(response, url)
             except httpx.TransportError as error:  # timeouts, refused connections, DNS, ...
                 if is_last:
-                    raise SourceError(f"{type(error).__name__} for {url}") from error
+                    raise self._error(f"{type(error).__name__} for {url}", error) from None
                 self._sleep(self._backoff(attempt))
                 continue
+            except (httpx.HTTPError, httpx.InvalidURL) as error:  # bad URL, redirect loop, ...
+                raise self._error(f"{type(error).__name__} for {url}", error) from None
 
             if retry_wait is not None:
                 self._sleep(retry_wait)
                 continue
             try:
                 return json.loads(body)
-            except ValueError as error:
-                raise SourceError(f"response from {url} isn't valid JSON") from error
+            except ValueError:
+                raise self._error(f"response from {url} isn't valid JSON") from None
         raise AssertionError("unreachable: the last attempt always returns or raises")
 
-    @staticmethod
-    def _read_capped(response: httpx.Response, url: str) -> bytes:
-        too_big = SourceError(f"response from {url} is larger than {MAX_RESPONSE_BYTES:,} bytes")
+    def _error(self, message: str, cause: Exception | None = None) -> SourceError:
+        """A SourceError whose message has no API key in it (see `scrub`).
+
+        Raised `from None`: the original httpx error repeats the URL, key included, and a
+        logged traceback would show it. Its type name is kept in the message instead.
+        """
+        error = SourceError(scrub(message, self._secrets))
+        if cause is not None:
+            log.debug("%s", scrub(f"{type(cause).__name__}: {cause}", self._secrets))
+        return error
+
+    def _read_capped(self, response: httpx.Response, url: str) -> bytes:
+        too_big = self._error(f"response from {url} is larger than {MAX_RESPONSE_BYTES:,} bytes")
         declared = response.headers.get("Content-Length", "")
         if declared.isdigit() and int(declared) > MAX_RESPONSE_BYTES:
             raise too_big
@@ -114,7 +185,8 @@ class PoliteHttp:
         host = urlsplit(url).netloc
         last = self._last_request_at.get(host)
         if last is not None:
-            remaining = self._min_interval_s - (self._clock() - last)
+            interval = self._host_intervals.get(host, self._min_interval_s)
+            remaining = interval - (self._clock() - last)
             if remaining > 0:
                 self._sleep(remaining)
         self._last_request_at[host] = self._clock()

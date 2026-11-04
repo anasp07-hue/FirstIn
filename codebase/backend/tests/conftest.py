@@ -20,7 +20,15 @@ import app.models  # noqa: F401  (registers every table)
 import app.settings
 from app.db import make_engine
 
-ENV_NAMES = ["LLM_PROVIDER", "OLLAMA_MODEL", "EMBED_MODEL"]
+ENV_NAMES = [
+    "LLM_PROVIDER",
+    "OLLAMA_MODEL",
+    "EMBED_MODEL",
+    "ADZUNA_APP_ID",
+    "ADZUNA_APP_KEY",
+    "JOOBLE_API_KEY",
+    "MUSE_API_KEY",
+]
 
 
 def _refuse(*_: Any, **__: Any) -> Any:
