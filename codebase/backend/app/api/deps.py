@@ -17,6 +17,7 @@ from sqlmodel import Session
 
 from app.config import AppConfig, ConfigError, load_companies, load_keyword_groups
 from app.dashboards.similar import SimilarTitleFinder
+from app.ingest.board_cache import board_cache
 from app.ingest.job_type_llm import JobTypeClassifier
 from app.ingest.refresh import RefreshReport, refresh_dashboard
 from app.ingest.run import build_sources
@@ -103,6 +104,7 @@ def get_refresher(engine: EngineDep, config: ConfigDep, llm: LLMDep) -> Refreshe
                 similar=similar,
                 secrets=keys.secrets(),
                 search_overlap_days=config.sources.search_overlap_days,
+                cache=board_cache(config),
             )
         for helper in (classify, similar):
             if helper.problem:  # the jobs are still saved, with keyword groups and rules only

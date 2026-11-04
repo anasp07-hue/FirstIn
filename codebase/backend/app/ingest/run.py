@@ -72,6 +72,7 @@ class BoardResult:
     # but its since-date doesn't move, so the next refresh searches those dates again.
     incomplete_reason: str | None = None
     since: datetime | None = None  # the since-date sent to a search source (for display)
+    cached_at: datetime | None = None  # read from the session cache; fetched then (for display)
     calls: int = 0  # requests counted against the source's budget (budgeted sources only)
     listings: list[Listing] = field(default_factory=list)  # every job that normalized
     matched: list[Listing] = field(default_factory=list)  # the ones that passed the filters

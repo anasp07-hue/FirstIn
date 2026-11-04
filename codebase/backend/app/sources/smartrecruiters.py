@@ -186,6 +186,12 @@ class SmartRecruitersSource:
             return False
         return True
 
+    def covers(self, raws: list[RawJob], query: SearchQuery) -> bool:
+        """True if no job this query would fetch in full was left listed-only (by another
+        query's keywords or by the cap). A job whose detail request failed isn't listed-only, so
+        it doesn't force a refetch; the next fetch after the cache expires tries it again."""
+        return not any(raw.listed_only and self._worth_fetching(raw.payload, query) for raw in raws)
+
     def external_id(self, raw: RawJob) -> str:
         return payload_id(raw.payload)
 

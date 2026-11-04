@@ -152,7 +152,7 @@ def test_refresh_scores_the_jobs_it_stored(engine: Engine, tmp_path: Path) -> No
 
     resume = tmp_path / "resume.yaml"
     resume.write_text("contact: {name: A B, email: a@b.co}\nskills: {languages: [Python]}\n")
-    config = AppConfig(resume_path=resume)
+    config = AppConfig(resume_path=resume, cache_path=tmp_path / "cache")
     config.scoring.skills_file = SKILLS_FILE
     http = http_for(
         {"/v1/boards/discord/jobs": httpx.Response(200, json=load_fixture("greenhouse.json"))}
@@ -179,7 +179,7 @@ def test_refresh_scores_the_jobs_it_stored(engine: Engine, tmp_path: Path) -> No
 def test_a_missing_resume_skips_scoring_without_failing_the_refresh(
     engine: Engine, tmp_path: Path
 ) -> None:
-    config = AppConfig(resume_path=tmp_path / "missing.yaml")
+    config = AppConfig(resume_path=tmp_path / "missing.yaml", cache_path=tmp_path / "cache")
     config.scoring.skills_file = SKILLS_FILE
     http = http_for(
         {"/v1/boards/discord/jobs": httpx.Response(200, json=load_fixture("greenhouse.json"))}

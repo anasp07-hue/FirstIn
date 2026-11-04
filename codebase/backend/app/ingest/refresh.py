@@ -31,12 +31,12 @@ from sqlalchemy import Engine
 from sqlmodel import Session
 
 from app.config import SearchDefaults
+from app.ingest.board_cache import BoardCache, fetch_or_reuse
 from app.ingest.call_counts import add_calls, calls_ever, calls_on
 from app.ingest.filters import add_terms, expand_keywords
 from app.ingest.run import (
     BoardResult,
     Classify,
-    fetch_raws,
     filter_board,
     process_board,
     read_board,
@@ -109,6 +109,7 @@ def refresh_dashboard(
     similar: SimilarTitles | None = None,
     secrets: Sequence[str] = (),
     search_overlap_days: int = 2,
+    cache: BoardCache | None = None,
 ) -> RefreshReport:
     """Refresh one dashboard: `refresh_dashboards` with one id."""
     reports = refresh_dashboards(
@@ -123,6 +124,7 @@ def refresh_dashboard(
         similar=similar,
         secrets=secrets,
         search_overlap_days=search_overlap_days,
+        cache=cache,
     )
     return reports[dashboard_id]
 
@@ -140,6 +142,7 @@ def refresh_dashboards(
     similar: SimilarTitles | None = None,
     secrets: Sequence[str] = (),
     search_overlap_days: int = 2,
+    cache: BoardCache | None = None,
 ) -> dict[int, RefreshReport]:
     """Refresh every dashboard in `dashboard_ids`, fetching each company board once for all of
     them. Returns each dashboard's report; `on_board(dashboard_id, outcome)` is called after
@@ -152,6 +155,8 @@ def refresh_dashboards(
 
     Search sources get a since-date per dashboard (app/ingest/search_window.py), searched back
     `search_overlap_days` further than the last complete search.
+
+    With `cache`, a company board fetched recently is read from it instead (FR-8b, FR-29).
 
     `secrets` are the API keys in use; they're scrubbed from the run log's text once more before
     it's saved (PoliteHttp already does, but an adapter bug's message might not go through it).
@@ -172,7 +177,9 @@ def refresh_dashboards(
     together = _together([plan.query for plan in plans], search)
     for index, source in boards:
         started_at = clock()
-        board = read_board(source, fetch_raws(source, together))
+        fetched, cached_at = fetch_or_reuse(source, together, cache, started_at)
+        board = read_board(source, fetched)
+        board.cached_at = cached_at
         for plan in plans:
             result = filter_board(board, plan.query.keywords, search, started_at, classify)
             counts = _save(engine, plan.dashboard_id, result, started_at, clock, secrets, search)

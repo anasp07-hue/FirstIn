@@ -13,7 +13,7 @@ job, which merges the listings of the same real job from several sources.
 """
 
 import re
-from typing import Any, Protocol
+from typing import Any, Protocol, runtime_checkable
 from urllib.parse import urlsplit
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, field_validator
@@ -240,4 +240,17 @@ class JobSource(Protocol):
 
     def normalize(self, raw: RawJob) -> Listing:
         """Translate one RawJob into a Listing. Pure: no network, disk, or clock."""
+        ...
+
+
+@runtime_checkable
+class PrefilteredSource(JobSource, Protocol):
+    """A full-listing source whose fetch depends on the query: it lists every job but fetches
+    only some in full (SmartRecruiters fetches details for titles that match, ADR 0025).
+
+    A cached fetch of it (app/ingest/board_cache.py) can be reused only for a query it `covers`.
+    """
+
+    def covers(self, raws: list[RawJob], query: SearchQuery) -> bool:
+        """True if `raws` already have in full every job `query` would fetch in full."""
         ...

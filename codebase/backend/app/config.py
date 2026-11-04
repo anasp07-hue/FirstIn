@@ -258,6 +258,9 @@ class SourcesConfig(BaseModel):
     # Search APIs ask for jobs posted since their last complete search, minus this many days,
     # for listings they indexed late (FR-8b).
     search_overlap_days: int = Field(default=2, ge=0, le=30)
+    # A company board fetched less than this many minutes ago is read from the session cache
+    # (data/cache) instead of fetched again (FR-8b, FR-29). 0 = always fetch.
+    board_reuse_minutes: int = Field(default=60, ge=0, le=1440)
     adzuna: AdzunaConfig = AdzunaConfig()
     jooble: JoobleConfig = JoobleConfig()
     muse: MuseConfig = MuseConfig()
@@ -285,6 +288,9 @@ class AppConfig(BaseModel):
     labels_path: Path = Path("data/private/labels.yaml")
     # Tailored resume files (Stage 8e), one folder per job. Gitignored: your resume is in them.
     generated_path: Path = Path("generated")
+    # This session's raw job data from company boards (FR-29), gzip-compressed. Gitignored; safe to
+    # delete at any time (the next refresh fetches again).
+    cache_path: Path = Path("data/cache")
 
     _check_groups = field_validator("keyword_groups")(_check_keyword_groups)
 
@@ -332,6 +338,7 @@ def load_config(root: Path = REPO_ROOT) -> AppConfig:
     config.database_path = _resolve(config.database_path, root)
     config.labels_path = _resolve(config.labels_path, root)
     config.generated_path = _resolve(config.generated_path, root)
+    config.cache_path = _resolve(config.cache_path, root)
     if config.companies_file is not None:
         config.companies_file = _resolve(config.companies_file, root)
     if config.keyword_groups_file is not None:

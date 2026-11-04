@@ -33,6 +33,7 @@ from app.dashboards.keywords import add_similar_flags, parse_keywords
 from app.dashboards.service import DashboardError, get_dashboard
 from app.dashboards.similar import SimilarTitleFinder
 from app.db import open_database
+from app.ingest.board_cache import board_cache
 from app.ingest.filters import expand_keywords
 from app.ingest.job_type_llm import JobTypeClassifier
 from app.ingest.refresh import BoardOutcome, RefreshReport, refresh_dashboard
@@ -252,6 +253,7 @@ def refresh(
         similar=similar,
         secrets=secrets or [],
         search_overlap_days=config.sources.search_overlap_days if config else 2,
+        cache=board_cache(config) if config else None,
     )
     print(f"Searched job titles for: {', '.join(report.keywords)}", file=out)
     print_refresh_summary(report, out)
