@@ -53,7 +53,16 @@ def link_rank(source: str) -> int:
 
 
 class SourceError(Exception):
-    """A source couldn't be fetched (network failure, bad status, unreadable response)."""
+    """A source couldn't be fetched (network failure, bad status, unreadable response).
+
+    `transient` is True when the host itself looked unwell (timeouts, refused connections, 429 or
+    5xx after every retry), as opposed to a problem with this one board (404, bad JSON). The
+    refresh stops asking a host after many transient failures in a row (app/ingest/fetch_pass.py).
+    """
+
+    def __init__(self, message: str, *, transient: bool = False) -> None:
+        super().__init__(message)
+        self.transient = transient
 
 
 class SourceSkipped(Exception):  # noqa: N818 (it's an outcome, not a failure)

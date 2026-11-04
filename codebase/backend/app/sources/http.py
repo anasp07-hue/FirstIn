@@ -9,7 +9,9 @@ blocked. Every request goes through `get_json` or `post_json`, which add:
   clients don't retry in lockstep. A `Retry-After` header from the server wins. Permanent
   failures (404, 403, ...) fail at once, because retrying can't fix them.
 - **A rate limit** of one request per second per host, so a long company list never hammers
-  one API. Hosts that allow less get their own interval (`HOST_MIN_INTERVAL_S`).
+  one API. Hosts that allow less get their own interval (`HOST_MIN_INTERVAL_S`). It holds across
+  threads (the refresh fetches several hosts at once, app/ingest/fetch_pass.py): each request
+  books its host's next free slot under a lock, then waits for it outside the lock (`_reserve`).
 - **A call budget** (optional, per request): keyed search APIs have small quotas, and every
   attempt, retries included, counts against them (app/sources/budget.py).
 - **No API keys in errors.** Some APIs take the key in the URL (Jooble puts it in the path), and
@@ -25,6 +27,7 @@ import json
 import logging
 import math
 import random
+import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
@@ -100,7 +103,11 @@ class PoliteHttp:
         self._secrets = [secret for secret in secrets if secret]
         self._sleep = sleep
         self._clock = clock
-        self._last_request_at: dict[str, float] = {}  # host -> clock() of its last request
+        # host -> clock() when its latest booked request may start (in the past or the future)
+        self._last_request_at: dict[str, float] = {}
+        # Guards _last_request_at. Held only to book a slot, never while sleeping or sending, so
+        # threads on other hosts never wait for each other. httpx.Client is thread-safe itself.
+        self._lock = threading.Lock()
 
     def get_json(
         self, url: str, params: Params | None = None, *, budget: CallBudget | None = None
@@ -135,13 +142,16 @@ class PoliteHttp:
                         retry_wait = self._retry_after(response) or self._backoff(attempt)
                     elif response.is_error:
                         raise self._error(
-                            f"HTTP {response.status_code} {response.reason_phrase} for {url}"
+                            f"HTTP {response.status_code} {response.reason_phrase} for {url}",
+                            transient=response.status_code in RETRY_STATUSES,
                         )
                     else:
                         body = self._read_capped(response, url)
             except httpx.TransportError as error:  # timeouts, refused connections, DNS, ...
                 if is_last:
-                    raise self._error(f"{type(error).__name__} for {url}", error) from None
+                    raise self._error(
+                        f"{type(error).__name__} for {url}", error, transient=True
+                    ) from None
                 self._sleep(self._backoff(attempt))
                 continue
             except (httpx.HTTPError, httpx.InvalidURL) as error:  # bad URL, redirect loop, ...
@@ -156,13 +166,15 @@ class PoliteHttp:
                 raise self._error(f"response from {url} isn't valid JSON") from None
         raise AssertionError("unreachable: the last attempt always returns or raises")
 
-    def _error(self, message: str, cause: Exception | None = None) -> SourceError:
+    def _error(
+        self, message: str, cause: Exception | None = None, *, transient: bool = False
+    ) -> SourceError:
         """A SourceError whose message has no API key in it (see `scrub`).
 
         Raised `from None`: the original httpx error repeats the URL, key included, and a
         logged traceback would show it. Its type name is kept in the message instead.
         """
-        error = SourceError(scrub(message, self._secrets))
+        error = SourceError(scrub(message, self._secrets), transient=transient)
         if cause is not None:
             log.debug("%s", scrub(f"{type(cause).__name__}: {cause}", self._secrets))
         return error
@@ -182,14 +194,24 @@ class PoliteHttp:
         return b"".join(chunks)
 
     def _wait_for_rate_limit(self, url: str) -> None:
-        host = urlsplit(url).netloc
-        last = self._last_request_at.get(host)
-        if last is not None:
+        wait = self._reserve(urlsplit(url).netloc)
+        if wait > 0:
+            self._sleep(wait)
+
+    def _reserve(self, host: str) -> float:
+        """Book `host`'s next request slot and return how long to wait for it.
+
+        The slot is one interval after the last booked one (or now, if that's later). Booking
+        happens under the lock, so two threads can't both read the same "last request" and send
+        at once; the wait happens outside it, in the caller.
+        """
+        with self._lock:
+            now = self._clock()
             interval = self._host_intervals.get(host, self._min_interval_s)
-            remaining = interval - (self._clock() - last)
-            if remaining > 0:
-                self._sleep(remaining)
-        self._last_request_at[host] = self._clock()
+            last = self._last_request_at.get(host)
+            start = now if last is None else max(now, last + interval)
+            self._last_request_at[host] = start
+            return start - now
 
     @staticmethod
     def _backoff(attempt: int) -> float:

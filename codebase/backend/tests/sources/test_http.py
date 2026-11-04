@@ -2,6 +2,7 @@
 
 import json
 import logging
+import threading
 
 import httpx
 import pytest
@@ -331,3 +332,55 @@ def quote_path(secret: str) -> str:
     from urllib.parse import quote
 
     return quote(secret, safe="")
+
+
+# --- Stage 9a2: thread-safe rate limit, transient errors ---
+
+
+def test_slots_are_booked_one_interval_apart() -> None:
+    time = FakeTime()
+    http, _ = make_http([], time)
+    # The clock doesn't move: three requests at once wait 0, 1 and 2 s.
+    assert [http._reserve("api.example.com") for _ in range(3)] == [0.0, 1.0, 2.0]
+    assert http._reserve("other.example.com") == 0.0
+
+
+def test_threads_never_get_the_same_slot() -> None:
+    """Without the lock, two threads could read the same last slot and send at once."""
+    http, _ = make_http([], FakeTime())  # a fixed clock: every wait is slot number x 1 s
+    waits: list[float] = []
+    waits_lock = threading.Lock()
+    start = threading.Barrier(8)
+
+    def book() -> None:
+        start.wait()
+        for _ in range(50):
+            wait = http._reserve("api.example.com")
+            with waits_lock:
+                waits.append(wait)
+
+    threads = [threading.Thread(target=book) for _ in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert sorted(waits) == [float(n) for n in range(400)]
+
+
+@pytest.mark.parametrize(
+    ("responses", "transient"),
+    [
+        ([httpx.Response(503)] * 3, True),
+        ([httpx.Response(429)] * 3, True),
+        ([httpx.ConnectError("refused")] * 3, True),
+        ([httpx.Response(404)], False),
+        ([httpx.Response(200, text="not json")], False),
+    ],
+)
+def test_errors_say_whether_the_host_looked_unwell(
+    responses: list[httpx.Response | Exception], transient: bool
+) -> None:
+    http, _ = make_http(responses, FakeTime())
+    with pytest.raises(SourceError) as caught:
+        http.get_json(URL)
+    assert caught.value.transient is transient
