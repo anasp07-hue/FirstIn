@@ -142,3 +142,36 @@ def test_a_search_api_job_also_on_a_company_board_is_one_job(engine: Engine) -> 
     assert [(b.counts.new, b.counts.updated) for b in second.boards] == [(0, 0), (0, 0)]
     (job,) = [job for job in jobs(engine) if job.id in merged]
     assert job.description.startswith("The full description.")
+
+
+# --- Stage 9c: a remote feed's re-post merges into the company's own job -----------------------
+
+
+def test_a_remote_ok_job_also_on_the_company_board_is_one_job_owned_by_the_board(
+    engine: Engine,
+) -> None:
+    from app.config import RemoteOKConfig
+    from app.sources.remoteok import RemoteOKSource
+
+    def feed() -> RemoteOKSource:
+        http, _ = fake_http(httpx.Response(200, json=load_fixture("remoteok.json")))
+        return RemoteOKSource(http, RemoteOKConfig())
+
+    board = FakeSource(
+        "greenhouse", "sodalis", "Sodalis, Inc.",
+        [posting("gh-1", "Software Engineer Infrastructure", location="Palo Alto",
+                 description="The company's own description. " * 10)],
+    )  # fmt: skip
+    dashboard = make_dashboard(engine, "Infra", "software engineer infrastructure")
+
+    # Boards and feeds are fetched in parallel, so either can arrive first; the owner is the
+    # best-ranked link (LINK_RANK) either way.
+    for order in ([feed(), board], [board, feed()]):
+        refresh(engine, dashboard, order)
+    assert counts(engine) == {"job": 1, "job_source_link": 2, "dashboard_job": 1}
+    (job,) = jobs(engine)
+    assert job.description.startswith("The company's own description.")
+    assert {link.split(":")[0] for link in links(engine)} == {"greenhouse", "remoteok"}
+
+    again = refresh(engine, dashboard, [board, feed()])
+    assert [(b.counts.new, b.counts.updated) for b in again.boards] == [(0, 0), (0, 0)]
