@@ -283,3 +283,131 @@ def test_calls_are_counted_by_utc_day(engine: Engine) -> None:
     refresh(engine, dashboard, [source], now=late)
     with Session(engine) as session:
         assert calls_on(session, "adzuna", date(2026, 11, 3)) == 1
+
+
+# --- which link owns a job's details (snippets vs full descriptions) -------------------------
+
+FULL = "The full description from the company's own board. " * 10
+SNIPPET = "A 500-character snippet..."
+
+
+def board_job(**fields: Any) -> FakeSource:
+    return FakeSource("greenhouse", "acme", "Acme", [posting("g1", description=FULL, **fields)])
+
+
+def search_job(name: str = "adzuna", description: str = SNIPPET, **fields: Any) -> FakeSearch:
+    return FakeSearch([posting(f"{name}1", description=description, **fields)], name=name)
+
+
+def only_job(engine: Engine) -> Any:
+    from app.models import Job
+
+    with Session(engine) as session:
+        (job,) = session.exec(select(Job)).all()
+        return job
+
+
+def updated(report: RefreshReport) -> list[int]:
+    return [board.counts.updated for board in report.boards]
+
+
+def test_a_snippet_never_replaces_a_boards_description(engine: Engine) -> None:
+    dashboard = make_dashboard(engine, "Data", "data engineer")
+    refresh(engine, dashboard, [board_job()])
+    report = refresh(engine, dashboard, [board_job(), search_job(salary_min=90_000)])
+    job = only_job(engine)
+    assert job.description == FULL
+    assert job.salary_min == 90_000  # a snippet source may still fill what's missing
+    assert updated(report) == [0, 1]
+    assert updated(refresh(engine, dashboard, [board_job(), search_job(salary_min=90_000)])) == [
+        0,
+        0,
+    ]
+
+
+def test_a_board_arriving_later_takes_over_from_a_snippet(engine: Engine) -> None:
+    dashboard = make_dashboard(engine, "Data", "data engineer")
+    refresh(engine, dashboard, [search_job()])
+    assert only_job(engine).description == SNIPPET
+
+    report = refresh(engine, dashboard, [search_job(), board_job()])
+    assert only_job(engine).description == FULL
+    assert updated(report) == [0, 1]
+    assert updated(refresh(engine, dashboard, [search_job(), board_job()])) == [0, 0]
+
+
+def test_both_in_one_refresh_with_the_snippet_first(engine: Engine) -> None:
+    dashboard = make_dashboard(engine, "Data", "data engineer")
+    refresh(engine, dashboard, [search_job(), board_job()])
+    assert only_job(engine).description == FULL
+    assert updated(refresh(engine, dashboard, [search_job(), board_job()])) == [0, 0]
+
+
+def test_a_closed_board_link_still_outranks_an_open_snippet(engine: Engine) -> None:
+    dashboard = make_dashboard(engine, "Data", "data engineer")
+    refresh(engine, dashboard, [board_job(), search_job()])
+    closing = FakeSource("greenhouse", "acme", "Acme", [posting("other", "Designer")])
+    refresh(engine, dashboard, [closing, search_job(description="A changed snippet")])
+    job = only_job(engine)
+    assert job.description == FULL and job.closed_at is None  # the Adzuna link is still open
+
+
+def test_a_snippet_only_job_follows_its_own_snippet(engine: Engine) -> None:
+    dashboard = make_dashboard(engine, "Data", "data engineer")
+    refresh(engine, dashboard, [search_job()])
+    report = refresh(engine, dashboard, [search_job(description="A changed snippet")])
+    assert only_job(engine).description == "A changed snippet" and updated(report) == [1]
+    assert updated(refresh(engine, dashboard, [search_job(description="A changed snippet")])) == [0]
+
+
+def test_the_muses_full_text_outranks_a_snippet(engine: Engine) -> None:
+    dashboard = make_dashboard(engine, "Data", "data engineer")
+    muse = search_job("muse", description=FULL)
+    refresh(engine, dashboard, [search_job(), muse])
+    assert only_job(engine).description == FULL
+    assert updated(refresh(engine, dashboard, [search_job(), muse])) == [0, 0]
+
+
+@pytest.mark.parametrize(
+    ("rank", "existing", "owns"),
+    [
+        (0, [], True),  # no links yet
+        (0, [(2, False)], True),  # a board after a snippet
+        (2, [(0, False)], False),  # a snippet after a board
+        (2, [(0, True)], False),  # ...even a closed board
+        (0, [(0, False)], False),  # a tie goes to the link that came first
+        (0, [(0, True)], True),  # an open board beats a closed one
+        (1, [(2, False), (2, True)], True),
+    ],
+)
+def test_owns_on_arrival(rank: int, existing: list[tuple[int, bool]], owns: bool) -> None:
+    from app.ingest.store import owns_on_arrival
+
+    assert owns_on_arrival(rank, existing) is owns
+
+
+def test_the_dashboard_links_to_the_best_open_listing() -> None:
+    from app.api.job_queries import primary_url
+    from app.models import JobSourceLink
+
+    def link(id_: int, source: str, closed: bool = False) -> JobSourceLink:
+        return JobSourceLink(
+            id=id_,
+            job_id=1,
+            source=source,
+            board="b",
+            external_id=str(id_),
+            url=f"https://{source}.example/{id_}",
+            first_seen_at=NOW,
+            last_seen_at=NOW,
+            closed_at=NOW if closed else None,
+        )
+
+    assert primary_url([link(1, "adzuna"), link(2, "greenhouse")]) == "https://greenhouse.example/2"
+    assert primary_url([link(1, "greenhouse", closed=True), link(2, "adzuna")]) == (
+        "https://adzuna.example/2"
+    )
+    assert primary_url([link(1, "jooble", True), link(2, "lever", True)]) == (
+        "https://lever.example/2"
+    )
+    assert primary_url([]) is None

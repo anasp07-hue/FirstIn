@@ -40,6 +40,18 @@ MAX_DESCRIPTION_CHARS = 50_000  # far longer than any real job description
 MAX_SALARY = 10_000_000
 
 
+# Which source's copy of a job is trusted for its details, lowest first (ADR 0026). Company boards
+# and feeds (rank 0, the default) have the full text; The Muse too, but it's a re-post; Adzuna and
+# Jooble send only a ~500-character snippet. A job's details follow its best-ranked link (see
+# app/ingest/store.py), and the dashboard links to it, so a snippet never replaces a full
+# description and the user lands on the company's own page when there is one.
+LINK_RANK = {"muse": 1, "adzuna": 2, "jooble": 2}
+
+
+def link_rank(source: str) -> int:
+    return LINK_RANK.get(source, 0)
+
+
 class SourceError(Exception):
     """A source couldn't be fetched (network failure, bad status, unreadable response)."""
 

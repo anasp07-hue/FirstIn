@@ -10,10 +10,12 @@ same listing finds every job already stored and reports new=0, updated=0. The ru
    real job from another board) and attach to it; otherwise store a new job. If that job was
    closed, this is a repost: it reopens, and takes the repost's details and posting date.
 
-A job listed on several sources has one *owner*: its earliest link that is still open. Only the
-owner's listing overwrites the job's details; the others only fill in what's missing. Without
-this, two sources that word a job differently ("Remote (US)" vs "US Remote") would overwrite
-each other on every refresh, and `updated` would never reach 0.
+A job listed on several sources has one *owner*: its best-ranked link (company boards before
+search APIs, `LINK_RANK`), open before closed, earliest first. Only the owner's listing
+overwrites the job's details; the others only fill in what's missing. Without this, two sources
+that word a job differently ("Remote (US)" vs "US Remote") would overwrite each other on every
+refresh, and `updated` would never reach 0; and Adzuna's 500-character snippet would replace a
+company board's full description.
 3. Every matching job is added to the dashboard, once (the (dashboard, job) pair is unique).
 4. Close links missing from a trustworthy full listing, and reopen ones that came back
    (app/ingest/closing.py). A job closes only when all its links have.
@@ -35,7 +37,7 @@ from app.ingest.closing import can_close, job_closed_at, plan_board
 from app.ingest.dedupe import canonical_key
 from app.ingest.run import BoardResult
 from app.models import DashboardJob, Job, JobSourceLink
-from app.sources.base import Listing
+from app.sources.base import Listing, link_rank
 
 log = logging.getLogger(__name__)
 
@@ -127,12 +129,33 @@ def job_for_new_listing(
         if listing.posted_at is not None and listing.posted_at != job.posted_at:
             updates["posted_at"] = listing.posted_at
     else:
-        # The job is open on another source, which owns its details.
-        updates = changed_fields(job, listing, owner=False)
+        # The job is open on another source, which owns its details, unless this listing
+        # outranks every link it has (a company board arriving after a search API's snippet).
+        existing = session.exec(
+            select(JobSourceLink.source, JobSourceLink.closed_at).where(
+                JobSourceLink.job_id == job.id
+            )
+        ).all()
+        owner = owns_on_arrival(
+            link_rank(listing.source),
+            [(link_rank(source), closed_at is not None) for source, closed_at in existing],
+        )
+        updates = changed_fields(job, listing, owner=owner)
     if updates:
         _apply(job, updates)
         counts.updated += 1
     return job
+
+
+def owns_on_arrival(rank: int, existing: list[tuple[int, bool]]) -> bool:
+    """True if a new open link of `rank` becomes its job's owner: it outranks every link the job
+    already has, given as (rank, closed). Ties go to the existing link, which came first."""
+    return all((rank, False) < link for link in existing)
+
+
+def link_order(link: JobSourceLink) -> tuple[int, bool, int]:
+    """Best link first: by rank, open before closed, then the earliest."""
+    return (link_rank(link.source), link.closed_at is not None, link.id or 0)
 
 
 def add_to_dashboard(session: Session, dashboard_id: int, job_id: int, now: datetime) -> bool:
@@ -242,17 +265,11 @@ def _stored_under_another_board(session: Session, listing: Listing) -> bool:
 
 
 def _content_owners(session: Session, job_ids: set[int]) -> dict[int, int | None]:
-    """job id -> id of the link that owns its details: the earliest link still open, or the
-    earliest link if all are closed."""
+    """job id -> id of the link that owns its details: its best link by `link_order`."""
     owners: dict[int, JobSourceLink] = {}
-    links = session.exec(
-        select(JobSourceLink)
-        .where(col(JobSourceLink.job_id).in_(job_ids))
-        .order_by(col(JobSourceLink.id))
-    )
-    for link in links:
+    for link in session.exec(select(JobSourceLink).where(col(JobSourceLink.job_id).in_(job_ids))):
         current = owners.get(link.job_id)
-        if current is None or (current.closed_at is not None and link.closed_at is None):
+        if current is None or link_order(link) < link_order(current):
             owners[link.job_id] = link
     return {job_id: link.id for job_id, link in owners.items()}
 
