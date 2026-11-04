@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { AdzunaCredit } from "@/components/adzuna-credit";
 import { PriorityBadge } from "@/components/badges";
 import { NotesEditor } from "@/components/notes-editor";
 import { OpenListing } from "@/components/open-listing";
 import { RescoreButton } from "@/components/rescore-button";
+import { SourceCredit } from "@/components/source-credit";
 import { ScoreBreakdown } from "@/components/score-breakdown";
 import { ApiErrorPanel, InlineApiError } from "@/components/states";
 import { StatusSelect } from "@/components/status-select";
@@ -165,7 +165,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
                     {l.closed && <span className="text-muted"> (closed)</span>}
                   </span>
                   <span className="flex shrink-0 items-center gap-3">
-                    {l.source === "adzuna" && <AdzunaCredit />}
+                    <SourceCredit source={l.source} />
                     <OpenListing url={l.url} label={`${label} on ${l.source}`} />
                   </span>
                 </li>

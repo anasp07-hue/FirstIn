@@ -1,9 +1,9 @@
 import Link from "next/link";
 import type { JobSummary } from "@/lib/api/types";
 import { employmentLabel } from "@/lib/format";
-import { AdzunaCredit, hasAdzuna } from "./adzuna-credit";
 import { PriorityBadge, ScoreBadge } from "./badges";
 import { OpenListing } from "./open-listing";
+import { SourceCredits } from "./source-credit";
 import { StatusSelect } from "./status-select";
 import { TimeLabel } from "./time-label";
 
@@ -67,7 +67,7 @@ export function JobRow({ job, backTo }: { job: JobSummary; backTo: string }) {
         <PriorityBadge priority={job.priority} />
         <StatusSelect jobId={job.id} initial={job.status} label={label} />
         <OpenListing url={job.url} label={label} />
-        {hasAdzuna(job.sources) && <AdzunaCredit />}
+        <SourceCredits sources={job.sources} />
       </div>
     </li>
   );
