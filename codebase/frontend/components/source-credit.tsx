@@ -17,8 +17,8 @@ const CREDITS: Record<string, { label: string; href: string; site: string; minWi
 };
 
 export function SourceCredit({ source }: { source: string }) {
+  if (!Object.hasOwn(CREDITS, source)) return null;
   const credit = CREDITS[source];
-  if (!credit) return null;
   return (
     <a
       href={credit.href}
@@ -37,7 +37,7 @@ export function SourceCredits({ sources }: { sources: string[] }) {
   return (
     <>
       {sources
-        .filter((source) => source in CREDITS)
+        .filter((source) => Object.hasOwn(CREDITS, source))
         .map((source) => (
           <SourceCredit key={source} source={source} />
         ))}

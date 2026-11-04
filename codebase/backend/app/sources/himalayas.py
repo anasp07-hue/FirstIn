@@ -38,12 +38,13 @@ from app.sources.base import (
 from app.sources.http import PoliteHttp
 from app.sources.job_type import classify_job_type
 from app.sources.search import dedupe_key, stop_partway
-from app.sources.text import html_to_text
+from app.sources.text import html_to_text, join_locations
 
 log = logging.getLogger(__name__)
 
 API_URL = "https://himalayas.app/jobs/api/search"
 PAGE_SIZE = 20
+MIN_YEARLY_SALARY = 10_000  # below this, an unlabelled salary is hourly or monthly
 ID_FIELD = "guid"
 # search.job_types -> Himalayas' employment_type. Sent only for a search of exactly one type.
 EMPLOYMENT_TYPES = {
@@ -130,7 +131,12 @@ class HimalayasSource:
 
     def normalize(self, raw: RawJob) -> Listing:
         job = _HimalayasJob.model_validate(raw.payload)
-        annual = job.salaryPeriod in (None, "annual") and job.currency is not None
+        # No period means annual (the API's default), but an unlabelled 150 isn't a yearly salary.
+        annual = (
+            job.salaryPeriod in (None, "annual")
+            and job.currency is not None
+            and (job.minSalary or job.maxSalary or 0) >= MIN_YEARLY_SALARY
+        )
         return Listing(
             source=self.name,
             board=self.board,
@@ -138,7 +144,7 @@ class HimalayasSource:
             url=job.applicationLink,
             title=job.title.strip(),
             company=job.companyName.strip(),
-            location=" / ".join(job.locationRestrictions) or None,
+            location=join_locations(*job.locationRestrictions),
             remote=True,
             employment_type=classify_job_type(job.title, job.employmentType),
             salary_min=_whole(job.minSalary) if annual else None,

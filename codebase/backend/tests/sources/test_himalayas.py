@@ -153,3 +153,17 @@ def test_the_key_is_read_from_env_settings_and_scrubbed() -> None:
     keys = SourceKeys.from_settings(settings)
     assert keys.himalayas_api_key == KEY and KEY in keys.secrets()
     assert KEY not in repr(keys)
+
+
+def test_a_small_salary_without_a_period_is_not_taken_as_yearly() -> None:
+    himalayas, _ = source()
+    raw = himalayas.fetch(INTERNS)[0]
+    payload = {
+        **raw.payload,
+        "minSalary": 150,
+        "maxSalary": 300,
+        "salaryPeriod": None,
+        "currency": "USD",
+    }
+    job = himalayas.normalize(raw.model_copy(update={"payload": payload}))
+    assert (job.salary_min, job.salary_currency) == (None, None)

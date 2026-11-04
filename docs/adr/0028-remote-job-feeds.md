@@ -64,5 +64,8 @@ responses differ from what FR-4 assumed:
 - Feed jobs are all remote. Their locations are country lists or free text, so they reach a US search
   through `remote: include` rather than the location filter, which doesn't recognise "United States"
   (see the polish item on US states).
+- Expired Himalayas jobs are dropped from each fetch, but `expiryDate` isn't stored: a stored job closes by age
+  (`max_age_days`, 30 by default, earlier than its ~60-day expiry). With no age limit, an expired job would stay
+  open (polish list).
 - Remotive or Arbeitnow can be added later with the same adapter patterns: a not-full-listing feed in the
   board pass, or a search source.

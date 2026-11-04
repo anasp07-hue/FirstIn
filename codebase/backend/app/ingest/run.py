@@ -150,8 +150,8 @@ def build_sources(
         ),
         MuseSource(http, settings.muse, keys.muse_api_key),
         HimalayasSource(http, settings.himalayas, keys.himalayas_api_key),
+        RemoteOKSource(http, settings.remoteok),
     ]
-    sources += [RemoteOKSource(http, settings.remoteok)]
     return sources
 
 

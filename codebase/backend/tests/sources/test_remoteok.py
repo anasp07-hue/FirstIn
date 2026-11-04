@@ -60,6 +60,7 @@ def test_text_read_with_the_wrong_encoding_is_repaired() -> None:
         ("München", "München"),  # correct text is left alone
         ("naïve café", "naïve café"),
         ("Ã alone", "Ã alone"),  # looks wrong but doesn't round-trip: left alone
+        ("Weâ\x80\x99re hiring â\x80\x93 now", "We’re hiring – now"),  # the Latin-1 form
     ],
 )
 def test_repairing_mojibake(text: str, expected: str) -> None:
@@ -116,3 +117,11 @@ def test_a_stored_job_closes_once_it_is_older_than_max_age(engine: Engine) -> No
     second = refresh_dashboard(engine, dashboard, [source()], [], month, clock=lambda: later)
     assert second.boards[0].counts.closed == 1
     assert jobs(engine)[0].closed_at == later
+
+
+def test_a_salary_with_only_a_maximum_keeps_it() -> None:
+    payload = {**FIXTURE[2], "salary_min": 0, "salary_max": 150000}
+    job = RemoteOKSource(None, RemoteOKConfig()).normalize(  # type: ignore[arg-type]
+        source().fetch(SearchQuery(keywords=[]))[0].model_copy(update={"payload": payload})
+    )
+    assert (job.salary_min, job.salary_max, job.salary_currency) == (None, 150000, "USD")

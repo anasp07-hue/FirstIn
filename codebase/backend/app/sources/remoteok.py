@@ -17,6 +17,7 @@ a job missing from it hasn't closed. Its jobs close by age instead, like search-
 - No job type field: the title decides it.
 """
 
+import re
 from datetime import UTC, datetime
 
 from pydantic import BaseModel
@@ -29,7 +30,9 @@ from app.sources.text import html_to_text
 
 API_URL = "https://remoteok.com/api"
 MIN_YEARLY_SALARY = 10_000  # below this, a salary is monthly or hourly, so it's dropped
-MOJIBAKE_SIGNS = ("Ã", "â€", "Â")
+# Signs of UTF-8 read as Latin-1/Windows-1252: "Ã" and "Â" start most accented letters; "â" plus
+# "€" (Windows-1252) or a C1 control character (Latin-1) starts curly quotes and dashes.
+MOJIBAKE = re.compile("[ÃÂ]|â[€\x80-\x9f]")
 
 
 class _RemoteOKJob(BaseModel):
@@ -47,7 +50,7 @@ class _RemoteOKJob(BaseModel):
 def _repaired(text: str) -> str:
     """Text that was UTF-8 bytes read as Latin-1/Windows-1252, read again correctly. Left alone
     when it doesn't look like that or doesn't round-trip, so correct text is never damaged."""
-    if not any(sign in text for sign in MOJIBAKE_SIGNS):
+    if not MOJIBAKE.search(text):
         return text
     for encoding in ("cp1252", "latin-1"):
         try:
@@ -88,7 +91,9 @@ class RemoteOKSource:
     def normalize(self, raw: RawJob) -> Listing:
         job = _RemoteOKJob.model_validate(raw.payload)
         title = _repaired(job.position).strip()
-        yearly = job.salary_min >= MIN_YEARLY_SALARY
+        low, high = _yearly(job.salary_min), _yearly(job.salary_max)
+        if low is not None and high is not None and high < low:
+            high = None
         return Listing(
             source=self.name,
             board=self.board,
@@ -99,9 +104,14 @@ class RemoteOKSource:
             location=_repaired(job.location).strip() or None,
             remote=True,
             employment_type=classify_job_type(title, None),
-            salary_min=job.salary_min if yearly else None,
-            salary_max=job.salary_max if yearly and job.salary_max >= job.salary_min else None,
-            salary_currency="USD" if yearly else None,
+            salary_min=low,
+            salary_max=high,
+            salary_currency="USD" if low is not None or high is not None else None,
             description=html_to_text(_repaired(job.description)),
             posted_at=datetime.fromtimestamp(job.epoch, UTC),
         )
+
+
+def _yearly(amount: int) -> int | None:
+    """A salary bound that looks yearly; None for 0 ("not given") and monthly or hourly sums."""
+    return amount if amount >= MIN_YEARLY_SALARY else None
