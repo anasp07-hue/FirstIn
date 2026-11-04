@@ -1,8 +1,11 @@
 """Refresh one dashboard: search every source for its keywords and save what matches (FR-5a).
 
     for each board:
+        search sources only:            since-date and call budget read from the database
         fetch + normalize + filter      (app/ingest/run.py; no database open)
-        one transaction:                save_board + a SourceRun row, committed together
+        budgeted sources only:          the calls made, committed on their own
+        one transaction:                save_board + a SourceRun row (+ a search source's new
+                                        since-date, if its search was complete), committed together
 
 The network call happens outside the transaction. SQLite allows one writer at a time, so a
 transaction held open during a slow fetch would block everything else that wants to write.
@@ -22,6 +25,12 @@ from app.config import SearchDefaults
 from app.ingest.call_counts import add_calls, calls_ever, calls_on
 from app.ingest.filters import add_terms, expand_keywords
 from app.ingest.run import BoardResult, Classify, process_board
+from app.ingest.search_window import (
+    advance_watermark,
+    load_watermark,
+    search_fingerprint,
+    since_for,
+)
 from app.ingest.store import BoardCounts, save_board
 from app.models import Dashboard, SourceRun
 from app.sources.base import JobSource, SearchQuery
@@ -74,10 +83,14 @@ def refresh_dashboard(
     classify: Classify | None = None,
     similar: SimilarTitles | None = None,
     secrets: Sequence[str] = (),
+    search_overlap_days: int = 2,
 ) -> RefreshReport:
     """Optional LLM helpers (Stage 7): `classify` decides job types the rules can't
     (app/ingest/job_type_llm.py); `similar` adds related titles when "Include similar
     listings" is on (app/dashboards/similar.py).
+
+    Search sources get a since-date per dashboard (app/ingest/search_window.py), searched back
+    `search_overlap_days` further than the last complete search.
 
     `secrets` are the API keys in use; they're scrubbed from the run log's text once more before
     it's saved (PoliteHttp already does, but an adapter bug's message might not go through it).
@@ -87,7 +100,9 @@ def refresh_dashboard(
         if dashboard is None:
             raise ValueError(f"no dashboard with id {dashboard_id}")
         typed, include_similar = list(dashboard.keywords), dashboard.include_similar
-    keywords = expand_keywords(typed, groups if include_similar else [])
+    # Typed keywords first, then their synonyms, then similar titles: search APIs make one call
+    # per keyword and may stop at a cap, so the order says which matter most.
+    keywords = add_terms(typed, expand_keywords(typed, groups if include_similar else []))
     if include_similar and similar is not None:
         try:  # outside the session: it may call the LLM
             keywords = add_terms(keywords, similar(typed))
@@ -98,12 +113,28 @@ def refresh_dashboard(
     query = SearchQuery(keywords=keywords, exclude_keywords=search.exclude_keywords)
     for source in sources:
         started_at = clock()
-        budget = source.budget if isinstance(source, SearchSource) else None
-        if budget is not None:
+        source_query, query_hash, budget = query, None, None
+        if isinstance(source, SearchSource):
+            query_hash = search_fingerprint(query, search, source.search_settings)
+            budget = source.budget
             with Session(engine) as session:
-                day = started_at.date()
-                budget.start(calls_on(session, source.name, day), calls_ever(session, source.name))
-        result = process_board(source, query, search, started_at, classify)
+                mark = load_watermark(session, dashboard_id, source.name, source.board)
+                since = since_for(
+                    mark.last_searched_at if mark else None,
+                    mark.query_hash if mark else None,
+                    query_hash,
+                    started_at,
+                    search_overlap_days,
+                    search.max_age_days,
+                )
+                if budget is not None:
+                    day = started_at.date()
+                    budget.start(
+                        calls_on(session, source.name, day), calls_ever(session, source.name)
+                    )
+            source_query = query.model_copy(update={"since": since})
+        result = process_board(source, source_query, search, started_at, classify)
+        result.since = source_query.since
         if budget is not None:
             result.calls = budget.made
             _record_calls(engine, source.name, started_at, budget.made)
@@ -112,6 +143,11 @@ def refresh_dashboard(
                 counts = save_board(
                     session, dashboard_id, result, clock(), max_age_days=search.max_age_days
                 )
+                if query_hash is not None and result.ok and result.incomplete_reason is None:
+                    # started_at, not now: jobs posted while the fetch ran aren't missed.
+                    advance_watermark(
+                        session, dashboard_id, source.name, source.board, query_hash, started_at
+                    )
                 session.add(_source_run(dashboard_id, result, counts, started_at, clock(), secrets))
                 session.commit()
         except Exception as error:  # one board's save must not stop the others (FR-8)

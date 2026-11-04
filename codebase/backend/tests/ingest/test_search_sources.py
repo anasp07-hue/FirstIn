@@ -496,3 +496,157 @@ def test_full_listings_still_ignore_age(engine: Engine) -> None:
     refresh(engine, dashboard, [board_job()], search=MONTH)
     refresh(engine, dashboard, [board_job()], search=MONTH, now=NOW + timedelta(days=90))
     assert only_job(engine).closed_at is None
+
+
+# --- since-dates (FR-8b) ---------------------------------------------------------------------
+
+DAY = timedelta(days=1)
+
+
+@pytest.mark.parametrize(
+    ("last", "last_hash", "max_age", "expected"),
+    [
+        (None, None, 30, NOW - 30 * DAY),  # first search: the full window
+        (NOW - 5 * DAY, "other", 30, NOW - 30 * DAY),  # the search changed: start over
+        (NOW - 5 * DAY, "h", 30, NOW - 7 * DAY),  # the last start minus 2 days of overlap
+        (NOW - 29 * DAY, "h", 30, NOW - 30 * DAY),  # never further back than the window
+        (None, None, None, None),  # no max age: no date limit
+        (NOW - 5 * DAY, "h", None, NOW - 7 * DAY),
+    ],
+)
+def test_since_for(
+    last: datetime | None, last_hash: str | None, max_age: int | None, expected: datetime | None
+) -> None:
+    from app.ingest.search_window import since_for
+
+    assert since_for(last, last_hash, "h", NOW, 2, max_age) == expected
+
+
+def test_the_fingerprint_changes_with_what_decides_the_results() -> None:
+    from app.ingest.search_window import search_fingerprint
+
+    query = SearchQuery(keywords=["Data Engineer", "analyst"], exclude_keywords=["senior"])
+    base = search_fingerprint(query, MONTH, "country=us")
+    same = SearchQuery(keywords=["analyst", "data engineer"], exclude_keywords=["Senior"])
+    assert search_fingerprint(same, MONTH, "country=us") == base  # order and case don't count
+    dated = query.model_copy(update={"since": NOW})
+    assert search_fingerprint(dated, MONTH, "country=us") == base
+    changed = [
+        search_fingerprint(
+            query.model_copy(update={"keywords": ["data engineer"]}), MONTH, "country=us"
+        ),
+        search_fingerprint(query.model_copy(update={"exclude_keywords": []}), MONTH, "country=us"),
+        search_fingerprint(query, SearchDefaults(max_age_days=14), "country=us"),
+        search_fingerprint(query, MONTH.model_copy(update={"remote": "only"}), "country=us"),
+        search_fingerprint(query, MONTH, "country=gb"),
+    ]
+    assert base not in changed and len(set(changed)) == len(changed)
+
+
+def sent_since(source: FakeSearch) -> datetime | None:
+    return source.queries[-1].since
+
+
+def test_the_second_refresh_asks_only_for_what_is_new(engine: Engine) -> None:
+    dashboard = make_dashboard(engine, "Data", "data engineer")
+    source = search_job()
+    first = refresh(engine, dashboard, [source], search=MONTH)
+    assert sent_since(source) == NOW - 30 * DAY and first.boards[0].result.since == NOW - 30 * DAY
+
+    refresh(engine, dashboard, [source], search=MONTH, now=NOW + 3 * DAY)
+    assert sent_since(source) == NOW - 2 * DAY  # the first search's start, minus the overlap
+
+    refresh(engine, dashboard, [source], search=MONTH, now=NOW + 4 * DAY, search_overlap_days=0)
+    assert sent_since(source) == NOW + 3 * DAY
+
+
+def test_since_dates_are_per_dashboard(engine: Engine) -> None:
+    data = make_dashboard(engine, "Data", "data engineer")
+    other = make_dashboard(engine, "Other", "data engineer, analyst")
+    source = search_job()
+    refresh(engine, data, [source], search=MONTH)
+    refresh(engine, other, [source], search=MONTH, now=NOW + DAY)
+    assert sent_since(source) == NOW + DAY - 30 * DAY
+
+
+@pytest.mark.parametrize("outcome", ["failed", "not run", "incomplete", "save failed"])
+def test_the_since_date_only_moves_after_a_complete_saved_search(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch, outcome: str
+) -> None:
+    dashboard = make_dashboard(engine, "Data", "data engineer")
+    source = FakeSearch([posting("1"), posting("2", "Data Engineer II")])
+    refresh(engine, dashboard, [source], search=MONTH)  # a complete search at NOW
+
+    if outcome == "failed":
+        source.fail_after = 0
+    elif outcome == "not run":
+        source.skip = "no key"
+    elif outcome == "incomplete":
+        source.fail_after = 1
+    else:
+        import app.ingest.refresh as refresh_module
+
+        def broken_save(*_: Any, **__: Any) -> Any:
+            raise RuntimeError("disk full")
+
+        monkeypatch.setattr(refresh_module, "save_board", broken_save)
+    refresh(engine, dashboard, [source], search=MONTH, now=NOW + 5 * DAY)
+    source.fail_after, source.skip = None, None
+    monkeypatch.undo()
+
+    refresh(engine, dashboard, [source], search=MONTH, now=NOW + 6 * DAY)
+    assert sent_since(source) == NOW - 2 * DAY  # still from the search at NOW
+
+
+def test_changing_the_keywords_searches_the_full_window_again(engine: Engine) -> None:
+    from app.dashboards.service import update_dashboard
+    from app.models import Dashboard
+
+    dashboard = make_dashboard(engine, "Data", "data engineer")
+    source = search_job()
+    refresh(engine, dashboard, [source], search=MONTH)
+    with Session(engine) as session:
+        stored = session.get(Dashboard, dashboard)
+        assert stored is not None
+        update_dashboard(session, stored, keywords_input="data engineer, analytics engineer")
+    refresh(engine, dashboard, [source], search=MONTH, now=NOW + 3 * DAY)
+    assert sent_since(source) == NOW + 3 * DAY - 30 * DAY
+
+
+def test_boards_get_no_since_date(engine: Engine) -> None:
+    dashboard = make_dashboard(engine, "Data", "data engineer")
+    seen: list[SearchQuery] = []
+
+    class Board(FakeSource):
+        def fetch(self, query: SearchQuery) -> list[RawJob]:
+            seen.append(query)
+            return super().fetch(query)
+
+    refresh(engine, dashboard, [Board("greenhouse", "acme", "Acme", [])], search=MONTH)
+    assert seen[0].since is None
+
+
+def test_deleting_a_dashboard_deletes_its_since_dates(engine: Engine) -> None:
+    from app.dashboards.service import delete_dashboard
+    from app.models import SearchWatermark
+
+    dashboard = make_dashboard(engine, "Data", "data engineer")
+    refresh(engine, dashboard, [search_job()], search=MONTH)
+    with Session(engine) as session:
+        assert len(session.exec(select(SearchWatermark)).all()) == 1
+        delete_dashboard(session, "Data")
+        assert session.exec(select(SearchWatermark)).all() == []
+
+
+def test_typed_keywords_come_before_synonyms(engine: Engine) -> None:
+    dashboard = make_dashboard(engine, "Data", "data engineer, analyst")
+    source = search_job()
+    report = refresh_dashboard(
+        engine,
+        dashboard,
+        [source],
+        [["data engineer", "etl developer"]],
+        ANYTHING,
+        clock=lambda: NOW,
+    )
+    assert report.keywords == ["data engineer", "analyst", "etl developer"]
