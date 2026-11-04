@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
+import { AdzunaCredit } from "@/components/adzuna-credit";
 import { PriorityBadge } from "@/components/badges";
 import { NotesEditor } from "@/components/notes-editor";
 import { OpenListing } from "@/components/open-listing";
@@ -163,7 +164,10 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
                     {l.source} / {l.board}
                     {l.closed && <span className="text-muted"> (closed)</span>}
                   </span>
-                  <OpenListing url={l.url} label={`${label} on ${l.source}`} />
+                  <span className="flex shrink-0 items-center gap-3">
+                    {l.source === "adzuna" && <AdzunaCredit />}
+                    <OpenListing url={l.url} label={`${label} on ${l.source}`} />
+                  </span>
                 </li>
               ))}
             </ul>

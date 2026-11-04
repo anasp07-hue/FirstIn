@@ -1107,8 +1107,21 @@ export interface components {
             closed: number;
             /** Reopened */
             reopened: number;
-            /** Error */
+            /**
+             * Error
+             * @description Why the fetch failed; null = it didn't fail.
+             */
             error: string | null;
+            /**
+             * Not Run Reason
+             * @description Why the source didn't run (no API key, call budget used up); not a failure.
+             */
+            not_run_reason: string | null;
+            /**
+             * Incomplete Reason
+             * @description Why a search source stopped partway; what it found was still saved.
+             */
+            incomplete_reason: string | null;
             /** Close Skipped Reason */
             close_skipped_reason: string | null;
         };
