@@ -259,7 +259,7 @@ class SourcesConfig(BaseModel):
     # for listings they indexed late (FR-8b).
     search_overlap_days: int = Field(default=2, ge=0, le=30)
     # A company board fetched less than this many minutes ago is read from the session cache
-    # (data/cache) instead of fetched again (FR-8b, FR-29). 0 = always fetch.
+    # (data/cache) instead of fetched again (FR-8b, FR-29). 0 = no cache: always fetch.
     board_reuse_minutes: int = Field(default=60, ge=0, le=1440)
     adzuna: AdzunaConfig = AdzunaConfig()
     jooble: JoobleConfig = JoobleConfig()

@@ -32,7 +32,7 @@ sources:
   # over with the full max_age_days window.
   search_overlap_days: 2
   # A company board fetched less than this many minutes ago is read from data/cache/ instead of
-  # fetched again, so a "Refresh" soon after another costs no requests. 0 = always fetch.
+  # fetched again, so a "Refresh" soon after another costs no requests. 0 = no cache.
   board_reuse_minutes: 60
   # Search APIs need free keys in .env (see .env.example); without one, that source is skipped
   # ("not run"), not failed. Each keyword and page is one call; your own keywords go first.

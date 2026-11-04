@@ -13,7 +13,9 @@ since-dates and shared call budgets (ADR 0026).
 ## Decision
 - **One pass for many dashboards.** `refresh_dashboards(ids)` (app/ingest/refresh.py):
   - It fetches each company board once with the union of the dashboards' keywords. Only SmartRecruiters
-    uses those keywords, to pick which job details to fetch.
+    uses those keywords, to pick which job details to fetch. Its `max_details` cap applies to each
+    dashboard's keywords separately (`SearchQuery.keyword_sets`), so one dashboard's titles never use up
+    another's.
   - It normalizes the board once (`read_board`), then filters and saves it per dashboard (`filter_board`,
     `save_board`).
   - `refresh_dashboard` is the one-dashboard case. The CLI's `--all` refreshes every dashboard.
@@ -27,11 +29,12 @@ since-dates and shared call budgets (ADR 0026).
     `data/cache/boards/<source>/`. That's the `RawJob` list with each API's payload untouched. The write is
     atomic: a temp file, then `os.replace`.
   - A board fetched less than `sources.board_reuse_minutes` (default 60) ago is read from the cache.
-    Freshness is the stored fetch time, not the file's mtime.
+    Freshness is the stored fetch time, not the file's mtime. 0 turns the cache off.
   - A source whose fetch depends on the query (`PrefilteredSource`, so SmartRecruiters) reuses an entry
     only if it `covers` the query, meaning no title the query wants was left listed-only.
-  - Failed, incomplete and not-run fetches are never cached, and neither are search APIs. A corrupt or
-    mismatched file is a miss and gets deleted.
+  - Failed, incomplete, not-run and empty fetches are never cached, and neither are search APIs. An empty
+    listing could be an API glitch, and caching it would hide the board for an hour. A corrupt,
+    mismatched or oddly shaped file is a miss and gets deleted: loading never raises.
   - Stage 10 calls `clear()` at startup (FR-30).
   - A full listing read from the cache is still a full listing, so closing follows FR-7 unchanged.
 - **One worker thread per source, which is one per API host** (`app/ingest/fetch_pass.py`):
@@ -43,7 +46,8 @@ since-dates and shared call budgets (ADR 0026).
     host holds whatever the number of threads.
 - **Failures stay contained.** A worker that crashes fails only its host's remaining boards. A host that
   fails 10 boards in a row with timeouts, 429s or 5xx errors (`SourceError.transient`) is treated as down
-  (a circuit breaker) and its remaining boards fail at once. 404s don't count. Nothing closes for a failed
+  (a circuit breaker) and its remaining boards fail at once, unless the cache has them fresh. 404s
+  don't count. Nothing closes for a failed
   board.
 - **Threads, not asyncio.**
 

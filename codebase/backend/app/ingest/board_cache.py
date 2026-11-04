@@ -27,11 +27,10 @@ import re
 import shutil
 import tempfile
 from collections.abc import Callable
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-
-from pydantic import ValidationError
 
 from app.config import AppConfig
 from app.ingest.run import Fetched, fetch_raws
@@ -71,37 +70,45 @@ class BoardCache:
         name = UNSAFE_CHARS.sub("_", source.board)[:80]
         return self.folder / UNSAFE_CHARS.sub("_", source.name) / f"{name}-{digest}.json.gz"
 
+    @property
+    def enabled(self) -> bool:
+        return self.reuse > timedelta(0)
+
     def load(self, source: JobSource, query: SearchQuery) -> CachedBoard | None:
-        """The board's cached jobs if they're fresh and serve `query`; None means fetch it."""
-        if self.reuse <= timedelta(0):
+        """The board's cached jobs if they're fresh and serve `query`; None means fetch it.
+        Never raises."""
+        if not self.enabled:
             return None
         path = self.path(source)
         try:
             with gzip.open(path, "rt", encoding="utf-8") as file:
                 data = json.load(file)
-            if data.get("format") != FORMAT or (data.get("source"), data.get("board")) != (
+            if data["format"] != FORMAT or (data["source"], data["board"]) != (
                 source.name,
                 source.board,
             ):
                 raise ValueError("another format or board")
             fetched_at = datetime.fromisoformat(data["fetched_at"])
+            age = self._clock() - fetched_at  # TypeError if the date has no timezone
+            if not timedelta(0) <= age < self.reuse:
+                return None
             raws = [RawJob.model_validate(raw) for raw in data["raws"]]
+            if isinstance(source, PrefilteredSource) and not source.covers(raws, query):
+                return None
+            return CachedBoard(raws, fetched_at)
         except FileNotFoundError:
             return None
-        except (OSError, EOFError, ValueError, KeyError, TypeError, ValidationError) as error:
-            # json and pydantic errors are ValueErrors; gzip's are OSError or EOFError
+        except Exception as error:  # anything wrong with the file is a miss, never a failure
             log.warning("ignoring the cached %s: %s", source.label, type(error).__name__)
-            path.unlink(missing_ok=True)
+            with suppress(OSError):
+                path.unlink(missing_ok=True)
             return None
-        age = self._clock() - fetched_at
-        if not timedelta(0) <= age < self.reuse:
-            return None
-        if isinstance(source, PrefilteredSource) and not source.covers(raws, query):
-            return None
-        return CachedBoard(raws, fetched_at)
 
     def save(self, source: JobSource, raws: list[RawJob], fetched_at: datetime) -> None:
-        """Write the board's jobs. A failure is logged, never raised: the fetch still counts."""
+        """Write the board's jobs (unless the cache is off). A failure is logged, never raised:
+        the fetch still counts."""
+        if not self.enabled:
+            return
         path = self.path(source)
         data = {
             "format": FORMAT,
@@ -135,16 +142,27 @@ def board_cache(config: AppConfig) -> BoardCache:
 
 
 def fetch_or_reuse(
-    source: JobSource, query: SearchQuery, cache: BoardCache | None, now: datetime
+    source: JobSource,
+    query: SearchQuery,
+    cache: BoardCache | None,
+    now: datetime,
+    offline_reason: str | None = None,
 ) -> tuple[Fetched, datetime | None]:
-    """The board's jobs from the cache if it has them fresh, else from a fetch (cached if it
-    was a complete full listing). Returns them and, for a cache hit, when they were fetched."""
-    if cache is None or not source.full_listing:
-        return fetch_raws(source, query), None
-    hit = cache.load(source, query)
+    """The board's jobs from the cache if it has them fresh, else from a fetch (cached if it was
+    a complete full listing with jobs in it). Returns them and, for a cache hit, when they were
+    fetched. With `offline_reason` (its host is down, app/ingest/fetch_pass.py), a cache miss
+    fails with that reason instead of fetching.
+
+    An empty listing isn't cached: an API glitch that returns no jobs would otherwise hide the
+    board's jobs for the whole reuse window (closing already distrusts it, app/ingest/closing.py).
+    """
+    hit = cache.load(source, query) if cache is not None and source.full_listing else None
     if hit is not None:
         return Fetched(raws=hit.raws), hit.fetched_at
+    if offline_reason is not None:
+        return Fetched(error=offline_reason), None
     fetched = fetch_raws(source, query)
-    if not (fetched.error or fetched.not_run_reason or fetched.incomplete_reason):
+    complete = not (fetched.error or fetched.not_run_reason or fetched.incomplete_reason)
+    if cache is not None and source.full_listing and complete and fetched.raws:
         cache.save(source, fetched.raws, now)
     return fetched, None

@@ -111,6 +111,11 @@ class SearchQuery(BaseModel):
     """
 
     keywords: list[str]  # a job matches if its title contains any of them
+    # A refresh of several dashboards fetches each company board once, with every dashboard's
+    # keywords in `keywords` and each dashboard's own list here (ADR 0027). Sources that fetch
+    # only some jobs in full, up to a cap (SmartRecruiters), apply the cap per list. Empty = one
+    # list, `keywords`.
+    keyword_sets: list[list[str]] = []
     # ...unless its title has one of these (search.exclude_keywords). Sources may skip such jobs
     # early (SmartRecruiters does); the filters drop them either way.
     exclude_keywords: list[str] = []

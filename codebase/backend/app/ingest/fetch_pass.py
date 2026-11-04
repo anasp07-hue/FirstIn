@@ -20,7 +20,8 @@ Failures stay where they happen:
 - a board's fetch failing is that board's error, as before;
 - a host failing `MAX_FAILURES_IN_A_ROW` boards in a row with timeouts or server errors is
   treated as down (a *circuit breaker*): its remaining boards fail at once instead of each
-  waiting out its retries. 404s don't count: they're one board's problem, not the host's;
+  waiting out its retries, unless the cache has them fresh. 404s don't count: they're one
+  board's problem, not the host's;
 - a worker that crashes (a bug) fails only its own remaining boards.
 A failed board is never a full listing, so nothing closes for it (FR-7).
 """
@@ -122,15 +123,16 @@ def _work(
             if stop.is_set():
                 return
             started_at = clock()
-            if failures >= MAX_FAILURES_IN_A_ROW:
-                board = _failed(source, f"not fetched: {host} failed {failures} boards in a row")
-            else:
-                fetched, cached_at = fetch_or_reuse(source, query, cache, started_at)
+            down = failures >= MAX_FAILURES_IN_A_ROW
+            # A host that's down still serves the boards the cache has fresh.
+            reason = f"not fetched: {host} failed {failures} boards in a row" if down else None
+            fetched, cached_at = fetch_or_reuse(source, query, cache, started_at, reason)
+            if not down:
                 failures = failures + 1 if fetched.transient else 0
                 if failures == MAX_FAILURES_IN_A_ROW:
                     log.warning("%s failed %d boards in a row; skipping the rest", host, failures)
-                board = read_board(source, fetched)
-                board.cached_at = cached_at
+            board = read_board(source, fetched)
+            board.cached_at = cached_at
             if not _put(out, FetchedBoard(index, board, started_at), stop):
                 return
     except Exception as error:  # a bug here must cost only this host's boards

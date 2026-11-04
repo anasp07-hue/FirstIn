@@ -246,7 +246,10 @@ def _together(queries: list[SearchQuery], search: SearchDefaults) -> SearchQuery
     for query in queries:
         keywords = add_terms(keywords, query.keywords)
     return SearchQuery(
-        keywords=keywords, exclude_keywords=search.exclude_keywords, job_types=search.job_types
+        keywords=keywords,
+        keyword_sets=[query.keywords for query in queries],
+        exclude_keywords=search.exclude_keywords,
+        job_types=search.job_types,
     )
 
 

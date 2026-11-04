@@ -215,7 +215,10 @@ def test_refresh_all_fetches_each_board_once_for_every_dashboard(engine: Engine)
     text = out.getvalue()
     assert requests == ["/v1/boards/discord/jobs"]
     assert "== Eng ==" in text and "== Stock ==" in text
-    assert "company boards by host: greenhouse 1 boards" in text and "0 from the cache" in text
+    assert (
+        "company boards saved per host: greenhouse 1 boards by" in text
+        and "0 from the cache" in text
+    )
 
 
 def test_refresh_all_without_dashboards_says_how_to_make_one(engine: Engine) -> None:

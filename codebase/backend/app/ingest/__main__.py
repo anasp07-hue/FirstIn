@@ -257,7 +257,9 @@ def refresh(
         file=out,
     )
     started = time.monotonic()
-    host_done: dict[str, float] = {}  # source -> seconds until its last board arrived
+    # source -> seconds until its last board was saved. Saving waits for the fetch, so this is
+    # the host's fetch time unless the main thread fell behind (the LLM deciding job types).
+    host_done: dict[str, float] = {}
 
     def progress(dashboard_id: int, outcome: BoardOutcome) -> None:
         result = outcome.result
@@ -297,8 +299,9 @@ def refresh(
 def _timing_line(
     total_s: float, host_done: dict[str, float], reports: dict[int, RefreshReport]
 ) -> str:
-    """How long the refresh and each host took, and how many boards came from the cache. The
-    host with the most boards sets the pace of the company boards (FR-8b)."""
+    """How long the refresh took, when each host's last board was saved, and how many boards
+    came from the cache. The host with the most boards sets the pace of the company boards
+    (FR-8b), unless saving fell behind."""
     first = next(iter(reports.values()))
     boards: dict[str, int] = {}
     cached = 0
@@ -307,13 +310,13 @@ def _timing_line(
             boards[outcome.result.source] = boards.get(outcome.result.source, 0) + 1
             cached += outcome.result.cached_at is not None
     hosts = ", ".join(
-        f"{source} {boards[source]} boards {_duration(host_done[source])}"
+        f"{source} {boards[source]} boards by {_duration(host_done[source])}"
         for source in sorted(host_done, key=host_done.__getitem__, reverse=True)
         if source in boards
     )
     line = f"Took {_duration(total_s)}"
     if hosts:
-        line += f" (company boards by host: {hosts}; {cached} from the cache)"
+        line += f" (company boards saved per host: {hosts}; {cached} from the cache)"
     return line
 
 

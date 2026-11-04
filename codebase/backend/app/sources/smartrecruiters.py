@@ -10,8 +10,10 @@ minutes per refresh. So fetch() works in two phases (ADR 0025):
 1. Page through every summary. Their ids are the board's full listing, so closing still works.
 2. Fetch in full only the postings whose title passes the search's keyword and exclude-word
    checks (the filters' own functions, so nothing they'd keep is lost), newest first, at most
-   `max_details` of them. The rest come back `listed_only`: the runner reads their id and stores
-   nothing.
+   `max_details` of them. A refresh of several dashboards fetches the board once
+   (`SearchQuery.keyword_sets`, ADR 0027), and the cap applies per dashboard, so one dashboard's
+   titles never use up another's. The rest come back `listed_only`: the runner reads their id and
+   stores nothing.
 A detail request that fails leaves just the summary, which normalize() can't read, so that job
 is counted as skipped (and stays open). Closing needs only the summaries, so the board doesn't fail.
 
@@ -99,18 +101,9 @@ class SmartRecruitersSource:
     def fetch(self, query: SearchQuery) -> list[RawJob]:
         summaries = self._all_summaries()
         fetched_at = datetime.now(UTC)
-        wanted = [s for s in summaries if self._worth_fetching(s, query)]
-        # Newest first, so the cap leaves out the oldest. ISO dates sort as text.
-        wanted.sort(key=lambda s: str(s.get("releasedDate") or ""), reverse=True)
-        if len(wanted) > self.max_details:
-            log.warning(
-                "%s: %d titles match; fetching the first %d in full, the rest by id only",
-                self.label,
-                len(wanted),
-                self.max_details,
-            )
-        details = self._details(wanted[: self.max_details])
-        tried = {_summary_id(summary) for summary in wanted[: self.max_details]}
+        chosen = self._chosen(summaries, query)
+        details = self._details(chosen)
+        tried = {_summary_id(summary) for summary in chosen}
 
         raws = []
         for summary in summaries:
@@ -174,23 +167,58 @@ class SmartRecruitersSource:
             details[posting_id] = detail
         return details
 
-    def _worth_fetching(self, summary: dict[str, Any], query: SearchQuery) -> bool:
+    def _chosen(
+        self, postings: list[dict[str, Any]], query: SearchQuery, quiet: bool = False
+    ) -> list[dict[str, Any]]:
+        """The postings to fetch in full: for each dashboard's keywords (or just the query's),
+        the newest `max_details` whose titles match. `quiet` skips the log lines (for `covers`,
+        which only checks a fetch already made)."""
+        chosen: dict[str, dict[str, Any]] = {}
+        for keywords in query.keyword_sets or [query.keywords]:
+            wanted = [
+                posting
+                for posting in postings
+                if self._worth_fetching(posting, keywords, query.exclude_keywords, quiet)
+            ]
+            # Newest first, so the cap leaves out the oldest. ISO dates sort as text.
+            wanted.sort(key=lambda posting: str(posting.get("releasedDate") or ""), reverse=True)
+            if len(wanted) > self.max_details and not quiet:
+                log.warning(
+                    "%s: %d titles match; fetching the first %d in full, the rest by id only",
+                    self.label,
+                    len(wanted),
+                    self.max_details,
+                )
+            for posting in wanted[: self.max_details]:
+                chosen.setdefault(str(_summary_id(posting)), posting)
+        return list(chosen.values())
+
+    def _worth_fetching(
+        self, summary: dict[str, Any], keywords: list[str], exclude: list[str], quiet: bool
+    ) -> bool:
         """True if the title passes the search's title checks and the id is safe in a URL."""
         title, posting_id = summary.get("name"), _summary_id(summary)
         if not isinstance(title, str) or posting_id is None:
             return False  # unreadable: the runner counts it and closing waits
-        if not has_keyword(title, query.keywords) or excluded_word(title, query.exclude_keywords):
+        if not has_keyword(title, keywords) or excluded_word(title, exclude):
             return False
         if not PLAIN_ID.fullmatch(posting_id):
-            log.warning("%s: posting id %r isn't a plain id; not fetched", self.label, posting_id)
+            if not quiet:
+                log.warning(
+                    "%s: posting id %r isn't a plain id; not fetched", self.label, posting_id
+                )
             return False
         return True
 
     def covers(self, raws: list[RawJob], query: SearchQuery) -> bool:
-        """True if no job this query would fetch in full was left listed-only (by another
-        query's keywords or by the cap). A job whose detail request failed isn't listed-only, so
-        it doesn't force a refetch; the next fetch after the cache expires tries it again."""
-        return not any(raw.listed_only and self._worth_fetching(raw.payload, query) for raw in raws)
+        """True if every job this query would fetch in full (same keywords, same cap) was fetched
+        in full. A job whose detail request failed isn't listed-only, so it doesn't force a
+        refetch; the next fetch after the cache expires tries it again."""
+        wanted = {
+            _summary_id(posting)
+            for posting in self._chosen([r.payload for r in raws], query, quiet=True)
+        }
+        return not any(raw.listed_only and _summary_id(raw.payload) in wanted for raw in raws)
 
     def external_id(self, raw: RawJob) -> str:
         return payload_id(raw.payload)

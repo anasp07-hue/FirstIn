@@ -169,3 +169,74 @@ def test_smartrecruiters_reuses_a_fetch_that_covers_the_query(tmp_path: Path) ->
     # Wider: "Social Media Manager" was only listed, so it has to be fetched.
     _, cached_at = fetch_or_reuse(source, SearchQuery(keywords=["manager"]), cache, clock())
     assert cached_at is None and len(requests) > sent
+
+
+# --- code-review fixes ------------------------------------------------------------------------
+
+
+def test_files_of_the_wrong_shape_are_misses_too(tmp_path: Path) -> None:
+    clock, source = Clock(), acme("1")
+    cache = make_cache(tmp_path, clock)
+    path = cache.path(source)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    naive = (
+        '{"format": 1, "source": "greenhouse", "board": "acme",'
+        ' "fetched_at": "2026-09-27T12:00:00", "raws": []}'
+    )
+    for body in ("[]", naive):  # a list; a date without a timezone
+        path.write_bytes(gzip.compress(body.encode()))
+        assert cache.load(source, QUERY) is None and not path.exists()
+
+
+def test_a_reuse_window_of_zero_writes_nothing(tmp_path: Path) -> None:
+    clock, source = Clock(), acme("1")
+    cache = make_cache(tmp_path, clock, minutes=0)
+    fetch_or_reuse(source, QUERY, cache, clock())
+    assert not cache.path(source).exists()
+
+
+def test_an_empty_listing_is_not_cached(tmp_path: Path) -> None:
+    clock, source = Clock(), acme()
+    cache = make_cache(tmp_path, clock)
+    fetch_or_reuse(source, QUERY, cache, clock())
+    assert not cache.path(source).exists()
+
+
+def test_a_host_that_is_down_still_serves_boards_from_the_cache(tmp_path: Path) -> None:
+    clock, source = Clock(), acme("1")
+    cache = make_cache(tmp_path, clock)
+    fetch_or_reuse(source, QUERY, cache, clock())
+    fetched, cached_at = fetch_or_reuse(source, QUERY, cache, clock(), "host is down")
+    assert cached_at == NOW and len(fetched.raws) == 1 and len(source.queries) == 1
+    other = acme("2")
+    other.board = "other"
+    fetched, _ = fetch_or_reuse(other, QUERY, cache, clock(), "host is down")
+    assert fetched.error == "host is down" and other.queries == []
+
+
+def sr_summaries(*titles: str) -> list[dict[str, object]]:
+    return [
+        {"id": f"{i}", "name": title, "releasedDate": f"2026-10-{10 + i:02d}T00:00:00Z"}
+        for i, title in enumerate(titles)
+    ]
+
+
+def test_smartrecruiters_caps_details_per_dashboard(tmp_path: Path) -> None:
+    summaries = sr_summaries("Data Engineer A", "Data Engineer B", "Data Engineer C", "Analyst X")
+    details = {s["id"]: {**s, "postingUrl": "https://x.example/j"} for s in summaries}
+    http, requests = smartrecruiters_http(summaries, details)  # type: ignore[arg-type]
+    source = SmartRecruitersSource(http, "acme", "Acme", max_details=1)
+    together = SearchQuery(
+        keywords=["data engineer", "analyst"], keyword_sets=[["data engineer"], ["analyst"]]
+    )
+    raws = source.fetch(together)
+    full = {raw.payload["id"] for raw in raws if not raw.listed_only}
+    assert full == {"2", "3"}  # the newest data engineer, and the analyst: one each
+    clock = Clock()
+    cache = make_cache(tmp_path, clock)
+    cache.save(source, raws, clock())
+    sent = len(requests)
+    # A capped fetch serves the same query again, and each dashboard's own query.
+    for query in (together, SearchQuery(keywords=["analyst"])):
+        assert cache.load(source, query) is not None
+    assert len(requests) == sent
