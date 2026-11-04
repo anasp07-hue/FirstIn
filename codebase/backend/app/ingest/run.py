@@ -5,14 +5,20 @@ Failures are isolated at two levels:
   adapter) is recorded on that board's result and the loop moves on;
 - per job: one malformed job is counted as skipped, and the rest of that company's jobs are kept.
 
-`process_board` does one board's fetch, normalize and filter, with no database. The dry run
-(`collect`) and the dashboard refresh (app/ingest/refresh.py) both build on it.
+One board goes through three steps, none of which touches the database:
+
+    fetch_raws    the network (in a worker thread during a refresh, app/ingest/fetch_pass.py)
+    read_board    ids + normalize, once per board
+    filter_board  keywords and search defaults, once per dashboard (may ask the LLM for job types)
+
+`process_board` does all three for one query. The dry run (`collect`) and search sources use it;
+company boards in a refresh share one fetch and read between dashboards (app/ingest/refresh.py).
 """
 
 import logging
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 
 from app.config import CompanyBoards, SearchDefaults, SourcesConfig
@@ -144,6 +150,96 @@ def build_sources(
     return sources
 
 
+@dataclass
+class Fetched:
+    """What one board's fetch returned, before anything is read from it."""
+
+    raws: list[RawJob] = field(default_factory=list)
+    error: str | None = None  # see BoardResult
+    transient: bool = False  # the error came from a host that looked unwell (SourceError)
+    not_run_reason: str | None = None
+    incomplete_reason: str | None = None
+
+
+def fetch_raws(source: JobSource, query: SearchQuery) -> Fetched:
+    """The network step: one board's fetch. Never raises: failures go into the result."""
+    try:
+        return Fetched(raws=source.fetch(query))
+    except SourceSkipped as error:
+        return Fetched(not_run_reason=str(error))
+    except FetchIncomplete as error:
+        if source.full_listing:
+            # A partial full listing would close every job left out of it, so it's a failure.
+            return Fetched(error=f"incomplete fetch: {error.reason}")
+        return Fetched(raws=error.raws, incomplete_reason=error.reason)
+    except SourceError as error:
+        return Fetched(error=str(error), transient=error.transient)
+    except Exception as error:  # a bug in one adapter must not stop the others
+        log.exception("unexpected error fetching %s", source.label)
+        return Fetched(error=f"unexpected {type(error).__name__}: {error}")
+
+
+def read_board(source: JobSource, fetched: Fetched) -> BoardResult:
+    """Read every fetched job's id and normalize it; no filters yet. Pure (no network or
+    database), and done once per board however many dashboards then filter it."""
+    result = BoardResult(
+        label=source.label,
+        source=source.name,
+        board=source.board,
+        full_listing=source.full_listing,
+        error=fetched.error,
+        not_run_reason=fetched.not_run_reason,
+        incomplete_reason=fetched.incomplete_reason,
+    )
+    if not result.ok:
+        return result
+    result.fetched = len(fetched.raws)
+    for raw in fetched.raws:
+        _read_id(source, raw, result)  # first, so a listed-only job still counts as listed
+        if raw.listed_only:
+            result.listed_only += 1
+            continue
+        try:
+            result.listings.append(source.normalize(raw))
+        except Exception as error:  # a malformed job (or adapter bug) skips only this job
+            log.warning("skipped a job from %s: %s: %s", source.label, type(error).__name__, error)
+            result.skipped += 1
+    return result
+
+
+def filter_board(
+    board: BoardResult,
+    keywords: list[str],
+    search: SearchDefaults,
+    now: datetime,
+    classify: Classify | None = None,
+) -> BoardResult:
+    """One dashboard's view of a read board: a copy with `matched` and `rejected` filled in.
+
+    With `classify` and `search.job_types` set, a job whose type the rules couldn't tell and that
+    passes every other filter gets its type from `classify` before the job-type filter runs.
+    The board's own fields (`seen_ids`, counts) are shared with the original, not copied: treat
+    them as read-only.
+    """
+    listings: list[Listing] = []
+    matched: list[Listing] = []
+    rejected: Counter[str] = Counter()
+    for listing in board.listings:
+        reason = reject_reason(listing, keywords, search, now)
+        # Only with a job-type preference: otherwise the answer changes no filter and no score
+        # check, and each one costs seconds of local model time.
+        wanted = classify and search.job_types and listing.employment_type is None
+        if wanted and reason in (None, JOB_TYPE_REASON):
+            listing = _classified(listing, classify, board.label)
+            reason = reject_reason(listing, keywords, search, now)
+        listings.append(listing)
+        if reason:
+            rejected[reason] += 1
+        else:
+            matched.append(listing)
+    return replace(board, listings=listings, matched=matched, rejected=rejected)
+
+
 def process_board(
     source: JobSource,
     query: SearchQuery,
@@ -151,61 +247,9 @@ def process_board(
     now: datetime,
     classify: Classify | None = None,
 ) -> BoardResult:
-    """Fetch, normalize and filter one board. Never raises: failures go into the result.
-
-    With `classify` and `search.job_types` set, a job whose type the rules couldn't tell and that
-    passes every other filter gets its type from `classify` before the job-type filter runs.
-    """
-    result = BoardResult(
-        label=source.label,
-        source=source.name,
-        board=source.board,
-        full_listing=source.full_listing,
-    )
-    try:
-        raws = source.fetch(query)
-    except SourceSkipped as error:
-        result.not_run_reason = str(error)
-        return result
-    except FetchIncomplete as error:
-        if source.full_listing:
-            # A partial full listing would close every job left out of it, so it's a failure.
-            result.error = f"incomplete fetch: {error.reason}"
-            return result
-        raws, result.incomplete_reason = error.raws, error.reason
-    except SourceError as error:
-        result.error = str(error)
-        return result
-    except Exception as error:  # a bug in one adapter must not stop the others
-        log.exception("unexpected error fetching %s", source.label)
-        result.error = f"unexpected {type(error).__name__}: {error}"
-        return result
-
-    result.fetched = len(raws)
-    for raw in raws:
-        _read_id(source, raw, result)  # first, so a listed-only job still counts as listed
-        if raw.listed_only:
-            result.listed_only += 1
-            continue
-        try:
-            listing = source.normalize(raw)
-        except Exception as error:  # a malformed job (or adapter bug) skips only this job
-            log.warning("skipped a job from %s: %s: %s", source.label, type(error).__name__, error)
-            result.skipped += 1
-            continue
-        reason = reject_reason(listing, query.keywords, search, now)
-        # Only with a job-type preference: otherwise the answer changes no filter and no score
-        # check, and each one costs seconds of local model time.
-        wanted = classify and search.job_types and listing.employment_type is None
-        if wanted and reason in (None, JOB_TYPE_REASON):
-            listing = _classified(listing, classify, source.label)
-            reason = reject_reason(listing, query.keywords, search, now)
-        result.listings.append(listing)
-        if reason:
-            result.rejected[reason] += 1
-        else:
-            result.matched.append(listing)
-    return result
+    """Fetch, normalize and filter one board. Never raises: failures go into the result."""
+    board = read_board(source, fetch_raws(source, query))
+    return filter_board(board, query.keywords, search, now, classify)
 
 
 def _classified(listing: Listing, classify: Classify, label: str) -> Listing:

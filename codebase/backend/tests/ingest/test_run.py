@@ -6,7 +6,7 @@ from typing import Any
 import httpx
 
 from app.config import CompanyBoards, SearchDefaults, SourcesConfig
-from app.ingest.run import build_sources, collect
+from app.ingest.run import build_sources, collect, fetch_raws, filter_board, read_board
 from app.sources.base import Listing, RawJob, SearchQuery
 from app.sources.http import PoliteHttp, make_client
 from app.sources.search import SearchSource
@@ -179,3 +179,44 @@ def test_progress_callback_gets_every_board() -> None:
         on_result=lambda r: seen.append(r.label),
     )
     assert seen == ["greenhouse:a", "greenhouse:b"]
+
+
+# --- Stage 9a2: one fetch and read per board, one filter per dashboard ---
+
+
+def discord_board() -> Any:
+    http = routed_http({"/v1/boards/discord/jobs": httpx.Response(200, json=GREENHOUSE)})
+    (source,) = boards_only(build_sources(CompanyBoards(greenhouse={"discord": "Discord"}), http))
+    return source
+
+
+def test_one_read_board_filters_differently_per_dashboard() -> None:
+    source = discord_board()
+    board = read_board(source, fetch_raws(source, SearchQuery(keywords=["anything"])))
+    assert (board.fetched, len(board.listings), board.matched) == (3, 3, [])
+    engineers = filter_board(board, ["engineer"], ANYTHING, NOW)
+    stock = filter_board(board, ["stock"], ANYTHING, NOW)
+    assert (engineers.kept, stock.kept) == (2, 1)
+    assert stock.rejected == {"keyword not in title": 2}
+    assert board.matched == [] and not board.rejected  # the read board isn't changed
+    assert engineers.seen_ids == board.seen_ids == stock.seen_ids
+
+
+def test_a_job_type_from_the_llm_stays_in_that_dashboards_copy() -> None:
+    source = discord_board()
+    board = read_board(source, fetch_raws(source, SearchQuery(keywords=["x"])))
+    interns = SearchDefaults(max_age_days=None, job_types=["internship"])
+    filtered = filter_board(board, ["engineer"], interns, NOW, classify=lambda _: "internship")
+    assert filtered.kept == 2
+    assert all(listing.employment_type is None for listing in board.listings)
+
+
+def test_a_failed_fetch_reads_as_an_error_with_nothing_listed() -> None:
+    http = PoliteHttp(
+        make_client(httpx.MockTransport(lambda _: httpx.Response(503))), sleep=lambda _: None
+    )
+    (source,) = boards_only(build_sources(CompanyBoards(greenhouse={"down": "Down"}), http))
+    fetched = fetch_raws(source, SearchQuery(keywords=["x"]))
+    assert fetched.transient and fetched.error and "503" in fetched.error
+    board = read_board(source, fetched)
+    assert not board.ok and board.fetched == 0 and not board.seen_ids
