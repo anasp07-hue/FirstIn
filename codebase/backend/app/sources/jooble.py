@@ -39,7 +39,7 @@ from app.sources.base import (
 from app.sources.budget import CallBudget
 from app.sources.http import PoliteHttp
 from app.sources.job_type import classify_job_type
-from app.sources.search import stop_partway
+from app.sources.search import dedupe_key, stop_partway
 from app.sources.text import contains_phrase, html_to_text, mentions_remote
 
 API_URL = "https://jooble.org/api/{key}"
@@ -76,11 +76,16 @@ class JoobleSource:
         self.config = config
         self.board = "all"  # fixed: a job's board must never change
         self.label = f"{self.name}:{self.board}"
-        self.search_settings = f"location={config.location.strip().casefold()}"
+        self.search_settings = (
+            f"location={config.location.strip().casefold()} max_pages={config.max_pages}"
+        )
+        self.max_keywords: int | None = config.max_keywords
         self.budget = budget
         self._api_key = api_key
 
     def fetch(self, query: SearchQuery) -> list[RawJob]:
+        if not self.config.enabled:
+            raise SourceSkipped("turned off in config.yaml (sources.jooble.enabled)")
         if not self._api_key:
             raise SourceSkipped("no JOOBLE_API_KEY in .env")
         keywords = query.keywords[: self.config.max_keywords]
@@ -100,7 +105,7 @@ class JoobleSource:
                         source=self.name, board=self.board, company="", payload=job,
                         fetched_at=fetched_at,
                     )  # fmt: skip
-                    raws.setdefault(str(job.get("id")), raw)
+                    raws.setdefault(dedupe_key(job), raw)
                 if len(jobs) < PAGE_SIZE:
                     break
         return list(raws.values())

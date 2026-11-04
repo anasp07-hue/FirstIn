@@ -938,6 +938,16 @@ export interface components {
              * @description Null when the fetch worked.
              */
             error: string | null;
+            /**
+             * Not Run Reason
+             * @description Why the source didn't run (no API key, call budget used up); not a failure.
+             */
+            not_run_reason: string | null;
+            /**
+             * Incomplete Reason
+             * @description Why a search source stopped partway; what it found was still saved.
+             */
+            incomplete_reason: string | null;
         };
         /** RefreshOut */
         RefreshOut: {
@@ -952,6 +962,11 @@ export interface components {
             boards_ok: number;
             /** Boards Failed */
             boards_failed: number;
+            /**
+             * Boards Not Run
+             * @description Sources skipped on purpose: no key, no budget left.
+             */
+            boards_not_run: number;
             /**
              * Scoring
              * @description Why new jobs weren't scored, if they weren't.

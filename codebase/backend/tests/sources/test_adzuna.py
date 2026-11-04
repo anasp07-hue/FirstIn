@@ -180,5 +180,39 @@ def test_an_unexpected_shape_is_a_source_error() -> None:
 
 def test_board_label_and_search_settings_follow_the_country() -> None:
     adzuna = source(config=AdzunaConfig(country="gb"))
-    assert (adzuna.board, adzuna.label, adzuna.search_settings) == ("gb", "adzuna:gb", "country=gb")
+    assert (adzuna.board, adzuna.label, adzuna.search_settings) == (
+        "gb",
+        "adzuna:gb",
+        "country=gb max_pages=2",
+    )
     assert adzuna.full_listing is False
+
+
+@pytest.mark.parametrize(
+    ("area", "expected"),
+    [
+        (["US", "Washington", "King County", "Redmond"], "Redmond, Washington, US"),
+        (["US", "Washington", "King County"], "Washington, US"),  # no place below the county
+        (["US", "California", "San Francisco"], "San Francisco, California, US"),
+        (["US", "Louisiana", "Orleans Parish"], "Louisiana, US"),
+        (["US"], "US"),
+    ],
+)
+def test_location_from_area(area: list[str], expected: str) -> None:
+    from app.sources.adzuna import _Location, _location
+
+    assert _location(_Location(area=area)) == expected
+
+
+def test_results_without_ids_are_all_kept_for_the_runner_to_count() -> None:
+    broken = [{"title": "no id"}, {"title": "no id either"}]
+    http, _ = scripted_http(lambda _: httpx.Response(200, json={"results": broken}))
+    raws = source(http).fetch(SearchQuery(keywords=["x"]))
+    assert len(raws) == 2
+
+
+def test_a_turned_off_source_makes_no_request() -> None:
+    http, seen = scripted_http(lambda _: page(1))
+    with pytest.raises(SourceSkipped, match="sources.adzuna.enabled"):
+        source(http, AdzunaConfig(enabled=False)).fetch(SearchQuery(keywords=["x"]))
+    assert seen == []

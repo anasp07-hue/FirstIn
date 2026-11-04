@@ -108,8 +108,9 @@ def build_sources(
 ) -> list[JobSource]:
     """One adapter per (ATS, company) in the config, then the enabled search APIs.
 
-    A search API without its key is still built: its fetch says "not run: no key", so the run
-    log shows it was skipped rather than leaving it out silently. Pass the same keys to
+    Every search API is built, even one turned off in config or without its key: its fetch says
+    "not run" and why, so the run log shows it, and the jobs it already stored still close by age
+    (that happens when its results are saved, app/ingest/store.py). Pass the same keys to
     PoliteHttp(secrets=keys.secrets()) so they're scrubbed from errors.
     """
     settings = settings or SourcesConfig()
@@ -123,17 +124,23 @@ def build_sources(
         for token, name in companies.smartrecruiters.items()
     ]
     sources += [WorkableSource(http, token, name) for token, name in companies.workable.items()]
-    if settings.adzuna.enabled:
-        budget = CallBudget(daily_limit=settings.adzuna.daily_calls)
-        sources.append(
-            AdzunaSource(http, settings.adzuna, keys.adzuna_app_id, keys.adzuna_app_key, budget)
-        )
-    if settings.jooble.enabled:
-        jooble = settings.jooble
-        budget = CallBudget(daily_limit=jooble.daily_calls, total_limit=jooble.total_calls)
-        sources.append(JoobleSource(http, jooble, keys.jooble_api_key, budget))
-    if settings.muse.enabled:
-        sources.append(MuseSource(http, settings.muse, keys.muse_api_key))
+    adzuna, jooble = settings.adzuna, settings.jooble
+    sources += [
+        AdzunaSource(
+            http,
+            adzuna,
+            keys.adzuna_app_id,
+            keys.adzuna_app_key,
+            CallBudget(daily_limit=adzuna.daily_calls),
+        ),
+        JoobleSource(
+            http,
+            jooble,
+            keys.jooble_api_key,
+            CallBudget(daily_limit=jooble.daily_calls, total_limit=jooble.total_calls),
+        ),
+        MuseSource(http, settings.muse, keys.muse_api_key),
+    ]
     return sources
 
 

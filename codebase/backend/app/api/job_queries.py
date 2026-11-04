@@ -158,6 +158,8 @@ def primary_url(links: list[JobSourceLink]) -> str | None:
 
 
 def _url_order(link: JobSourceLink) -> tuple[bool, int, int]:
+    # Open first, unlike store.link_order (which picks whose *details* a job shows, and prefers a
+    # closed board's full text over an open snippet): a closed listing's page is usually gone.
     return (link.closed_at is not None, link_rank(link.source), link.id or 0)
 
 

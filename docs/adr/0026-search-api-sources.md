@@ -12,13 +12,16 @@ and Jooble send only a ~500-character snippet. The Muse has no keyword parameter
 neither of its sort orders is by date.
 
 ## Decision
-- **Fixed board per source** (`adzuna:us`, `jooble:all`, `muse:all`), `full_listing = False`.
+- **Fixed board per source** (`adzuna:us`, `jooble:all`, `muse:all`), `full_listing = False`. All three
+  are always built; one turned off in config, without its key or (The Muse) without categories is
+  "not run", and its stored jobs still close by age.
 - **Close by age** (FR-7 b): in `save_board`, a search link closes once its job's posting date (or
   first-seen date) is older than `search.max_age_days`. A too-old job is never reopened. A company-board link
   for the same job keeps it open, because a job closes only when all its links have.
 - **Since-date per dashboard and source** (`search_watermark`, migration 0009). A search sends the start of
   the last *complete, saved* search, minus `sources.search_overlap_days` (2). A fingerprint of the
-  keywords, exclude words, search filters and the source's own settings is stored with it; when it changes,
+  keywords the source sends (the first `max_keywords`), exclude words, search filters and the source's own
+  settings (incl. `max_pages`) is stored with it; when it changes,
   the full `max_age_days` window is searched again. The watermark only moves in the same transaction that
   saves the jobs. Adzuna sends it as `max_days_old`. Jooble (no date filter) and The Muse (not sorted by
   date) ignore it, and the local filters drop old jobs.
@@ -32,7 +35,10 @@ neither of its sort orders is by date.
 - **Run states**: `SourceRun.not_run_reason` (no key, budget spent, nothing configured, dry run) and
   `incomplete_reason`, next to `error`. Dry runs never spend a budget.
 - **Link ranking** (`LINK_RANK`): company boards (0) > The Muse (1) > Adzuna and Jooble (2), so a snippet
-  never owns a job's details, and the dashboard links to the company's page first.
+  never owns a job's details (not even when it reposts a closed board job: the job reopens, the text
+  stays). The dashboard's link prefers an *open* listing first, then rank, since a closed page is gone.
+- **Page caps**: Adzuna is newest first, so hitting `max_pages` keeps the newest and still counts as
+  complete (searching again couldn't reach the rest); it's logged. The Muse's capped read is incomplete.
 - **Secrets**: PoliteHttp gets the key values and replaces them (raw and URL-encoded) with `***` in
   every error it raises, raised `from None` so no chained httpx error repeats the URL. The run log is
   scrubbed again, and the `httpx` logger is set to WARNING.

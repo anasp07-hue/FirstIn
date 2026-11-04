@@ -53,13 +53,11 @@ def test_dry_run_fails_when_every_board_fails() -> None:
 
 def test_dry_run_with_no_companies() -> None:
     out = io.StringIO()
-    from tests.ingest.test_run import BOARDS_ONLY
-
-    code = dry_run(
-        ["x"], CompanyBoards(), SearchDefaults(), http_for({}), NOW, out, settings=BOARDS_ONLY
-    )
+    # The search APIs are always built, so there's always something; none of them runs in a
+    # dry run without keys or Muse categories, and nothing ran, so it fails.
+    code = dry_run(["x"], CompanyBoards(), SearchDefaults(), http_for({}), NOW, out)
     assert code == EXIT_FAILED
-    assert "No job sources configured" in out.getvalue()
+    assert "Boards: 0 ok, 0 failed, 3 not run" in out.getvalue()
 
 
 def test_a_mode_is_required() -> None:

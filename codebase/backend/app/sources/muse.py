@@ -36,7 +36,7 @@ from app.sources.base import (
 )
 from app.sources.http import PoliteHttp
 from app.sources.job_type import classify_job_type
-from app.sources.search import stop_partway
+from app.sources.search import dedupe_key, stop_partway
 from app.sources.text import html_to_text, join_locations, mentions_remote
 
 API_URL = "https://www.themuse.com/api/public/jobs"
@@ -70,6 +70,7 @@ class MuseSource:
     name = "muse"
     full_listing = False
     budget = None  # no quota worth counting: 500 requests an hour, at 1 a second
+    max_keywords = None  # it sends no keywords; they're all matched locally
 
     def __init__(self, http: PoliteHttp, config: MuseConfig, api_key: str | None) -> None:
         self.http = http
@@ -86,6 +87,8 @@ class MuseSource:
         self._api_key = api_key
 
     def fetch(self, query: SearchQuery) -> list[RawJob]:
+        if not self.config.enabled:
+            raise SourceSkipped("turned off in config.yaml (sources.muse.enabled)")
         if not (self.config.categories or self.config.levels):
             raise SourceSkipped("set sources.muse.categories or levels in config.yaml")
         fetched_at = datetime.now(UTC)
@@ -103,7 +106,7 @@ class MuseSource:
                     source=self.name, board=self.board, company="", payload=result,
                     fetched_at=fetched_at,
                 )  # fmt: skip
-                raws.setdefault(str(result.get("id")), raw)
+                raws.setdefault(dedupe_key(result), raw)
             page += 1
         if page_count > self.config.max_pages:
             raise FetchIncomplete(

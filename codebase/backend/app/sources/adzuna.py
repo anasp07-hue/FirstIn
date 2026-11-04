@@ -25,7 +25,9 @@ Quirks (checked against a live response, 2026-11-03):
   shows "via Adzuna" on these jobs.
 """
 
+import logging
 import math
+import re
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -44,9 +46,12 @@ from app.sources.base import (
 from app.sources.budget import CallBudget
 from app.sources.http import PoliteHttp
 from app.sources.job_type import classify_job_type
-from app.sources.search import stop_partway
+from app.sources.search import dedupe_key, stop_partway
 from app.sources.text import html_to_text, mentions_remote
 
+log = logging.getLogger(__name__)
+
+COUNTY = re.compile(r"\b(county|parish|borough)$", re.IGNORECASE)
 API_URL = "https://api.adzuna.com/v1/api/jobs/{country}/search/{page}"
 PAGE_SIZE = 50  # the most Adzuna returns per page
 # Salaries are in the country's currency; an unknown country's salaries are dropped.
@@ -101,11 +106,14 @@ class AdzunaSource:
         self.config = config
         self.board = config.country  # fixed: a job's board must never change
         self.label = f"{self.name}:{self.board}"
-        self.search_settings = f"country={config.country}"
+        self.search_settings = f"country={config.country} max_pages={config.max_pages}"
+        self.max_keywords: int | None = config.max_keywords
         self.budget = budget
         self._app_id, self._app_key = app_id, app_key
 
     def fetch(self, query: SearchQuery) -> list[RawJob]:
+        if not self.config.enabled:
+            raise SourceSkipped("turned off in config.yaml (sources.adzuna.enabled)")
         if not (self._app_id and self._app_key):
             raise SourceSkipped("no ADZUNA_APP_ID / ADZUNA_APP_KEY in .env")
         keywords = query.keywords[: self.config.max_keywords]
@@ -125,9 +133,18 @@ class AdzunaSource:
                         source=self.name, board=self.board, company="", payload=result,
                         fetched_at=fetched_at,
                     )  # fmt: skip
-                    raws.setdefault(_id_or_blank(result), raw)
+                    raws.setdefault(dedupe_key(result), raw)
                 if len(results) < PAGE_SIZE:
                     break
+            else:
+                # Newest first, so what's left out is older; searching again wouldn't reach it
+                # either. Raise sources.adzuna.max_pages for more.
+                log.warning(
+                    "%s: %r has more than %d pages of results; kept the newest",
+                    self.label,
+                    keyword,
+                    self.config.max_pages,
+                )
         return list(raws.values())
 
     def _page(
@@ -193,19 +210,13 @@ def max_days_old(since: datetime, now: datetime) -> int:
     return max(1, math.ceil((now - since) / timedelta(days=1)))
 
 
-def _id_or_blank(payload: dict[str, Any]) -> str:
-    try:
-        return payload_id(payload)
-    except ValueError:
-        return f"unreadable-{id(payload)}"  # kept, so the runner counts it as unreadable
-
-
 def _location(location: _Location) -> str | None:
-    """ "Redmond, Washington, US" from area ["US", "Washington", "King County", "Redmond"]; the
-    county is left out. Falls back to display_name."""
+    """The place, its state and its country, without the county: "Redmond, Washington, US" from
+    area ["US", "Washington", "King County", "Redmond"]. Falls back to display_name."""
     area = [part.strip() for part in location.area if part and part.strip()]
     if area:
-        parts = ([area[-1]] if len(area) >= 3 else []) + area[1:2] + area[:1]
+        place = area[-1] if len(area) >= 3 and not COUNTY.search(area[-1]) else None
+        parts = ([place] if place else []) + area[1:2] + area[:1]
         return ", ".join(dict.fromkeys(parts))
     return (location.display_name or "").strip() or None
 

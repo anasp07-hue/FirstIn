@@ -50,6 +50,7 @@ class FakeSearch(FakeSource):
         super().__init__(name, "us", company, jobs)
         self.budget = budget
         self.search_settings = "country=us"
+        self.max_keywords: int | None = None
         self.skip: str | None = None
         self.fail_after: int | None = None
         self.queries: list[SearchQuery] = []
@@ -651,3 +652,69 @@ def test_typed_keywords_come_before_synonyms(engine: Engine) -> None:
         clock=lambda: NOW,
     )
     assert report.keywords == ["data engineer", "analyst", "etl developer"]
+
+
+# --- code-review regressions -----------------------------------------------------------------
+
+
+def test_a_snippet_reposting_a_closed_board_job_reopens_it_but_keeps_the_text(
+    engine: Engine,
+) -> None:
+    dashboard = make_dashboard(engine, "Data", "data engineer")
+    refresh(engine, dashboard, [board_job()])
+    gone = FakeSource("greenhouse", "acme", "Acme", [posting("other", "Designer")])
+    refresh(engine, dashboard, [gone])
+    assert only_job(engine).closed_at is not None
+
+    refresh(engine, dashboard, [search_job()])
+    job = only_job(engine)
+    assert job.closed_at is None  # still listed on Adzuna
+    assert job.description == FULL  # but the board's text stays
+
+
+def test_the_fingerprint_counts_only_the_keywords_a_source_sends() -> None:
+    from app.ingest.search_window import search_fingerprint
+
+    query = SearchQuery(keywords=["a", "b", "c"])
+    capped = search_fingerprint(query, MONTH, "s", max_keywords=2)
+    more = query.model_copy(update={"keywords": ["a", "b", "c", "d"]})
+    assert search_fingerprint(more, MONTH, "s", max_keywords=2) == capped  # d is never sent
+    reordered = query.model_copy(update={"keywords": ["c", "a", "b"]})
+    assert search_fingerprint(reordered, MONTH, "s", max_keywords=2) != capped  # c now is
+    assert search_fingerprint(query, MONTH, "s") != capped  # no cap: all three
+
+
+def test_a_since_date_that_cant_be_read_fails_only_that_source(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import app.ingest.refresh as refresh_module
+
+    def locked(*_: Any, **__: Any) -> Any:
+        raise RuntimeError("database is locked")
+
+    monkeypatch.setattr(refresh_module, "load_watermark", locked)
+    dashboard = make_dashboard(engine, "Data", "data engineer")
+    search = search_job()
+    report = refresh(engine, dashboard, [search, board_job()])
+    assert (
+        report.boards[0].result.error == "couldn't read its since-date or call count: RuntimeError"
+    )
+    assert search.queries == []  # not fetched
+    assert report.boards[1].result.ok and report.boards[1].counts.new == 1
+    assert [run.error is None for run in runs(engine)] == [False, True]
+
+
+def test_a_turned_off_search_source_is_not_run_and_its_jobs_still_age_out(engine: Engine) -> None:
+    from app.config import AdzunaConfig
+    from app.sources.adzuna import AdzunaSource
+    from tests.sources.helpers import scripted_http
+
+    dashboard = make_dashboard(engine, "Data", "data engineer")
+    refresh(engine, dashboard, [search_job()], search=MONTH)
+    http, seen = scripted_http(lambda _: None)
+    off = AdzunaSource(http, AdzunaConfig(enabled=False), "id", "key", None)
+    report = refresh(engine, dashboard, [off], search=MONTH, now=NOW + 31 * DAY)
+    assert report.boards[0].result.not_run_reason == (
+        "turned off in config.yaml (sources.adzuna.enabled)"
+    )
+    assert seen == [] and only_job(engine).closed_at is not None

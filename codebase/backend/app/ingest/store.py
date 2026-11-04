@@ -123,25 +123,22 @@ def job_for_new_listing(
         counts.new += 1
         return job
 
-    if job.closed_at is not None:
+    # The new link owns the job's details only if it outranks every link the job already has
+    # (a company board arriving after a search API's snippet, or any board reposting a job whose
+    # links have all closed). A snippet never takes over from a board, even a closed one.
+    existing = session.exec(
+        select(JobSourceLink.source, JobSourceLink.closed_at).where(JobSourceLink.job_id == job.id)
+    ).all()
+    owner = owns_on_arrival(
+        link_rank(listing.source),
+        [(link_rank(source), closed_at is not None) for source, closed_at in existing],
+    )
+    updates = changed_fields(job, listing, owner=owner)
+    if owner and job.closed_at is not None:
         # A repost of a closed job. It keeps its row (so the user's status and notes carry
-        # over), but takes the new details and date, or it would sort as old.
-        updates = changed_fields(job, listing, owner=True)
+        # over), but takes the new date, or it would sort as old.
         if listing.posted_at is not None and listing.posted_at != job.posted_at:
             updates["posted_at"] = listing.posted_at
-    else:
-        # The job is open on another source, which owns its details, unless this listing
-        # outranks every link it has (a company board arriving after a search API's snippet).
-        existing = session.exec(
-            select(JobSourceLink.source, JobSourceLink.closed_at).where(
-                JobSourceLink.job_id == job.id
-            )
-        ).all()
-        owner = owns_on_arrival(
-            link_rank(listing.source),
-            [(link_rank(source), closed_at is not None) for source, closed_at in existing],
-        )
-        updates = changed_fields(job, listing, owner=owner)
     if updates:
         _apply(job, updates)
         counts.updated += 1

@@ -26,11 +26,18 @@ from app.models import SearchWatermark
 from app.sources.base import SearchQuery
 
 
-def search_fingerprint(query: SearchQuery, search: SearchDefaults, search_settings: str) -> str:
-    """sha256 of what decides which jobs a search keeps. Ignores keyword order, case and the
-    since-date itself."""
+def search_fingerprint(
+    query: SearchQuery,
+    search: SearchDefaults,
+    search_settings: str,
+    max_keywords: int | None = None,
+) -> str:
+    """sha256 of what decides which jobs a search keeps: the keywords the source sends (the first
+    `max_keywords`), exclude words, filters and the source's own settings. Ignores the order and
+    case of those keywords and the since-date itself."""
+    sent = query.keywords[:max_keywords] if max_keywords is not None else query.keywords
     canonical = {
-        "keywords": sorted({keyword.casefold() for keyword in query.keywords}),
+        "keywords": sorted({keyword.casefold() for keyword in sent}),
         "exclude": sorted({word.casefold() for word in query.exclude_keywords}),
         # The local filters count too: a job they rejected was never stored, so widening one
         # needs the full window again.

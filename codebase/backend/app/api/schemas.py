@@ -125,6 +125,12 @@ class RefreshBoardOut(BaseModel):
     closed: int
     reopened: int
     error: str | None = Field(description="Null when the fetch worked.")
+    not_run_reason: str | None = Field(
+        description="Why the source didn't run (no API key, call budget used up); not a failure."
+    )
+    incomplete_reason: str | None = Field(
+        description="Why a search source stopped partway; what it found was still saved."
+    )
 
 
 class RefreshOut(BaseModel):
@@ -132,6 +138,7 @@ class RefreshOut(BaseModel):
     boards: list[RefreshBoardOut]
     boards_ok: int
     boards_failed: int
+    boards_not_run: int = Field(description="Sources skipped on purpose: no key, no budget left.")
     scoring: str | None = Field(description="Why new jobs weren't scored, if they weren't.")
 
 

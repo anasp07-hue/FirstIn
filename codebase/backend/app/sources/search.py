@@ -7,9 +7,16 @@ have small quotas, and a page or keyword after the first can fail. What they fou
 is kept, marked incomplete (`stop_partway`).
 """
 
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
-from app.sources.base import BudgetSpent, FetchIncomplete, JobSource, RawJob, SourceError
+from app.sources.base import (
+    BudgetSpent,
+    FetchIncomplete,
+    JobSource,
+    RawJob,
+    SourceError,
+    payload_id,
+)
 from app.sources.budget import CallBudget
 
 
@@ -20,9 +27,12 @@ class SearchSource(JobSource, Protocol):
     # The source's call budget (quota), or None when it has none. The refresh loads today's count
     # into it before fetching and saves the calls it made afterwards.
     budget: CallBudget | None
-    # The source's own settings that decide what it returns (e.g. "country=us"), as text. A change
-    # starts its since-date over (app/ingest/search_window.py).
+    # The source's own settings that decide what it returns (e.g. "country=us max_pages=2"), as
+    # text. A change starts its since-date over (app/ingest/search_window.py).
     search_settings: str
+    # How many of the query's keywords it sends, first ones first; None = all (The Muse matches
+    # them all locally). Only these count in the since-date's fingerprint.
+    max_keywords: int | None
 
 
 def stop_partway(
@@ -37,3 +47,12 @@ def stop_partway(
     if not succeeded:
         return error
     return FetchIncomplete(raws, f"stopped after {done}: {error}")
+
+
+def dedupe_key(payload: dict[str, Any], key: str = "id") -> str:
+    """A result's id, for dropping the same job found by two keywords or pages. A result without
+    a readable id gets a key of its own, so it's kept and the runner counts it as unreadable."""
+    try:
+        return payload_id(payload, key)
+    except ValueError:
+        return f"unreadable-{id(payload)}"

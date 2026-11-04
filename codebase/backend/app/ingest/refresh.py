@@ -115,24 +115,27 @@ def refresh_dashboard(
         started_at = clock()
         source_query, query_hash, budget = query, None, None
         if isinstance(source, SearchSource):
-            query_hash = search_fingerprint(query, search, source.search_settings)
+            query_hash = search_fingerprint(
+                query, search, source.search_settings, source.max_keywords
+            )
             budget = source.budget
-            with Session(engine) as session:
-                mark = load_watermark(session, dashboard_id, source.name, source.board)
-                since = since_for(
-                    mark.last_searched_at if mark else None,
-                    mark.query_hash if mark else None,
-                    query_hash,
-                    started_at,
+            try:
+                source_query = _with_since(
+                    engine, dashboard_id, source, query, query_hash, started_at, search,
                     search_overlap_days,
-                    search.max_age_days,
-                )
-                if budget is not None:
-                    day = started_at.date()
-                    budget.start(
-                        calls_on(session, source.name, day), calls_ever(session, source.name)
-                    )
-            source_query = query.model_copy(update={"since": since})
+                )  # fmt: skip
+            except Exception as error:  # one source's bookkeeping must not stop the others
+                log.exception("couldn't read the since-date or call count of %s", source.label)
+                result = BoardResult(
+                    label=source.label, source=source.name, board=source.board,
+                    error=f"couldn't read its since-date or call count: {type(error).__name__}",
+                )  # fmt: skip
+                _save_failed_run(engine, dashboard_id, result, started_at, clock(), secrets)
+                outcome = BoardOutcome(result, BoardCounts(close_skipped_reason="not fetched"))
+                report.boards.append(outcome)
+                if on_board:
+                    on_board(outcome)
+                continue
         result = process_board(source, source_query, search, started_at, classify)
         result.since = source_query.since
         if budget is not None:
@@ -174,6 +177,49 @@ def refresh_dashboard(
                 dashboard.last_refreshed_at = clock()
                 session.commit()
     return report
+
+
+def _with_since(
+    engine: Engine,
+    dashboard_id: int,
+    source: SearchSource,
+    query: SearchQuery,
+    query_hash: str,
+    started_at: datetime,
+    search: SearchDefaults,
+    overlap_days: int,
+) -> SearchQuery:
+    """The query with this source's since-date, and its budget loaded with today's calls."""
+    with Session(engine) as session:
+        mark = load_watermark(session, dashboard_id, source.name, source.board)
+        since = since_for(
+            mark.last_searched_at if mark else None,
+            mark.query_hash if mark else None,
+            query_hash,
+            started_at,
+            overlap_days,
+            search.max_age_days,
+        )
+        if source.budget is not None:
+            day = started_at.date()
+            source.budget.start(
+                calls_on(session, source.name, day), calls_ever(session, source.name)
+            )
+    return query.model_copy(update={"since": since})
+
+
+def _save_failed_run(
+    engine: Engine,
+    dashboard_id: int,
+    result: BoardResult,
+    started_at: datetime,
+    finished_at: datetime,
+    secrets: Sequence[str],
+) -> None:
+    counts = BoardCounts(close_skipped_reason="save failed")
+    with Session(engine) as session:
+        session.add(_source_run(dashboard_id, result, counts, started_at, finished_at, secrets))
+        session.commit()
 
 
 def _record_calls(engine: Engine, source: str, started_at: datetime, calls: int) -> None:
