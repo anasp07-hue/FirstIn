@@ -109,7 +109,9 @@ def refresh_dashboard(
             _record_calls(engine, source.name, started_at, budget.made)
         try:
             with Session(engine) as session:
-                counts = save_board(session, dashboard_id, result, clock())
+                counts = save_board(
+                    session, dashboard_id, result, clock(), max_age_days=search.max_age_days
+                )
                 session.add(_source_run(dashboard_id, result, counts, started_at, clock(), secrets))
                 session.commit()
         except Exception as error:  # one board's save must not stop the others (FR-8)

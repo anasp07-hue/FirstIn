@@ -411,3 +411,88 @@ def test_the_dashboard_links_to_the_best_open_listing() -> None:
         "https://lever.example/2"
     )
     assert primary_url([]) is None
+
+
+# --- closing by age (FR-7 b) -----------------------------------------------------------------
+
+MONTH = SearchDefaults(max_age_days=30)
+
+
+@pytest.mark.parametrize(
+    ("max_age", "open_ids", "closed_ids", "seen", "close", "reopen"),
+    [
+        (30, {"old", "new"}, set(), set(), {"old"}, set()),  # too old closes, seen or not
+        (30, set(), {"new"}, {"new"}, set(), {"new"}),  # a fresh job seen again reopens
+        (30, set(), {"old"}, {"old"}, set(), set()),  # ...a too-old one doesn't
+        (None, {"old"}, set(), set(), set(), set()),  # no max age: never closes
+    ],
+)
+def test_plan_by_age(
+    max_age: int | None,
+    open_ids: set[str],
+    closed_ids: set[str],
+    seen: set[str],
+    close: set[str],
+    reopen: set[str],
+) -> None:
+    from app.ingest.closing import plan_by_age
+
+    posted = {"old": NOW - timedelta(days=31), "new": NOW - timedelta(days=29)}
+    plan = plan_by_age(open_ids, closed_ids, seen, posted, NOW, max_age)
+    assert (plan.close, plan.reopen) == (close, reopen)
+
+
+def test_a_search_job_closes_once_it_is_older_than_max_age(engine: Engine) -> None:
+    dashboard = make_dashboard(engine, "Data", "data engineer")
+    refresh(engine, dashboard, [search_job()], search=MONTH)  # posted a day before NOW
+    soon = refresh(engine, dashboard, [search_job()], search=MONTH, now=NOW + timedelta(days=29))
+    assert soon.boards[0].counts.closed == 0 and only_job(engine).closed_at is None
+
+    late = NOW + timedelta(days=31)
+    report = refresh(engine, dashboard, [search_job()], search=MONTH, now=late)
+    assert report.boards[0].counts.closed == 1 and only_job(engine).closed_at == late
+    again = refresh(engine, dashboard, [search_job()], search=MONTH, now=late)
+    assert (again.boards[0].counts.closed, again.boards[0].counts.reopened) == (0, 0)
+
+
+def test_search_jobs_close_by_age_even_when_the_source_does_not_run(engine: Engine) -> None:
+    dashboard = make_dashboard(engine, "Data", "data engineer")
+    refresh(engine, dashboard, [search_job()], search=MONTH)
+    source = search_job()
+    source.skip = "no key"
+    refresh(engine, dashboard, [source], search=MONTH, now=NOW + timedelta(days=31))
+    assert only_job(engine).closed_at is not None
+
+
+def test_a_board_link_keeps_a_too_old_search_job_open(engine: Engine) -> None:
+    dashboard = make_dashboard(engine, "Data", "data engineer")
+    refresh(engine, dashboard, [board_job(), search_job()], search=MONTH)
+    late = NOW + timedelta(days=40)
+
+    refresh(engine, dashboard, [board_job(), search_job()], search=MONTH, now=late)
+    from tests.ingest.test_refresh import links
+
+    stored = links(engine)
+    assert stored["adzuna:adzuna1"].closed_at == late
+    assert stored["greenhouse:g1"].closed_at is None
+    assert only_job(engine).closed_at is None  # still on the company's board
+
+    gone = FakeSource("greenhouse", "acme", "Acme", [posting("other", "Designer")])
+    refresh(engine, dashboard, [gone], search=MONTH, now=late + timedelta(days=1))
+    assert only_job(engine).closed_at == late + timedelta(days=1)
+
+
+def test_an_undated_search_job_ages_from_when_it_was_first_seen(engine: Engine) -> None:
+    dashboard = make_dashboard(engine, "Data", "data engineer")
+    refresh(engine, dashboard, [search_job(posted_at=None)], search=MONTH)
+    refresh(
+        engine, dashboard, [search_job(posted_at=None)], search=MONTH, now=NOW + timedelta(days=31)
+    )
+    assert only_job(engine).closed_at is not None
+
+
+def test_full_listings_still_ignore_age(engine: Engine) -> None:
+    dashboard = make_dashboard(engine, "Data", "data engineer")
+    refresh(engine, dashboard, [board_job()], search=MONTH)
+    refresh(engine, dashboard, [board_job()], search=MONTH, now=NOW + timedelta(days=90))
+    assert only_job(engine).closed_at is None

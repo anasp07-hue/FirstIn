@@ -17,8 +17,9 @@ that word a job differently ("Remote (US)" vs "US Remote") would overwrite each 
 refresh, and `updated` would never reach 0; and Adzuna's 500-character snippet would replace a
 company board's full description.
 3. Every matching job is added to the dashboard, once (the (dashboard, job) pair is unique).
-4. Close links missing from a trustworthy full listing, and reopen ones that came back
-   (app/ingest/closing.py). A job closes only when all its links have.
+4. Close links missing from a trustworthy full listing, and reopen ones that came back; a search
+   source's links close by age instead (app/ingest/closing.py). A job closes only when all its
+   links have.
 
 This is an *upsert* (insert, or update if it exists) done as select-then-write. The UNIQUE
 constraints are the safety net: a bug raises IntegrityError instead of storing a duplicate.
@@ -33,7 +34,7 @@ from typing import Any
 from sqlalchemy.dialects.sqlite import insert
 from sqlmodel import Session, col, select
 
-from app.ingest.closing import can_close, job_closed_at, plan_board
+from app.ingest.closing import can_close, job_closed_at, plan_board, plan_by_age
 from app.ingest.dedupe import canonical_key
 from app.ingest.run import BoardResult
 from app.models import DashboardJob, Job, JobSourceLink
@@ -173,8 +174,14 @@ def add_to_dashboard(session: Session, dashboard_id: int, job_id: int, now: date
 
 
 def save_board(
-    session: Session, dashboard_id: int, result: BoardResult, now: datetime
+    session: Session,
+    dashboard_id: int,
+    result: BoardResult,
+    now: datetime,
+    max_age_days: int | None = None,
 ) -> BoardCounts:
+    """`max_age_days` (search.max_age_days) closes a search source's links by age; full listings
+    ignore it."""
     counts = BoardCounts()
     links = session.exec(
         select(JobSourceLink).where(
@@ -236,9 +243,23 @@ def save_board(
             counts.added += 1
 
     counts.close_skipped_reason = can_close(result)
-    plan = plan_board(
-        open_ids, closed_ids, result.seen_ids, closing_allowed=counts.close_skipped_reason is None
-    )
+    if result.full_listing:
+        plan = plan_board(
+            open_ids,
+            closed_ids,
+            result.seen_ids,
+            closing_allowed=counts.close_skipped_reason is None,
+        )
+    else:
+        # By age, on every save, even a failed or skipped fetch: age doesn't depend on it, and
+        # the jobs of a source whose key was removed still close in time. An undated job ages
+        # from when it was first seen.
+        posted_at = {
+            id_: jobs_by_id[link.job_id].posted_at or link.first_seen_at
+            for id_, link in links_by_id.items()
+            if link.job_id in jobs_by_id
+        }
+        plan = plan_by_age(open_ids, closed_ids, result.seen_ids, posted_at, now, max_age_days)
     for external_id in plan.close:
         links_by_id[external_id].closed_at = now
         touched_jobs.add(links_by_id[external_id].job_id)

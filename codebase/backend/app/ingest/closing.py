@@ -8,12 +8,17 @@ keywords, or refreshing a "designer" dashboard would close every data job):
     reopen = stored closed ids & ids in today's listing   (always: it's positive evidence)
 
 A job is closed only when every one of its links is closed, so a job still listed on one site
-stays open. Time alone never closes anything: nothing here looks at the clock, so a week with
-the laptop off changes nothing. See ADR 0008.
+stays open. For full listings, time alone never closes anything: a week with the laptop off
+changes nothing. See ADR 0008.
+
+Search APIs (Adzuna, Jooble, The Muse) return only the results of a query, so a job missing from
+them proves nothing. Their links close by age instead (FR-7 b, ADR 0026): once the job's posting
+date is older than `search.max_age_days`, the same window the filters keep. A company board
+listing the same job keeps the job open, because a job closes only when all its links have.
 """
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from app.ingest.run import BoardResult
 
@@ -47,6 +52,25 @@ def plan_board(
         close=(open_ids - seen_ids) if closing_allowed else set(),
         reopen=closed_ids & seen_ids,
     )
+
+
+def plan_by_age(
+    open_ids: set[str],
+    closed_ids: set[str],
+    seen_ids: set[str],
+    posted_at: dict[str, datetime],
+    now: datetime,
+    max_age_days: int | None,
+) -> BoardPlan:
+    """Closing for a search source: links whose job is older than `max_age_days` close, and a
+    closed link seen again reopens unless it's too old (so nothing closes and reopens in one go).
+    `max_age_days=None` means search links never close. `posted_at` is by external id."""
+    too_old = (
+        {id_ for id_, posted in posted_at.items() if now - posted > timedelta(days=max_age_days)}
+        if max_age_days is not None
+        else set()
+    )
+    return BoardPlan(close=open_ids & too_old, reopen=(closed_ids & seen_ids) - too_old)
 
 
 def job_closed_at(link_closed_ats: list[datetime | None]) -> datetime | None:

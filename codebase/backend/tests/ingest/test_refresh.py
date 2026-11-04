@@ -408,10 +408,12 @@ def test_a_board_that_fails_to_save_does_not_stop_the_others(
 
     real_save = refresh_module.save_board
 
-    def save_board(session: Session, dashboard_id: int, result: Any, now: datetime) -> Any:
+    def save_board(
+        session: Session, dashboard_id: int, result: Any, now: datetime, **kwargs: Any
+    ) -> Any:
         if result.board == "broken":
             raise IntegrityError("INSERT INTO job ... secret job text", {}, Exception("boom"))
-        return real_save(session, dashboard_id, result, now)
+        return real_save(session, dashboard_id, result, now, **kwargs)
 
     monkeypatch.setattr(refresh_module, "save_board", save_board)
     first = FakeSource("greenhouse", "acme", "Acme", [posting("1")])
