@@ -51,6 +51,8 @@ sources:
     total_calls: 450     # calls ever, kept under the key's 500
     max_keywords: 3
     max_pages: 1
+  remoteok:              # Remote OK's newest ~100 remote jobs; no key, one request per refresh
+    enabled: true
   muse:                  # no key needed (MUSE_API_KEY raises its rate limit); no keyword search:
     enabled: true        #   it lists by category/level/location and keywords are matched locally
     categories: []       # e.g. ["Software Engineering", "Data Science"]; runs once this or levels is set

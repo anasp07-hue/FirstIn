@@ -9,7 +9,6 @@ from app.config import CompanyBoards, SearchDefaults, SourcesConfig
 from app.ingest.run import build_sources, collect, fetch_raws, filter_board, read_board
 from app.sources.base import Listing, RawJob, SearchQuery
 from app.sources.http import PoliteHttp, make_client
-from app.sources.search import SearchSource
 from app.sources.smartrecruiters import SmartRecruitersSource
 from tests.sources.helpers import load_fixture
 
@@ -19,8 +18,9 @@ GREENHOUSE = load_fixture("greenhouse.json")
 
 
 def boards_only(sources: list[Any]) -> list[Any]:
-    """Without the search APIs (always built); they're tested in test_search_sources.py."""
-    return [source for source in sources if not isinstance(source, SearchSource)]
+    """Company boards only: without the search APIs and feeds (always built; tested with their
+    adapters and in test_search_sources.py)."""
+    return [source for source in sources if source.full_listing]
 
 
 def routed_http(routes: dict[str, httpx.Response]) -> PoliteHttp:
@@ -50,6 +50,7 @@ def test_build_sources_makes_one_adapter_per_company() -> None:
         "adzuna:us",
         "jooble:all",
         "muse:all",
+        "remoteok:all",
     ]
     boards = [source.label for source in boards_only(build_sources(companies, routed_http({})))]
     assert boards == labels[:5]

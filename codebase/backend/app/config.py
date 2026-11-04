@@ -247,6 +247,14 @@ class MuseConfig(BaseModel):
     max_pages: int = Field(default=50, ge=1, le=500)
 
 
+class RemoteOKConfig(BaseModel):
+    """Remote OK's feed of the newest remote jobs (no key; one request per refresh)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = True
+
+
 class SourcesConfig(BaseModel):
     """How the job sources behave (Stage 9). Which companies to watch is `companies`."""
 
@@ -264,6 +272,7 @@ class SourcesConfig(BaseModel):
     adzuna: AdzunaConfig = AdzunaConfig()
     jooble: JoobleConfig = JoobleConfig()
     muse: MuseConfig = MuseConfig()
+    remoteok: RemoteOKConfig = RemoteOKConfig()
 
 
 class AppConfig(BaseModel):

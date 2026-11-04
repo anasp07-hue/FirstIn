@@ -42,6 +42,7 @@ from app.sources.jooble import JoobleSource
 from app.sources.keys import SourceKeys
 from app.sources.lever import LeverSource
 from app.sources.muse import MuseSource
+from app.sources.remoteok import RemoteOKSource
 from app.sources.search import SearchSource
 from app.sources.smartrecruiters import SmartRecruitersSource
 from app.sources.workable import WorkableSource
@@ -113,7 +114,7 @@ def build_sources(
     settings: SourcesConfig | None = None,
     keys: SourceKeys | None = None,
 ) -> list[JobSource]:
-    """One adapter per (ATS, company) in the config, then the enabled search APIs.
+    """One adapter per (ATS, company) in the config, then the search APIs and feeds.
 
     Every search API is built, even one turned off in config or without its key: its fetch says
     "not run" and why, so the run log shows it, and the jobs it already stored still close by age
@@ -148,6 +149,7 @@ def build_sources(
         ),
         MuseSource(http, settings.muse, keys.muse_api_key),
     ]
+    sources += [RemoteOKSource(http, settings.remoteok)]
     return sources
 
 
