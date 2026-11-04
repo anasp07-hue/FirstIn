@@ -250,7 +250,8 @@ def refresh(
         return EXIT_FAILED
     classify = JobTypeClassifier(engine, llm) if llm else None
     similar = SimilarTitleFinder(engine, llm) if llm else None
-    what = f'"{name}"' if name else f"{len(names)} dashboards"
+    plural = "" if len(names) == 1 else "s"
+    what = f'"{name}"' if name else f"{len(names)} dashboard{plural}"
     print(
         f"Refreshing {what} from {len(sources)} boards (in parallel by host, about 1 request/"
         "second each)...",
