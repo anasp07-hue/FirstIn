@@ -2,8 +2,8 @@
 
 Several dashboards are refreshed in one pass, so each company board is fetched once (FR-8b):
 
-    company boards, one at a time:
-        fetch + normalize                (app/ingest/run.py; no database open), with every
+    company boards, in parallel by host, saved one at a time as they arrive:
+        fetch + normalize                (app/ingest/fetch_pass.py; no database open), with every
                                          dashboard's keywords together (only SmartRecruiters uses
                                          them, to pick which jobs to fetch in full)
         per dashboard: filter, then one transaction: save_board + a SourceRun row
@@ -24,6 +24,7 @@ nothing left to change except their own dashboard's matches.
 
 import logging
 from collections.abc import Callable, Sequence
+from contextlib import closing
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
@@ -31,15 +32,15 @@ from sqlalchemy import Engine
 from sqlmodel import Session
 
 from app.config import SearchDefaults
-from app.ingest.board_cache import BoardCache, fetch_or_reuse
+from app.ingest.board_cache import BoardCache
 from app.ingest.call_counts import add_calls, calls_ever, calls_on
+from app.ingest.fetch_pass import fetch_boards
 from app.ingest.filters import add_terms, expand_keywords
 from app.ingest.run import (
     BoardResult,
     Classify,
     filter_board,
     process_board,
-    read_board,
 )
 from app.ingest.search_window import (
     advance_watermark,
@@ -174,16 +175,19 @@ def refresh_dashboards(
     searches = [(i, source) for i, source in enumerate(sources) if isinstance(source, SearchSource)]
 
     # Company boards: one fetch, filtered and saved per dashboard.
+    # Fetched in parallel by host (app/ingest/fetch_pass.py), saved here as each one arrives.
     together = _together([plan.query for plan in plans], search)
-    for index, source in boards:
-        started_at = clock()
-        fetched, cached_at = fetch_or_reuse(source, together, cache, started_at)
-        board = read_board(source, fetched)
-        board.cached_at = cached_at
-        for plan in plans:
-            result = filter_board(board, plan.query.keywords, search, started_at, classify)
-            counts = _save(engine, plan.dashboard_id, result, started_at, clock, secrets, search)
-            saved(plan, index, BoardOutcome(result, counts))
+    with closing(fetch_boards(boards, together, cache, clock)) as fetched_boards:
+        for fetched in fetched_boards:
+            started_at = fetched.started_at
+            for plan in plans:
+                result = filter_board(
+                    fetched.board, plan.query.keywords, search, started_at, classify
+                )
+                counts = _save(
+                    engine, plan.dashboard_id, result, started_at, clock, secrets, search
+                )
+                saved(plan, fetched.index, BoardOutcome(result, counts))
 
     # Search APIs: their query, since-date and budget are each dashboard's own.
     for plan in plans:
