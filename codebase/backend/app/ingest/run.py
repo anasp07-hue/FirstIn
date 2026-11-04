@@ -36,6 +36,7 @@ from app.sources.base import (
 )
 from app.sources.budget import CallBudget
 from app.sources.greenhouse import GreenhouseSource
+from app.sources.himalayas import HimalayasSource
 from app.sources.http import PoliteHttp
 from app.sources.job_type import JobType
 from app.sources.jooble import JoobleSource
@@ -148,6 +149,7 @@ def build_sources(
             CallBudget(daily_limit=jooble.daily_calls, total_limit=jooble.total_calls),
         ),
         MuseSource(http, settings.muse, keys.muse_api_key),
+        HimalayasSource(http, settings.himalayas, keys.himalayas_api_key),
     ]
     sources += [RemoteOKSource(http, settings.remoteok)]
     return sources

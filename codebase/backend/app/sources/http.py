@@ -110,11 +110,17 @@ class PoliteHttp:
         self._lock = threading.Lock()
 
     def get_json(
-        self, url: str, params: Params | None = None, *, budget: CallBudget | None = None
+        self,
+        url: str,
+        params: Params | None = None,
+        *,
+        budget: CallBudget | None = None,
+        headers: Mapping[str, str] | None = None,
     ) -> Any:
         """GET `url` and return the parsed JSON body. Raises SourceError when it can't, and
-        BudgetSpent (before sending) when `budget` has no calls left."""
-        return self._request("GET", url, params=params, budget=budget)
+        BudgetSpent (before sending) when `budget` has no calls left. `headers` are extra request
+        headers (an API key sent as `Authorization`; Himalayas)."""
+        return self._request("GET", url, params=params, budget=budget, headers=headers)
 
     def post_json(self, url: str, body: Any, *, budget: CallBudget | None = None) -> Any:
         """POST `body` as JSON and return the parsed JSON reply. Only for APIs that search with
@@ -129,6 +135,7 @@ class PoliteHttp:
         params: Params | None = None,
         json_body: Any = None,
         budget: CallBudget | None,
+        headers: Mapping[str, str] | None = None,
     ) -> Any:
         for attempt in range(1, self._max_attempts + 1):
             is_last = attempt == self._max_attempts
@@ -137,7 +144,9 @@ class PoliteHttp:
             self._wait_for_rate_limit(url)
             retry_wait: float | None = None
             try:
-                with self._client.stream(method, url, params=params, json=json_body) as response:
+                with self._client.stream(
+                    method, url, params=params, json=json_body, headers=headers
+                ) as response:
                     if response.status_code in RETRY_STATUSES and not is_last:
                         retry_wait = self._retry_after(response) or self._backoff(attempt)
                     elif response.is_error:

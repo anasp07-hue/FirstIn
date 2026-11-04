@@ -50,6 +50,7 @@ def test_build_sources_makes_one_adapter_per_company() -> None:
         "adzuna:us",
         "jooble:all",
         "muse:all",
+        "himalayas:all",
         "remoteok:all",
     ]
     boards = [source.label for source in boards_only(build_sources(companies, routed_http({})))]

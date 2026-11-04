@@ -247,6 +247,17 @@ class MuseConfig(BaseModel):
     max_pages: int = Field(default=50, ge=1, le=500)
 
 
+class HimalayasConfig(BaseModel):
+    """Himalayas' remote-job search (no key needed; HIMALAYAS_API_KEY in .env gives you your
+    own allowance). Each keyword is one search, 20 jobs a page."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = True
+    max_keywords: int = Field(default=5, ge=1, le=50)
+    max_pages: int = Field(default=3, ge=1, le=50)  # per keyword
+
+
 class RemoteOKConfig(BaseModel):
     """Remote OK's feed of the newest remote jobs (no key; one request per refresh)."""
 
@@ -272,6 +283,7 @@ class SourcesConfig(BaseModel):
     adzuna: AdzunaConfig = AdzunaConfig()
     jooble: JoobleConfig = JoobleConfig()
     muse: MuseConfig = MuseConfig()
+    himalayas: HimalayasConfig = HimalayasConfig()
     remoteok: RemoteOKConfig = RemoteOKConfig()
 
 

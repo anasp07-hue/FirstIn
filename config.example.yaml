@@ -51,6 +51,10 @@ sources:
     total_calls: 450     # calls ever, kept under the key's 500
     max_keywords: 3
     max_pages: 1
+  himalayas:             # remote jobs; no key needed (HIMALAYAS_API_KEY gives you your own allowance)
+    enabled: true
+    max_keywords: 5      # one search per keyword, your own keywords first
+    max_pages: 3         # per keyword, 20 jobs each
   remoteok:              # Remote OK's newest ~100 remote jobs; no key, one request per refresh
     enabled: true
   muse:                  # no key needed (MUSE_API_KEY raises its rate limit); no keyword search:

@@ -36,6 +36,8 @@ class EnvSettings(BaseSettings):
     adzuna_app_key: SecretStr | None = None
     jooble_api_key: SecretStr | None = None
     muse_api_key: SecretStr | None = None  # optional: The Muse works without one, more slowly
+    # optional: without one, Himalayas shares a public allowance with every keyless caller
+    himalayas_api_key: SecretStr | None = None
 
 
 def load_env_settings(env_file: Path | None = None) -> EnvSettings:

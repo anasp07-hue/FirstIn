@@ -21,6 +21,7 @@ class SourceKeys:
     adzuna_app_key: str | None = field(default=None, repr=False)
     jooble_api_key: str | None = field(default=None, repr=False)
     muse_api_key: str | None = field(default=None, repr=False)
+    himalayas_api_key: str | None = field(default=None, repr=False)
 
     @classmethod
     def from_settings(cls, settings: EnvSettings) -> "SourceKeys":
@@ -29,9 +30,16 @@ class SourceKeys:
             adzuna_app_key=_value(settings.adzuna_app_key),
             jooble_api_key=_value(settings.jooble_api_key),
             muse_api_key=_value(settings.muse_api_key),
+            himalayas_api_key=_value(settings.himalayas_api_key),
         )
 
     def secrets(self) -> list[str]:
         """Every key that's set, for PoliteHttp to scrub from error messages."""
-        values = (self.adzuna_app_id, self.adzuna_app_key, self.jooble_api_key, self.muse_api_key)
+        values = (
+            self.adzuna_app_id,
+            self.adzuna_app_key,
+            self.jooble_api_key,
+            self.muse_api_key,
+            self.himalayas_api_key,
+        )
         return [value for value in values if value]

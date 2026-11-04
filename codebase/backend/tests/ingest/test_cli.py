@@ -9,7 +9,14 @@ import pytest
 from sqlalchemy import Engine
 from sqlmodel import Session
 
-from app.config import AppConfig, CompanyBoards, RemoteOKConfig, SearchDefaults, SourcesConfig
+from app.config import (
+    AppConfig,
+    CompanyBoards,
+    HimalayasConfig,
+    RemoteOKConfig,
+    SearchDefaults,
+    SourcesConfig,
+)
 from app.dashboards.service import DashboardError, create_dashboard
 from app.ingest.__main__ import EXIT_FAILED, EXIT_OK, dry_run, main, refresh
 from app.ingest.run import build_sources
@@ -19,8 +26,11 @@ from tests.scoring.helpers import SKILLS_FILE
 from tests.sources.helpers import load_fixture
 
 NOW = datetime(2026, 9, 27, 12, 0, tzinfo=UTC)
-# Remote OK is always built; these tests are about company boards, so it stays off ("not run").
-NO_FEEDS = SourcesConfig(remoteok=RemoteOKConfig(enabled=False))
+# The keyless feeds are always built and would run; these tests are about company boards, so
+# they stay off ("not run").
+NO_FEEDS = SourcesConfig(
+    remoteok=RemoteOKConfig(enabled=False), himalayas=HimalayasConfig(enabled=False)
+)
 
 
 def http_for(routes: dict[str, httpx.Response]) -> PoliteHttp:
@@ -72,7 +82,7 @@ def test_dry_run_with_no_companies() -> None:
         ["x"], CompanyBoards(), SearchDefaults(), http_for({}), NOW, out, settings=NO_FEEDS
     )
     assert code == EXIT_FAILED
-    assert "Boards: 0 ok, 0 failed, 4 not run" in out.getvalue()
+    assert "Boards: 0 ok, 0 failed, 5 not run" in out.getvalue()
 
 
 def test_a_mode_is_required() -> None:
