@@ -133,7 +133,9 @@ def test_a_search_api_job_also_on_a_company_board_is_one_job(engine: Engine) -> 
     }
     assert len(merged) == 1
     # Two of the three saved titles say "software engineer" (the third, "Software Engineering").
-    assert [b.counts.new for b in first.boards] == [2, 0]
+    # Company boards are saved before search APIs, so the board stored the shared job and Adzuna
+    # attached to it; the report lists them in the order given.
+    assert [b.counts.new for b in first.boards] == [1, 1]
 
     second = search_refresh(engine, dashboard, [adzuna, board])
     assert counts(engine) == {"job": 2, "job_source_link": 3, "dashboard_job": 2}

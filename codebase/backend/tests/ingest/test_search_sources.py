@@ -169,9 +169,9 @@ def test_the_run_log_tells_not_run_failed_and_incomplete_apart(engine: Engine) -
     report = refresh(engine, dashboard, [skipped, failed, partial])
 
     rows = [(r.source, r.error, r.not_run_reason, r.incomplete_reason) for r in runs(engine)]
-    assert rows == [
-        ("jooble", None, "no JOOBLE_API_KEY in .env", None),
+    assert rows == [  # company boards run first, then search APIs
         ("greenhouse", "HTTP 503 from greenhouse:acme", None, None),
+        ("jooble", None, "no JOOBLE_API_KEY in .env", None),
         ("adzuna", None, None, "stopped after 1 of 2 pages: HTTP 500 for a later page"),
     ]
     assert (report.boards_ok, report.boards_not_run) == (1, 1)
@@ -701,7 +701,7 @@ def test_a_since_date_that_cant_be_read_fails_only_that_source(
     )
     assert search.queries == []  # not fetched
     assert report.boards[1].result.ok and report.boards[1].counts.new == 1
-    assert [run.error is None for run in runs(engine)] == [False, True]
+    assert [run.error is None for run in runs(engine)] == [True, False]  # the board ran first
 
 
 def test_a_turned_off_search_source_is_not_run_and_its_jobs_still_age_out(engine: Engine) -> None:
