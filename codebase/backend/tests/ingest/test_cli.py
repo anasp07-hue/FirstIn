@@ -193,3 +193,53 @@ def test_a_missing_resume_skips_scoring_without_failing_the_refresh(
     )
     assert code == EXIT_OK
     assert "Not scoring jobs" in out.getvalue()
+
+
+# --- Stage 9a2: --all and the session cache ---
+
+
+def test_refresh_all_fetches_each_board_once_for_every_dashboard(engine: Engine) -> None:
+    requests: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request.url.path)
+        return httpx.Response(200, json=load_fixture("greenhouse.json"))
+
+    http = PoliteHttp(make_client(httpx.MockTransport(handler)), sleep=lambda _: None)
+    sources = build_sources(CompanyBoards(greenhouse={"discord": "Discord"}), http)
+    with Session(engine) as session:
+        create_dashboard(session, "Eng", "engineer", True, NOW)
+        create_dashboard(session, "Stock", "stock", True, NOW)
+    out = io.StringIO()
+    assert refresh(None, engine, sources, [], SearchDefaults(max_age_days=None), out) == EXIT_OK
+    text = out.getvalue()
+    assert requests == ["/v1/boards/discord/jobs"]
+    assert "== Eng ==" in text and "== Stock ==" in text
+    assert "company boards by host: greenhouse 1 boards" in text and "0 from the cache" in text
+
+
+def test_refresh_all_without_dashboards_says_how_to_make_one(engine: Engine) -> None:
+    sources = build_sources(CompanyBoards(greenhouse={"d": "D"}), http_for({}))
+    out = io.StringIO()
+    assert refresh(None, engine, sources, [], SearchDefaults(), out) == EXIT_FAILED
+    assert "No dashboards yet" in out.getvalue()
+
+
+def test_a_second_refresh_reads_boards_from_the_cache(engine: Engine, tmp_path: Path) -> None:
+    config = AppConfig(resume_path=tmp_path / "missing.yaml", cache_path=tmp_path / "cache")
+    requests: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request.url.path)
+        return httpx.Response(200, json=load_fixture("greenhouse.json"))
+
+    http = PoliteHttp(make_client(httpx.MockTransport(handler)), sleep=lambda _: None)
+    sources = build_sources(CompanyBoards(greenhouse={"discord": "Discord"}), http)
+    with Session(engine) as session:
+        create_dashboard(session, "Eng", "engineer", True, NOW)
+    search = SearchDefaults(max_age_days=None)
+    refresh("Eng", engine, sources, [], search, io.StringIO(), config=config)
+    out = io.StringIO()
+    refresh("Eng", engine, sources, [], search, out, config=config)
+    assert len(requests) == 1
+    assert "cached (fetched " in out.getvalue() and "1 from the cache" in out.getvalue()

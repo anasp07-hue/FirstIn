@@ -4,6 +4,9 @@
         Refresh a dashboard: search for its keywords and save the matching jobs (see
         app/ingest/refresh.py). Create dashboards with `python -m app.dashboards create`.
 
+    uv run python -m app.ingest --all
+        Refresh every dashboard in one pass: each company board is fetched once for all of them.
+
     uv run python -m app.ingest --dry-run --keyword "<kw>[, <kw2>]" [--include-similar | --exact]
         Print the jobs that would match, as a table. Nothing is saved.
 
@@ -13,6 +16,7 @@ grouped with it in keyword groups) and it passes the search defaults in config.y
 
 import argparse
 import sys
+import time
 from datetime import UTC, datetime
 from typing import TextIO
 
@@ -30,13 +34,13 @@ from app.config import (
     load_keyword_groups,
 )
 from app.dashboards.keywords import add_similar_flags, parse_keywords
-from app.dashboards.service import DashboardError, get_dashboard
+from app.dashboards.service import DashboardError, get_dashboard, list_dashboards
 from app.dashboards.similar import SimilarTitleFinder
 from app.db import open_database
 from app.ingest.board_cache import board_cache
 from app.ingest.filters import expand_keywords
 from app.ingest.job_type_llm import JobTypeClassifier
-from app.ingest.refresh import BoardOutcome, RefreshReport, refresh_dashboard
+from app.ingest.refresh import BoardOutcome, RefreshReport, refresh_dashboards
 from app.ingest.run import BoardResult, IngestReport, build_sources, collect
 from app.llm import Embedder, LLMProvider, build_provider
 from app.llm.calls import DbCallLog
@@ -172,6 +176,8 @@ def _refresh_line(outcome: BoardOutcome) -> str:
         line += f"  since {result.since:%Y-%m-%d}"
     if result.calls:
         line += f"  calls {result.calls}"
+    if result.cached_at:
+        line += f"  cached (fetched {result.cached_at.astimezone():%H:%M})"
     if counts.reopened:
         line += f"  reopened {counts.reopened}"
     if result.skipped:
@@ -213,7 +219,7 @@ def score_new_jobs(
 
 
 def refresh(
-    name: str,
+    name: str | None,
     engine: Engine,
     sources: list[JobSource],
     groups: list[list[str]],
@@ -223,7 +229,8 @@ def refresh(
     llm: LLMProvider | None = None,
     secrets: list[str] | None = None,
 ) -> int:
-    """Refresh the dashboard, then score its jobs if `config` is given.
+    """Refresh the dashboard called `name` (None = every dashboard, in one pass), then score
+    the jobs if `config` is given.
 
     With `llm`, the refresh also asks it for job types the rules can't tell and for similar
     titles, and scoring uses it for the semantic component.
@@ -236,40 +243,92 @@ def refresh(
         )
         return EXIT_FAILED
     with Session(engine) as session:
-        dashboard = get_dashboard(session, name)
-        dashboard_id = dashboard.id
-        assert dashboard_id is not None
+        dashboards = list_dashboards(session) if name is None else [get_dashboard(session, name)]
+        names = {dashboard.id: dashboard.name for dashboard in dashboards if dashboard.id}
+    if not names:
+        print("No dashboards yet; create one with `python -m app.dashboards create`.", file=out)
+        return EXIT_FAILED
     classify = JobTypeClassifier(engine, llm) if llm else None
     similar = SimilarTitleFinder(engine, llm) if llm else None
-    print(f'Refreshing "{name}" from {len(sources)} boards (about 1 request/second)...', file=out)
-    report = refresh_dashboard(
+    what = f'"{name}"' if name else f"{len(names)} dashboards"
+    print(
+        f"Refreshing {what} from {len(sources)} boards (in parallel by host, about 1 request/"
+        "second each)...",
+        file=out,
+    )
+    started = time.monotonic()
+    host_done: dict[str, float] = {}  # source -> seconds until its last board arrived
+
+    def progress(dashboard_id: int, outcome: BoardOutcome) -> None:
+        result = outcome.result
+        if result.full_listing:
+            host_done[result.source] = time.monotonic() - started
+        suffix = f"  ({names[dashboard_id]})" if len(names) > 1 else ""
+        print(f"  done {result.label}{suffix}", file=sys.stderr)
+
+    reports = refresh_dashboards(
         engine,
-        dashboard_id,
+        list(names),
         sources,
         groups,
         search,
-        on_board=lambda outcome: print(f"  done {outcome.result.label}", file=sys.stderr),
+        on_board=progress,
         classify=classify,
         similar=similar,
         secrets=secrets or [],
         search_overlap_days=config.sources.search_overlap_days if config else 2,
         cache=board_cache(config) if config else None,
     )
-    print(f"Searched job titles for: {', '.join(report.keywords)}", file=out)
-    print_refresh_summary(report, out)
+    for dashboard_id, report in reports.items():
+        if len(names) > 1:
+            print(f"\n== {names[dashboard_id]} ==", file=out)
+        print(f"Searched job titles for: {', '.join(report.keywords)}", file=out)
+        print_refresh_summary(report, out)
+    print(f"\n{_timing_line(time.monotonic() - started, host_done, reports)}", file=out)
     if similar and (similar.asked or similar.problem):
         print(similar.describe(), file=out)
     if classify and (classify.asked or classify.cached or classify.deferred or classify.problem):
         print(classify.describe(), file=out)
     if config is not None:
         score_new_jobs(engine, config, llm, out)
-    return EXIT_OK if report.boards_ok else EXIT_FAILED
+    return EXIT_OK if any(report.boards_ok for report in reports.values()) else EXIT_FAILED
+
+
+def _timing_line(
+    total_s: float, host_done: dict[str, float], reports: dict[int, RefreshReport]
+) -> str:
+    """How long the refresh and each host took, and how many boards came from the cache. The
+    host with the most boards sets the pace of the company boards (FR-8b)."""
+    first = next(iter(reports.values()))
+    boards: dict[str, int] = {}
+    cached = 0
+    for outcome in first.boards:
+        if outcome.result.full_listing:
+            boards[outcome.result.source] = boards.get(outcome.result.source, 0) + 1
+            cached += outcome.result.cached_at is not None
+    hosts = ", ".join(
+        f"{source} {boards[source]} boards {_duration(host_done[source])}"
+        for source in sorted(host_done, key=host_done.__getitem__, reverse=True)
+        if source in boards
+    )
+    line = f"Took {_duration(total_s)}"
+    if hosts:
+        line += f" (company boards by host: {hosts}; {cached} from the cache)"
+    return line
+
+
+def _duration(seconds: float) -> str:
+    minutes, rest = divmod(round(seconds), 60)
+    return f"{minutes}m{rest:02d}s" if minutes else f"{rest}s"
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.ingest")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--dashboard", metavar="NAME", help="refresh this dashboard and save jobs")
+    mode.add_argument(
+        "--all", action="store_true", help="refresh every dashboard (each board fetched once)"
+    )
     mode.add_argument(
         "--dry-run", action="store_true", help="print matching jobs for --keyword without saving"
     )
@@ -326,7 +385,7 @@ def main(argv: list[str] | None = None) -> int:
             engine = open_database(config.database_path)
             llm = build_provider(env, DbCallLog(engine))
             return refresh(
-                args.dashboard,
+                None if args.all else args.dashboard,
                 engine,
                 sources,
                 groups,
