@@ -22,8 +22,9 @@ active closes like a company board's. Quirks:
 
 import logging
 from datetime import UTC, datetime
+from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationInfo, field_validator
 
 from app.config import SimplifyList
 from app.sources.base import Listing, RawJob, SearchQuery, SourceError, SourceSkipped, payload_id
@@ -57,6 +58,14 @@ class _SimplifyJob(BaseModel):
     degrees: list[str] = []
     sponsorship: str = ""
 
+    @field_validator("locations", "category", "terms", "degrees", "sponsorship", mode="before")
+    @classmethod
+    def _null_is_empty(cls, value: Any, info: ValidationInfo) -> Any:
+        # Hand-edited rows sometimes say null; that shouldn't lose the job.
+        if value is None:
+            return "" if info.field_name in ("category", "sponsorship") else []
+        return value
+
 
 class SimplifySource:
     name = "simplify"
@@ -79,12 +88,17 @@ class SimplifySource:
         # (source, token) of the company boards we fetch; their rows are skipped.
         self.covered_boards = covered_boards or set()
 
-    def fetch(self, query: SearchQuery) -> list[RawJob]:
+    def skip_reason(self, query: SearchQuery) -> str | None:
         if not self.enabled:
-            raise SourceSkipped("turned off in config.yaml (sources.simplify.enabled)")
+            return "turned off in config.yaml (sources.simplify.enabled)"
         job_type = self.listing.job_type
         if query.job_types and job_type not in query.job_types:
-            raise SourceSkipped(f"a list of {job_type} jobs, and search.job_types leaves them out")
+            return f"a list of {job_type} jobs, and search.job_types leaves them out"
+        return None
+
+    def fetch(self, query: SearchQuery) -> list[RawJob]:
+        if reason := self.skip_reason(query):
+            raise SourceSkipped(reason)
         url = RAW_URL.format(repo=self.listing.repo, branch=self.listing.branch)
         body = self.http.get_json(url)
         if not isinstance(body, list):

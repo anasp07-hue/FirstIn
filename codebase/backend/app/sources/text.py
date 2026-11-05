@@ -57,12 +57,15 @@ def html_to_text(markup: str | None, *, escaped: bool = False) -> str:
 def contains_phrase(text: str, phrase: str, *, plural: bool = False) -> bool:
     """Case-insensitive whole-word match: "go" doesn't match "Google". With `plural`, a trailing
     "s" is allowed too, so "software engineer" matches "Software Engineers" (for titles; not for
-    places, where "LA" would match "Las Vegas").
+    places, where "LA" would match "Las Vegas"). Only "s": "Technology" doesn't match
+    "Technologies".
 
     Lookarounds instead of \\b so keywords ending in symbols ("C++", "C#") still work.
     """
     phrase = phrase.strip()
-    suffix = "s?" if plural and phrase[-1:].isalpha() else ""
+    last_word = re.split(r"\W", phrase)[-1]
+    # Not after a symbol ("C++") or a short word ("SA" would match "SAS", "Sr" "SRS").
+    suffix = "s?" if plural and len(last_word) >= 3 and last_word.isalpha() else ""
     pattern = rf"(?<!\w){re.escape(phrase)}{suffix}(?!\w)"
     return re.search(pattern, text, re.IGNORECASE) is not None
 

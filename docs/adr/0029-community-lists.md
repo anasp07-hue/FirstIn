@@ -85,3 +85,13 @@ parsers for semi-structured text. A live look on 2026-11-05 found:
   config only and would give the jobs full descriptions.
 - A board added to `companies.yaml` later closes its SimplifyJobs copies on the next refresh, and the
   board's own copies arrive as new jobs (a status set on the old copy doesn't carry over).
+- A SimplifyJobs row is skipped when its URL is on one of our boards, whatever that board returns.
+  - If the board fails in a refresh, the job is missing until the next one.
+  - If SmartRecruiters' `smartrecruiters_max_details` cap leaves the job listed-only, it's missing
+    either way.
+- HN posts must put the company first ("Senior Engineer | Acme" stores the wrong company). A
+  tech-stack field ("Python, Go") can become the location and fail a location filter.
+- "SF"/"NYC"/"LA" are expanded only in the SimplifyJobs adapter. Doing it once in
+  `dedupe.normalize_location` and the location filter belongs with the US-states polish item.
+- `SkippableSource.skip_reason` is asked before the session cache, so a list turned off (or not
+  searched) since it was cached doesn't run from the cache.

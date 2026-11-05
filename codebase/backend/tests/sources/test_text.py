@@ -62,3 +62,11 @@ def test_places_do_not_match_a_plural() -> None:
 
     assert not contains_phrase("Las Vegas, NV", "LA")
     assert contains_phrase("LA / SF", "LA")
+
+
+def test_short_keywords_get_no_plural() -> None:
+    from app.sources.text import excluded_word, has_keyword
+
+    assert not has_keyword("SAS Programmer", ["SA"])
+    assert excluded_word("SRS Analyst", ["sr"]) is None
+    assert has_keyword("Senior Devs", ["dev"])

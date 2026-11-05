@@ -34,7 +34,7 @@ from pathlib import Path
 
 from app.config import AppConfig
 from app.ingest.run import Fetched, fetch_raws
-from app.sources.base import JobSource, PrefilteredSource, RawJob, SearchQuery
+from app.sources.base import JobSource, PrefilteredSource, RawJob, SearchQuery, SkippableSource
 
 log = logging.getLogger(__name__)
 
@@ -156,6 +156,8 @@ def fetch_or_reuse(
     An empty listing isn't cached: an API glitch that returns no jobs would otherwise hide the
     board's jobs for the whole reuse window (closing already distrusts it, app/ingest/closing.py).
     """
+    if isinstance(source, SkippableSource) and (reason := source.skip_reason(query)):
+        return Fetched(not_run_reason=reason), None  # before the cache, which would run it
     hit = cache.load(source, query) if cache is not None and source.full_listing else None
     if hit is not None:
         return Fetched(raws=hit.raws), hit.fetched_at

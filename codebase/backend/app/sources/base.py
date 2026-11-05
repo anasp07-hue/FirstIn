@@ -268,3 +268,17 @@ class PrefilteredSource(JobSource, Protocol):
     def covers(self, raws: list[RawJob], query: SearchQuery) -> bool:
         """True if `raws` already have in full every job `query` would fetch in full."""
         ...
+
+
+@runtime_checkable
+class SkippableSource(JobSource, Protocol):
+    """A full-listing source that may not run for a query: turned off in config, or a list of a
+    job type that isn't searched (SimplifyJobs, HN; ADR 0029).
+
+    The refresh asks before reading the session cache (app/ingest/board_cache.py), so a source
+    turned off since its last fetch doesn't run from the cache.
+    """
+
+    def skip_reason(self, query: SearchQuery) -> str | None:
+        """Why it won't run for `query` (fetch() raises SourceSkipped with it), or None."""
+        ...

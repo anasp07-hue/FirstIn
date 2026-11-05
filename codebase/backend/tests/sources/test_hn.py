@@ -230,3 +230,24 @@ def test_a_deleted_post_closes(engine: Engine) -> None:
     assert second.boards[0].counts.closed == 1
     closed = [job.company for job in jobs(engine) if job.closed_at is not None]
     assert closed == ["Simple Analytics"]
+
+
+def test_replies_are_not_kept_in_the_payload() -> None:
+    source, _ = hn()
+    assert all("children" not in raw.payload for raw in source.fetch(ALL))
+
+
+@pytest.mark.parametrize(
+    ("line", "title"),
+    [
+        ("Acme | Senior .NET Engineer | NYC", "Senior .NET Engineer"),
+        ("Acme | ASP.NET Developer | NYC", "ASP.NET Developer"),
+        ("Acme | Engineers (apply at acme.io/jobs) | NYC", "Engineers (apply at acme.io/jobs)"),
+    ],
+)
+def test_a_dot_net_role_is_not_a_url(line: str, title: str) -> None:
+    assert parse_header(line).title == title
+
+
+def test_a_domain_field_is_a_url_not_a_place() -> None:
+    assert parse_header("Acme | Engineer | acme.io/careers | Berlin").location == "Berlin"

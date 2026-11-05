@@ -196,3 +196,22 @@ def test_configured_boards_are_compared_in_lower_case() -> None:
         CompanyBoards(greenhouse={"Stripe": "Stripe"}, smartrecruiters={"Acme1": "Acme"})
     )
     assert boards == {("greenhouse", "stripe"), ("smartrecruiters", "acme1")}
+
+
+def test_null_fields_in_a_hand_edited_row_dont_lose_the_job() -> None:
+    row = copy.deepcopy(FIXTURE[0]) | {"sponsorship": None, "degrees": None, "terms": None}
+    simplify, _ = source([row])
+    job = simplify.normalize(simplify.fetch(ALL)[0])
+    assert job.title == "Software Engineer Intern" and "Degrees" not in job.description
+
+
+def test_a_list_turned_off_since_it_was_cached_does_not_run_from_the_cache(tmp_path: Any) -> None:
+    from app.ingest.board_cache import BoardCache, fetch_or_reuse
+
+    cache = BoardCache(tmp_path, timedelta(minutes=60))
+    fetched, _ = fetch_or_reuse(source()[0], ALL, cache, NOW)
+    assert fetched.raws  # cached now
+    internships_only = SearchQuery(keywords=[], job_types=["full-time"])
+    for skipped, query in ((source(enabled=False)[0], ALL), (source()[0], internships_only)):
+        again, cached_at = fetch_or_reuse(skipped, query, cache, NOW)
+        assert again.not_run_reason and not again.raws and cached_at is None

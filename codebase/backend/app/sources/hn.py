@@ -8,13 +8,13 @@ The thread is a full listing for its month: a post that's deleted, or last month
 new thread is out, close like a company board's jobs. The HN post's own page is the job's link,
 since many posts only give an email address.
 
-Posts are free text, so the parser is tolerant: it reads the first line in the thread's
-convention, `Company | Role | Location | REMOTE | Full-time | URL`, in whatever order the fields
-come, and a post it can't read raises in `normalize()`, which the runner logs and counts as
+Posts are free text, so the parser is tolerant: it reads the first line in the thread's convention,
+`Company | Role | Location | REMOTE | Full-time | URL` (the company first, the other fields in any
+order), and a post it can't read raises in `normalize()`, which the runner logs and counts as
 skipped (app/ingest/run.py), so one odd post never stops the rest. About a third of posts are
-skipped: their first line names no role ("Multiple roles"), or they're prose. A post naming
-several roles is one job whose title is the role fields as written ("Software Engineers, SRE"),
-because the keyword filter matches any title containing a keyword (or its plural).
+skipped: their first line names no role ("Multiple roles"), or they're prose. A post naming several
+roles is one job whose title is the role fields as written ("Software Engineers, SRE"), because the
+keyword filter matches any title containing a keyword (or its plural).
 """
 
 import re
@@ -37,7 +37,10 @@ THREAD_TITLE = re.compile(r"^Ask HN: Who is hiring\?", re.IGNORECASE)
 
 # What each first-line field is: a URL, else a role (every one joins the title), else a job type,
 # a note (salary, visa, hours), a workplace ("REMOTE"); anything else is a place.
-URL_FIELD = re.compile(r"https?://|www\.|\.(?:com|io|ai|org|net|co|dev)\b", re.IGNORECASE)
+# A link, or a field that's only a domain ("acme.io/jobs"); not ".NET Developer".
+URL_FIELD = re.compile(
+    r"https?://|www\.|^[\w.-]+\.(?:com|io|ai|org|net|co|dev|app)(?:/\S*)?$", re.IGNORECASE
+)
 SALARY_FIELD = re.compile(r"[$€£]\s?\d|\b\d+\s?k\b|\bequity\b|\bsalary\b", re.IGNORECASE)
 VISA_FIELD = re.compile(r"\bvisa\b|\bsponsor", re.IGNORECASE)
 TYPE_FIELD = re.compile(
@@ -99,9 +102,12 @@ class HackerNewsSource:
         self.http = http
         self.config = config
 
+    def skip_reason(self, query: SearchQuery) -> str | None:
+        return None if self.config.enabled else "turned off in config.yaml (sources.hn.enabled)"
+
     def fetch(self, query: SearchQuery) -> list[RawJob]:
-        if not self.config.enabled:
-            raise SourceSkipped("turned off in config.yaml (sources.hn.enabled)")
+        if reason := self.skip_reason(query):
+            raise SourceSkipped(reason)
         thread_id = self._newest_thread()
         thread = self.http.get_json(ITEM_URL.format(id=thread_id))
         if not isinstance(thread, dict) or not isinstance(thread.get("children"), list):
@@ -109,7 +115,12 @@ class HackerNewsSource:
         fetched_at = datetime.now(UTC)
         return [
             RawJob(
-                source=self.name, board=self.board, company="", payload=post, fetched_at=fetched_at
+                source=self.name,
+                board=self.board,
+                company="",
+                # Without its replies, which aren't jobs and would fill the session cache.
+                payload={key: value for key, value in post.items() if key != "children"},
+                fetched_at=fetched_at,
             )
             for post in thread["children"]
             # A deleted post has no text and no author; it's gone, so it's left out (and closes).
