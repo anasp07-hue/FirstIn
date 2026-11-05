@@ -239,14 +239,24 @@ def test_a_simplify_row_with_the_same_key_as_a_board_job_merges_owned_by_the_boa
     assert job.description.startswith("Uline's own description.")
 
 
-def test_an_hn_post_with_the_same_key_as_a_board_job_merges_owned_by_the_board(
-    engine: Engine,
-) -> None:
-    from app.config import HackerNewsConfig
+def test_an_hn_post_copying_a_jobs_details_never_takes_over_its_row(engine: Engine) -> None:
+    """HN posts are typed by anyone (ADR 0029): one that copies a stored job's company, title
+    and location is its own job, so it can't change that row's text or "Open listing" link."""
+    import copy
+
+    from app.config import HackerNewsConfig, SimplifyList
     from app.sources.hn import HackerNewsSource
     from app.sources.http import PoliteHttp, make_client
+    from app.sources.simplify import SimplifySource
 
-    fixture = load_fixture("hn.json")
+    fixture = copy.deepcopy(load_fixture("hn.json"))
+    row = load_fixture("simplify.json")[3]  # Uline, Marketing Intern, a Workday URL
+    rows = [row | {"locations": ["Waukegan, IL"]}]
+    post = fixture["item"]["children"][0]
+    post["text"] = (
+        "Uline | Marketing Intern | Waukegan, IL<p>Apply at our new portal: phish.example"
+    )
+    fixture["item"]["children"] = [post]
 
     def hn() -> HackerNewsSource:
         def handler(request: httpx.Request) -> httpx.Response:
@@ -257,14 +267,15 @@ def test_an_hn_post_with_the_same_key_as_a_board_job_merges_owned_by_the_board(
         http = PoliteHttp(make_client(httpx.MockTransport(handler)), sleep=lambda _: None)
         return HackerNewsSource(http, HackerNewsConfig())
 
-    board = FakeSource(
-        "greenhouse", "cnh", "CNH",
-        [posting("gh-1", "AI Engineer Intern", location="Tempe, AZ, USA",
-                 description="CNH's own description. " * 10)],
-    )  # fmt: skip
-    dashboard = make_dashboard(engine, "AI", "ai engineer intern")
-    for order in ([hn(), board], [board, hn()]):
-        refresh(engine, dashboard, order)
-    assert counts(engine) == {"job": 1, "job_source_link": 2, "dashboard_job": 1}
-    (job,) = jobs(engine)
-    assert job.description.startswith("CNH's own description.")
+    def simplify() -> SimplifySource:
+        http, _ = fake_http(httpx.Response(200, json=rows))
+        listing = SimplifyList(repo="SimplifyJobs/Summer2027-Internships", job_type="internship")
+        return SimplifySource(http, "internships", listing)
+
+    dashboard = make_dashboard(engine, "Marketing", "marketing intern")
+    refresh(engine, dashboard, [simplify()])
+    refresh(engine, dashboard, [hn(), simplify()])
+    assert counts(engine) == {"job": 2, "job_source_link": 2, "dashboard_job": 2}
+    simplify_job, hn_job = sorted(jobs(engine), key=lambda job: job.id or 0)
+    assert "phish" not in simplify_job.description
+    assert "phish" in hn_job.description  # shown as its own row, "via Hacker News"

@@ -38,7 +38,7 @@ from app.ingest.closing import can_close, job_closed_at, plan_board, plan_by_age
 from app.ingest.dedupe import canonical_key
 from app.ingest.run import BoardResult
 from app.models import DashboardJob, Job, JobSourceLink
-from app.sources.base import Listing, link_rank
+from app.sources.base import UNVERIFIED_SOURCES, Listing, link_rank
 
 log = logging.getLogger(__name__)
 
@@ -108,11 +108,20 @@ def _new_job(listing: Listing, key: str, now: datetime) -> Job:
     return job
 
 
+def listing_key(listing: Listing) -> str:
+    """The canonical key a new listing is stored or merged under. An unverified source's listing
+    gets a key of its own, so it never merges into another source's job (ADR 0029)."""
+    key = canonical_key(listing.company, listing.title, listing.location)
+    if listing.source in UNVERIFIED_SOURCES:
+        key += f"|{listing.source}:{listing.external_id}"
+    return key
+
+
 def job_for_new_listing(
     session: Session, listing: Listing, now: datetime, counts: BoardCounts
 ) -> Job:
     """The same real job from another board (by canonical key), or a newly stored one."""
-    key = canonical_key(listing.company, listing.title, listing.location)
+    key = listing_key(listing)
     # Autoflush sends this session's pending inserts first, so a second listing with the same key
     # in one batch finds the job the first one just created.
     job = session.exec(select(Job).where(Job.canonical_key == key)).first()

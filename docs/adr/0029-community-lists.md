@@ -53,7 +53,11 @@ parsers for semi-structured text. A live look on 2026-11-05 found:
       ONSITE / HYBRID) or place.
     - A post without a role in its first line raises in `normalize()`, so the runner logs it and counts
       it as skipped.
-  - Link rank 1, like the remote feeds.
+  - **Never merged with another source's job** (`UNVERIFIED_SOURCES` in `app/sources/base.py`; the
+    key gets the post's id in `store.listing_key`), and link rank 4, last. A post's company, title
+    and location are typed by whoever posts it. Merging by them would let a stranger copy a real job
+    (say, a SimplifyJobs row) and take over its row: its text, and its "Open listing" link pointing
+    to their comment. This was found in the Stage 9 security review; at first HN merged at rank 1.
 - **Title keywords match their plural** (`has_keyword`, `excluded_word`): "software engineer" now
   matches "Software Engineers", the usual way HN posts name roles. Places don't, so "LA" doesn't match
   "Las Vegas".
@@ -95,3 +99,9 @@ parsers for semi-structured text. A live look on 2026-11-05 found:
   `dedupe.normalize_location` and the location filter belongs with the US-states polish item.
 - `SkippableSource.skip_reason` is asked before the session cache, so a list turned off (or not
   searched) since it was cached doesn't run from the cache.
+- An HN post for a job we already have from a board shows as a second row ("via Hacker News"). That
+  duplicate is the price of not trusting self-asserted details.
+- Security review (2026-11-05): The Muse (ADR 0026) is read once per dashboard, so without
+  `MUSE_API_KEY` its requests are spaced 7.2 s apart (`http.host_intervals`), under its 500-an-hour
+  keyless limit. A refresh's error and reason text is scrubbed of keys before the API returns it,
+  not only in the run log.

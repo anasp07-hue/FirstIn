@@ -41,20 +41,25 @@ MAX_SALARY = 10_000_000
 
 
 # Which source's copy of a job is trusted for its details, lowest first (ADR 0026). Company boards
-# (rank 0, the default) have the full text; The Muse, the remote feeds and HN posts too, but they're
+# (rank 0, the default) have the full text; The Muse and the remote feeds too, but they're
 # re-posts; Adzuna and Jooble send only a ~500-character snippet; SimplifyJobs' lists have no
-# description at all (ADR 0029). A job's details follow its best-ranked link (see
-# app/ingest/store.py), and the dashboard links to it, so a snippet never replaces a full
-# description and the user lands on the company's own page when there is one.
+# description at all (ADR 0029); HN posts are self-asserted (below). A job's details follow its
+# best-ranked link (see app/ingest/store.py), and the dashboard links to it, so a snippet never
+# replaces a full description and the user lands on the company's own page when there is one.
 LINK_RANK = {
     "muse": 1,
     "remoteok": 1,
     "himalayas": 1,
-    "hn": 1,
     "adzuna": 2,
     "jooble": 2,
     "simplify": 3,
+    "hn": 4,
 }
+# Sources whose company, title and location are typed by anyone: an HN post is written by
+# whoever posts it. Their listings never merge with another source's job (app/ingest/store.py),
+# or a poster could copy a real job's company/title/location and take over its row, its text and
+# its "Open listing" link. They rank last too, for the same reason.
+UNVERIFIED_SOURCES = {"hn"}
 
 
 def link_rank(source: str) -> int:

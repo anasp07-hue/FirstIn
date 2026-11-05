@@ -201,9 +201,12 @@ def test_keys_are_scrubbed_from_the_run_log(engine: Engine) -> None:
             raise RuntimeError("bug while calling https://jooble.org/api/k3y-123")
 
     dashboard = make_dashboard(engine, "Data", "data engineer")
-    refresh(engine, dashboard, [Leaky("jooble", "all", "", [])], secrets=["k3y-123"])
+    report = refresh(engine, dashboard, [Leaky("jooble", "all", "", [])], secrets=["k3y-123"])
     (run,) = runs(engine)
     assert run.error and "k3y-123" not in run.error and "/api/***" in run.error
+    # ...and from the refresh's own result, which the API returns to the dashboard's toast.
+    (outcome,) = report.boards
+    assert outcome.result.error and "k3y-123" not in outcome.result.error
 
 
 # --- call budgets ----------------------------------------------------------------------------

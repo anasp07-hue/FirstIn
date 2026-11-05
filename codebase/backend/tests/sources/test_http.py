@@ -384,3 +384,11 @@ def test_errors_say_whether_the_host_looked_unwell(
     with pytest.raises(SourceError) as caught:
         http.get_json(URL)
     assert caught.value.transient is transient
+
+
+def test_the_muse_is_spaced_to_its_keyless_limit_without_a_key() -> None:
+    from app.sources.http import HOST_MIN_INTERVAL_S, MUSE_HOST, host_intervals
+
+    assert host_intervals(muse_key=False)[MUSE_HOST] == 7.2  # 500 requests an hour
+    assert MUSE_HOST not in host_intervals(muse_key=True)
+    assert MUSE_HOST not in HOST_MIN_INTERVAL_S  # the shared default is left alone

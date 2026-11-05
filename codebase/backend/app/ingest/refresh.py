@@ -300,7 +300,13 @@ def _save(
     watermark: tuple[SearchSource, str] | None = None,
 ) -> BoardCounts:
     """One transaction: the board's jobs, its SourceRun row and (for a complete search) the
-    search source's new since-date. A failure rolls the board back and saves only the run log."""
+    search source's new since-date. A failure rolls the board back and saves only the run log.
+
+    The result's error and reasons are scrubbed of API keys first, so the refresh's response
+    (the dashboard's toast) shows the same text as the run log."""
+    result.error = _text(result.error, secrets)
+    result.not_run_reason = _text(result.not_run_reason, secrets)
+    result.incomplete_reason = _text(result.incomplete_reason, secrets)
     try:
         with Session(engine) as session:
             counts = save_board(

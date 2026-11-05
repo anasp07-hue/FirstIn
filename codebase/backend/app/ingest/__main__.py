@@ -48,7 +48,7 @@ from app.resume.errors import ResumeError
 from app.scoring.service import describe_run, load_context, score_all
 from app.settings import load_env_settings
 from app.sources.base import JobSource, Listing, SearchQuery
-from app.sources.http import PoliteHttp, make_client
+from app.sources.http import PoliteHttp, host_intervals, make_client
 from app.sources.job_type import JOB_TYPES
 from app.sources.keys import SourceKeys
 
@@ -373,7 +373,9 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_FAILED
     keys = SourceKeys.from_settings(env)
     with make_client() as client:
-        http = PoliteHttp(client, secrets=keys.secrets())
+        http = PoliteHttp(
+            client, secrets=keys.secrets(), host_intervals=host_intervals(bool(keys.muse_api_key))
+        )
         sources = build_sources(companies, http, config.sources, keys)
         if args.dry_run:
             return dry_run(

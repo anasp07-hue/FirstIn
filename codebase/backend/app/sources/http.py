@@ -55,6 +55,19 @@ MAX_RESPONSE_BYTES = 50_000_000
 # Hosts whose own rate limit is stricter than one request per second. Adzuna allows 25 calls a
 # minute. These are facts about the APIs, not user settings, so they live here, not in config.
 HOST_MIN_INTERVAL_S = {"api.adzuna.com": 2.5}
+# The Muse allows 500 requests an hour without a key (3,600 with MUSE_API_KEY), and it's read once
+# per dashboard, so without a key its requests are spaced to stay under that (host_intervals).
+MUSE_HOST = "www.themuse.com"
+MUSE_KEYLESS_INTERVAL_S = 3600 / 500
+
+
+def host_intervals(muse_key: bool) -> dict[str, float]:
+    """The per-host intervals for this run: The Muse's depends on whether you have its key."""
+    if muse_key:
+        return HOST_MIN_INTERVAL_S
+    return HOST_MIN_INTERVAL_S | {MUSE_HOST: MUSE_KEYLESS_INTERVAL_S}
+
+
 SCRUBBED = "***"
 
 

@@ -27,7 +27,7 @@ from app.resume.loader import load_resume
 from app.scoring.context import ScoringContext, resume_digest
 from app.scoring.service import load_context, score_all
 from app.settings import load_env_settings
-from app.sources.http import PoliteHttp, make_client
+from app.sources.http import PoliteHttp, host_intervals, make_client
 from app.sources.keys import SourceKeys
 
 log = logging.getLogger(__name__)
@@ -92,7 +92,11 @@ def get_refresher(engine: EngineDep, config: ConfigDep, llm: LLMDep) -> Refreshe
         similar = SimilarTitleFinder(engine, llm)
         keys = SourceKeys.from_settings(load_env_settings())
         with make_client() as client:
-            http = PoliteHttp(client, secrets=keys.secrets())
+            http = PoliteHttp(
+                client,
+                secrets=keys.secrets(),
+                host_intervals=host_intervals(bool(keys.muse_api_key)),
+            )
             sources = build_sources(companies, http, config.sources, keys)
             report = refresh_dashboard(
                 engine,
