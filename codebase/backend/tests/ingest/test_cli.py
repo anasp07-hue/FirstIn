@@ -12,6 +12,7 @@ from sqlmodel import Session
 from app.config import (
     AppConfig,
     CompanyBoards,
+    HackerNewsConfig,
     HimalayasConfig,
     RemoteOKConfig,
     SearchDefaults,
@@ -33,6 +34,7 @@ NO_FEEDS = SourcesConfig(
     remoteok=RemoteOKConfig(enabled=False),
     himalayas=HimalayasConfig(enabled=False),
     simplify=SimplifyConfig(enabled=False),
+    hn=HackerNewsConfig(enabled=False),
 )
 
 
@@ -85,7 +87,7 @@ def test_dry_run_with_no_companies() -> None:
         ["x"], CompanyBoards(), SearchDefaults(), http_for({}), NOW, out, settings=NO_FEEDS
     )
     assert code == EXIT_FAILED
-    assert "Boards: 0 ok, 0 failed, 7 not run" in out.getvalue()
+    assert "Boards: 0 ok, 0 failed, 8 not run" in out.getvalue()
 
 
 def test_a_mode_is_required() -> None:

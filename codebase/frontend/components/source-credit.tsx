@@ -21,6 +21,11 @@ const CREDITS: Record<string, { label: string; href: string; site: string; minWi
     href: "https://github.com/SimplifyJobs",
     site: "github.com",
   },
+  hn: {
+    label: "via Hacker News",
+    href: "https://news.ycombinator.com/submitted?id=whoishiring",
+    site: "news.ycombinator.com",
+  },
 };
 
 export function SourceCredit({ source }: { source: string }) {

@@ -20,7 +20,8 @@ GREENHOUSE = load_fixture("greenhouse.json")
 def boards_only(sources: list[Any]) -> list[Any]:
     """Company boards only: without the search APIs, feeds and lists (always built; tested with
     their adapters and in test_search_sources.py)."""
-    return [source for source in sources if source.full_listing and source.name != "simplify"]
+    lists = {"simplify", "hn"}
+    return [source for source in sources if source.full_listing and source.name not in lists]
 
 
 def routed_http(routes: dict[str, httpx.Response]) -> PoliteHttp:
@@ -54,6 +55,7 @@ def test_build_sources_makes_one_adapter_per_company() -> None:
         "remoteok:all",
         "simplify:internships",
         "simplify:new-grad",
+        "hn:whoishiring",
     ]
     boards = [source.label for source in boards_only(build_sources(companies, routed_http({})))]
     assert boards == labels[:5]

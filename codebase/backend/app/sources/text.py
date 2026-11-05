@@ -54,23 +54,27 @@ def html_to_text(markup: str | None, *, escaped: bool = False) -> str:
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
-def contains_phrase(text: str, phrase: str) -> bool:
-    """Case-insensitive whole-word match: "go" doesn't match "Google".
+def contains_phrase(text: str, phrase: str, *, plural: bool = False) -> bool:
+    """Case-insensitive whole-word match: "go" doesn't match "Google". With `plural`, a trailing
+    "s" is allowed too, so "software engineer" matches "Software Engineers" (for titles; not for
+    places, where "LA" would match "Las Vegas").
 
     Lookarounds instead of \\b so keywords ending in symbols ("C++", "C#") still work.
     """
-    pattern = rf"(?<!\w){re.escape(phrase.strip())}(?!\w)"
+    phrase = phrase.strip()
+    suffix = "s?" if plural and phrase[-1:].isalpha() else ""
+    pattern = rf"(?<!\w){re.escape(phrase)}{suffix}(?!\w)"
     return re.search(pattern, text, re.IGNORECASE) is not None
 
 
 def has_keyword(title: str, keywords: list[str]) -> bool:
-    """True if the title has any of the search keywords (the first search filter)."""
-    return any(contains_phrase(title, keyword) for keyword in keywords)
+    """True if the title has any of the search keywords, or their plural (the first filter)."""
+    return any(contains_phrase(title, keyword, plural=True) for keyword in keywords)
 
 
 def excluded_word(title: str, words: list[str]) -> str | None:
-    """The first of `words` in the title, if any (the search's exclude-keywords filter)."""
-    return next((word for word in words if contains_phrase(title, word)), None)
+    """The first of `words` (or its plural) in the title, if any (search.exclude_keywords)."""
+    return next((word for word in words if contains_phrase(title, word, plural=True)), None)
 
 
 REMOTE_WORD = re.compile(r"\bremote\b", re.IGNORECASE)

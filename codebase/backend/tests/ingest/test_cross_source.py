@@ -237,3 +237,34 @@ def test_a_simplify_row_with_the_same_key_as_a_board_job_merges_owned_by_the_boa
     assert counts(engine) == {"job": 1, "job_source_link": 2, "dashboard_job": 1}
     (job,) = jobs(engine)
     assert job.description.startswith("Uline's own description.")
+
+
+def test_an_hn_post_with_the_same_key_as_a_board_job_merges_owned_by_the_board(
+    engine: Engine,
+) -> None:
+    from app.config import HackerNewsConfig
+    from app.sources.hn import HackerNewsSource
+    from app.sources.http import PoliteHttp, make_client
+
+    fixture = load_fixture("hn.json")
+
+    def hn() -> HackerNewsSource:
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.path == "/api/v1/search_by_date":
+                return httpx.Response(200, json=fixture["search"])
+            return httpx.Response(200, json=fixture["item"])
+
+        http = PoliteHttp(make_client(httpx.MockTransport(handler)), sleep=lambda _: None)
+        return HackerNewsSource(http, HackerNewsConfig())
+
+    board = FakeSource(
+        "greenhouse", "cnh", "CNH",
+        [posting("gh-1", "AI Engineer Intern", location="Tempe, AZ, USA",
+                 description="CNH's own description. " * 10)],
+    )  # fmt: skip
+    dashboard = make_dashboard(engine, "AI", "ai engineer intern")
+    for order in ([hn(), board], [board, hn()]):
+        refresh(engine, dashboard, order)
+    assert counts(engine) == {"job": 1, "job_source_link": 2, "dashboard_job": 1}
+    (job,) = jobs(engine)
+    assert job.description.startswith("CNH's own description.")

@@ -301,8 +301,8 @@ def _timing_line(
     total_s: float, host_done: dict[str, float], reports: dict[int, RefreshReport]
 ) -> str:
     """How long the refresh took, when each host's last board was saved (boards that didn't run
-    don't count), and how many boards came from the cache. The host with the most boards sets the pace of the company boards
-    (FR-8b), unless saving fell behind."""
+    don't count), and how many boards came from the cache. The host with the most boards sets
+    the pace of the company boards (FR-8b), unless saving fell behind."""
     first = next(iter(reports.values()))
     boards: dict[str, int] = {}
     cached = 0

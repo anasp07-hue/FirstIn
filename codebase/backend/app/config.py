@@ -266,6 +266,15 @@ class RemoteOKConfig(BaseModel):
     enabled: bool = True
 
 
+class HackerNewsConfig(BaseModel):
+    """Hacker News' monthly "Ask HN: Who is hiring?" thread, through Algolia's HN API (no key;
+    two requests per refresh)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = True
+
+
 class SimplifyList(BaseModel):
     """One SimplifyJobs list: a GitHub repo whose listings.json has every job it ever listed."""
 
@@ -327,6 +336,7 @@ class SourcesConfig(BaseModel):
     himalayas: HimalayasConfig = HimalayasConfig()
     remoteok: RemoteOKConfig = RemoteOKConfig()
     simplify: SimplifyConfig = SimplifyConfig()
+    hn: HackerNewsConfig = HackerNewsConfig()
 
 
 class AppConfig(BaseModel):

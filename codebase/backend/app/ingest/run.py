@@ -38,6 +38,7 @@ from app.sources.board_urls import configured_boards
 from app.sources.budget import CallBudget
 from app.sources.greenhouse import GreenhouseSource
 from app.sources.himalayas import HimalayasSource
+from app.sources.hn import HackerNewsSource
 from app.sources.http import PoliteHttp
 from app.sources.job_type import JobType
 from app.sources.jooble import JoobleSource
@@ -159,6 +160,7 @@ def build_sources(
         SimplifySource(http, board, listing, enabled=simplify.enabled, covered_boards=covered)
         for board, listing in simplify.lists.items()
     ]
+    sources.append(HackerNewsSource(http, settings.hn))
     return sources
 
 

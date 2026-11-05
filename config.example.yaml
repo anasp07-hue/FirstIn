@@ -66,6 +66,8 @@ sources:
       new-grad:
         repo: SimplifyJobs/New-Grad-Positions
         job_type: full-time
+  hn:                    # Hacker News' monthly "Ask HN: Who is hiring?" thread; no key, two
+    enabled: true        #   requests per refresh (posts it can't read are skipped and logged)
   muse:                  # no key needed (MUSE_API_KEY raises its rate limit); no keyword search:
     enabled: true        #   it lists by category/level/location and keywords are matched locally
     categories: []       # e.g. ["Software Engineering", "Data Science"]; runs once this or levels is set
