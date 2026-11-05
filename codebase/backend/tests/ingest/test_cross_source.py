@@ -175,3 +175,65 @@ def test_a_remote_ok_job_also_on_the_company_board_is_one_job_owned_by_the_board
 
     again = refresh(engine, dashboard, [board, feed()])
     assert [(b.counts.new, b.counts.updated) for b in again.boards] == [(0, 0), (0, 0)]
+
+
+# --- Stage 9d: a SimplifyJobs row is one job with the company board's copy ---------------------
+
+
+def test_a_simplify_row_also_on_a_board_we_fetch_never_becomes_a_second_job(
+    engine: Engine,
+) -> None:
+    """The list says "Carmel, IN" and the board might say "Carmel, Indiana": the keys differ, so
+    the row is skipped by its URL instead (app/sources/board_urls.py)."""
+    from app.config import CompanyBoards, SimplifyList
+    from app.sources.board_urls import configured_boards
+    from app.sources.simplify import SimplifySource
+
+    rows = load_fixture("simplify.json")
+    hearst = rows[0]
+    assert "greenhouse.io/hearst/" in hearst["url"]
+    covered = configured_boards(CompanyBoards(greenhouse={"hearst": "Hearst"}))
+
+    def simplify() -> SimplifySource:
+        http, _ = fake_http(httpx.Response(200, json=rows))
+        listing = SimplifyList(repo="SimplifyJobs/Summer2027-Internships", job_type="internship")
+        return SimplifySource(http, "internships", listing, covered_boards=covered)
+
+    board = FakeSource(
+        "greenhouse", "hearst", "Hearst",
+        [posting("4466334009", hearst["title"], location="Carmel, Indiana")],
+    )  # fmt: skip
+    dashboard = make_dashboard(engine, "SWE", "software engineer")
+    for order in ([simplify(), board], [board, simplify()]):
+        refresh(engine, dashboard, order)
+    assert counts(engine) == {"job": 1, "job_source_link": 1, "dashboard_job": 1}
+    assert list(links(engine)) == ["greenhouse:4466334009"]
+
+
+def test_a_simplify_row_with_the_same_key_as_a_board_job_merges_owned_by_the_board(
+    engine: Engine,
+) -> None:
+    """A row the URL check can't place (a company page that embeds a board) still merges by key,
+    and the board's full description wins over the list's few facts (LINK_RANK)."""
+    from app.config import SimplifyList
+    from app.sources.simplify import SimplifySource
+
+    row = load_fixture("simplify.json")[3]  # Uline, a Workday URL
+    rows = [row | {"locations": ["Waukegan, IL"]}]
+
+    def simplify() -> SimplifySource:
+        http, _ = fake_http(httpx.Response(200, json=rows))
+        listing = SimplifyList(repo="SimplifyJobs/Summer2027-Internships", job_type="internship")
+        return SimplifySource(http, "internships", listing)
+
+    board = FakeSource(
+        "greenhouse", "uline", "Uline",
+        [posting("gh-1", "Marketing Intern", location="Waukegan, IL",
+                 description="Uline's own description. " * 10)],
+    )  # fmt: skip
+    dashboard = make_dashboard(engine, "Marketing", "marketing intern")
+    for order in ([simplify(), board], [board, simplify()]):
+        refresh(engine, dashboard, order)
+    assert counts(engine) == {"job": 1, "job_source_link": 2, "dashboard_job": 1}
+    (job,) = jobs(engine)
+    assert job.description.startswith("Uline's own description.")

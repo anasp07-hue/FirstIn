@@ -57,6 +57,15 @@ sources:
     max_pages: 3         # per keyword, 20 jobs each
   remoteok:              # Remote OK's newest ~100 remote jobs; no key, one request per refresh
     enabled: true
+  simplify:              # SimplifyJobs' lists on GitHub; no key, one ~13 MB file per list
+    enabled: true        #   (no descriptions; rows on your company boards are skipped)
+    lists:               # name (keep it when a repo is renamed) -> repo; fetched only when
+      internships:       #   search.job_types includes its job_type (or is empty)
+        repo: SimplifyJobs/Summer2027-Internships
+        job_type: internship
+      new-grad:
+        repo: SimplifyJobs/New-Grad-Positions
+        job_type: full-time
   muse:                  # no key needed (MUSE_API_KEY raises its rate limit); no keyword search:
     enabled: true        #   it lists by category/level/location and keywords are matched locally
     categories: []       # e.g. ["Software Engineering", "Data Science"]; runs once this or levels is set

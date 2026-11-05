@@ -15,6 +15,7 @@ from app.config import (
     HimalayasConfig,
     RemoteOKConfig,
     SearchDefaults,
+    SimplifyConfig,
     SourcesConfig,
 )
 from app.dashboards.service import DashboardError, create_dashboard
@@ -26,10 +27,12 @@ from tests.scoring.helpers import SKILLS_FILE
 from tests.sources.helpers import load_fixture
 
 NOW = datetime(2026, 9, 27, 12, 0, tzinfo=UTC)
-# The keyless feeds are always built and would run; these tests are about company boards, so
-# they stay off ("not run").
+# The keyless feeds and lists are always built and would run; these tests are about company
+# boards, so they stay off ("not run").
 NO_FEEDS = SourcesConfig(
-    remoteok=RemoteOKConfig(enabled=False), himalayas=HimalayasConfig(enabled=False)
+    remoteok=RemoteOKConfig(enabled=False),
+    himalayas=HimalayasConfig(enabled=False),
+    simplify=SimplifyConfig(enabled=False),
 )
 
 
@@ -82,7 +85,7 @@ def test_dry_run_with_no_companies() -> None:
         ["x"], CompanyBoards(), SearchDefaults(), http_for({}), NOW, out, settings=NO_FEEDS
     )
     assert code == EXIT_FAILED
-    assert "Boards: 0 ok, 0 failed, 5 not run" in out.getvalue()
+    assert "Boards: 0 ok, 0 failed, 7 not run" in out.getvalue()
 
 
 def test_a_mode_is_required() -> None:

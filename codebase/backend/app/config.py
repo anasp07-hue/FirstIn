@@ -266,6 +266,47 @@ class RemoteOKConfig(BaseModel):
     enabled: bool = True
 
 
+class SimplifyList(BaseModel):
+    """One SimplifyJobs list: a GitHub repo whose listings.json has every job it ever listed."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    repo: str = Field(pattern=r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")  # owner/name on GitHub
+    branch: str = Field(default="dev", pattern=r"^[A-Za-z0-9_.-]+$")
+    # What kind of jobs the list has. It's fetched only when search.job_types includes it (or
+    # is empty), so an internship search doesn't download the new-grad list.
+    job_type: JobType
+
+
+def _default_simplify_lists() -> dict[str, SimplifyList]:
+    return {
+        "internships": SimplifyList(
+            repo="SimplifyJobs/Summer2027-Internships", job_type="internship"
+        ),
+        "new-grad": SimplifyList(repo="SimplifyJobs/New-Grad-Positions", job_type="full-time"),
+    }
+
+
+class SimplifyConfig(BaseModel):
+    """The SimplifyJobs internship and new-grad lists on GitHub (no key; one ~13 MB download per
+    list and refresh, reused from the session cache within board_reuse_minutes)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = True
+    # Name -> list. The name is the board in the database, so keep it when a repo is renamed
+    # (they're renamed each year, e.g. Summer2026-Internships -> Summer2027-Internships).
+    lists: dict[str, SimplifyList] = Field(default_factory=_default_simplify_lists)
+
+    @field_validator("lists")
+    @classmethod
+    def _names_are_plain(cls, lists: dict[str, SimplifyList]) -> dict[str, SimplifyList]:
+        for name in lists:
+            if not BOARD_TOKEN.fullmatch(name):
+                raise ValueError(f'list name "{name}" should be letters, digits, ".", "_" or "-"')
+        return lists
+
+
 class SourcesConfig(BaseModel):
     """How the job sources behave (Stage 9). Which companies to watch is `companies`."""
 
@@ -285,6 +326,7 @@ class SourcesConfig(BaseModel):
     muse: MuseConfig = MuseConfig()
     himalayas: HimalayasConfig = HimalayasConfig()
     remoteok: RemoteOKConfig = RemoteOKConfig()
+    simplify: SimplifyConfig = SimplifyConfig()
 
 
 class AppConfig(BaseModel):

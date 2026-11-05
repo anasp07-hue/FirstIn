@@ -3,6 +3,8 @@
  * - Adzuna: every advert labelled "Adzuna", at least 116×23 px, linked to adzuna.com.
  * - Remote OK: name "Remote OK" as the source and link back (a plain link: no logo, no nofollow).
  * - Himalayas: a visible link to himalayas.app as the source.
+ * - SimplifyJobs and Hacker News: no terms ask for it; credited because their lists are
+ *   community work (the job's own link is the employer's page or the HN post).
  * The job's own link (to the listing on that site) is the "Open listing" button next to it.
  */
 const CREDITS: Record<string, { label: string; href: string; site: string; minWidth?: string }> = {
@@ -14,6 +16,11 @@ const CREDITS: Record<string, { label: string; href: string; site: string; minWi
   },
   remoteok: { label: "via Remote OK", href: "https://remoteok.com", site: "remoteok.com" },
   himalayas: { label: "via Himalayas", href: "https://himalayas.app", site: "himalayas.app" },
+  simplify: {
+    label: "via SimplifyJobs",
+    href: "https://github.com/SimplifyJobs",
+    site: "github.com",
+  },
 };
 
 export function SourceCredit({ source }: { source: string }) {

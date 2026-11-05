@@ -1,0 +1,193 @@
+[
+  {
+    "source": "Simplify",
+    "category": "Software",
+    "company_name": "Hearst",
+    "id": "0b0847e3-8e6f-4274-951d-42862523b92d",
+    "title": "Software Engineer Intern",
+    "active": true,
+    "terms": [
+      "N/A"
+    ],
+    "date_updated": 1793891259,
+    "date_posted": 1793886733,
+    "url": "https://job-boards.greenhouse.io/hearst/jobs/4466334009",
+    "locations": [
+      "Carmel, IN"
+    ],
+    "company_url": "https://simplify.jobs/c/Hearst",
+    "is_visible": true,
+    "sponsorship": "Other",
+    "degrees": [
+      "Bachelor's"
+    ]
+  },
+  {
+    "source": "Simplify",
+    "category": "AI/ML/Data",
+    "company_name": "Databricks",
+    "id": "515b2729-7d1c-4f5f-9e8d-a071384a10a2",
+    "title": "Data Science Intern",
+    "active": true,
+    "terms": [
+      "N/A"
+    ],
+    "date_updated": 1792706762,
+    "date_posted": 1792706754,
+    "url": "https://boards.greenhouse.io/embed/job_app?token=6866538002",
+    "locations": [
+      "SF",
+      "Mountain View, CA"
+    ],
+    "company_url": "https://simplify.jobs/c/Databricks",
+    "is_visible": true,
+    "sponsorship": "Other",
+    "degrees": [
+      "Master's",
+      "PhD"
+    ]
+  },
+  {
+    "source": "Simplify",
+    "category": "AI/ML/Data",
+    "company_name": "Toyota Research Institute",
+    "id": "60ae9031-138a-419b-bd54-f4237a95f0ea",
+    "title": "Human-Centered AI Research Intern - Human Language Models",
+    "active": true,
+    "terms": [
+      "Summer 2027"
+    ],
+    "date_updated": 1793846702,
+    "date_posted": 1793846633,
+    "url": "https://jobs.lever.co/tri/d4184c04-b963-489a-9a0b-91bc57d6267e/apply",
+    "locations": [
+      "Los Altos, CA"
+    ],
+    "company_url": "https://simplify.jobs/c/Toyota-Research-Institute",
+    "is_visible": true,
+    "sponsorship": "Other",
+    "degrees": [
+      "PhD"
+    ]
+  },
+  {
+    "source": "Simplify",
+    "category": "Product",
+    "company_name": "Uline",
+    "id": "30f3d124-8689-4553-8520-4e6bfee3b9a6",
+    "title": "Marketing Intern",
+    "active": true,
+    "terms": [
+      "Summer 2027"
+    ],
+    "date_updated": 1793878228,
+    "date_posted": 1793836800,
+    "url": "https://uline.wd1.myworkdayjobs.com/en-US/Uline_Careers/job/Pleasant-Prairie-WI/Marketing-Internship---Summer-2027_R268946",
+    "locations": [
+      "Waukegan, IL",
+      "Milwaukee, WI",
+      "Glenview, IL",
+      "Pleasant Prairie, WI",
+      "Kenosha, WI"
+    ],
+    "company_url": "https://simplify.jobs/c/Uline",
+    "is_visible": true,
+    "sponsorship": "Other",
+    "degrees": []
+  },
+  {
+    "date_updated": 1782260105,
+    "sponsorship": "Does Not Offer Sponsorship",
+    "active": true,
+    "degrees": [
+      "Bachelor's"
+    ],
+    "url": "https://delta.avature.net/en_US/careers/JobDetail?jobId=32774",
+    "company_name": "Delta Air Lines",
+    "title": "Intern, Innovation - AI Engineering",
+    "locations": [
+      "Atlanta, GA"
+    ],
+    "terms": [
+      "Fall 2026"
+    ],
+    "category": "Data Science, AI & Machine Learning",
+    "source": "DereC4",
+    "id": "ce513b74-df7e-4731-9a61-31b178de7ccc",
+    "date_posted": 1782260105,
+    "company_url": "",
+    "is_visible": true
+  },
+  {
+    "source": "Simplify",
+    "category": "Hardware",
+    "company_name": "Honeywell",
+    "id": "ea3438f3-8fd2-4411-9e4e-79d1849a8310",
+    "title": "Electronics Engineer Intern",
+    "active": true,
+    "terms": [
+      "N/A"
+    ],
+    "date_updated": 1793893357,
+    "date_posted": 1793893308,
+    "url": "https://ibqbjb.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/Honeywell/job/159036",
+    "locations": [
+      "Poole, UK"
+    ],
+    "company_url": "https://simplify.jobs/c/Honeywell",
+    "is_visible": true,
+    "sponsorship": "Other",
+    "degrees": [
+      "Bachelor's"
+    ]
+  },
+  {
+    "source": "Simplify",
+    "category": "Hardware",
+    "company_name": "Renesas Electronics",
+    "id": "86f29393-c9a9-4a9a-b1c5-1a45932658b1",
+    "title": "PMIC Analog Intern",
+    "active": false,
+    "terms": [
+      "Summer 2027"
+    ],
+    "date_updated": 1793845982,
+    "date_posted": 1793829388,
+    "url": "https://jobs.smartrecruiters.com/RenesasElectronics/744000159733449",
+    "locations": [
+      "San Jose, CA",
+      "Plano, TX",
+      "San Diego, CA"
+    ],
+    "company_url": "https://simplify.jobs/c/Renesas-Electronics",
+    "is_visible": true,
+    "sponsorship": "Other",
+    "degrees": [
+      "Master's",
+      "PhD"
+    ]
+  },
+  {
+    "date_updated": 1774263255,
+    "sponsorship": "Other",
+    "active": true,
+    "degrees": [
+      "Bachelor's"
+    ],
+    "url": "https://job-boards.greenhouse.io/genevatrading/jobs/5085231007",
+    "company_name": "Geneva Trading",
+    "title": "Junior Software Engineer",
+    "locations": [
+      "Chicago, IL"
+    ],
+    "terms": [
+      "Summer 2026"
+    ],
+    "category": "Software Engineering",
+    "source": "AlmondCroffle",
+    "id": "58821bd1-bd22-45bf-82f0-c375329b1523",
+    "date_posted": 1774263048,
+    "company_url": "",
+    "is_visible": false
+  }
+]

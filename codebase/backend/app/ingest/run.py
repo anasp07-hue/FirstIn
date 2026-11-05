@@ -34,6 +34,7 @@ from app.sources.base import (
     SourceError,
     SourceSkipped,
 )
+from app.sources.board_urls import configured_boards
 from app.sources.budget import CallBudget
 from app.sources.greenhouse import GreenhouseSource
 from app.sources.himalayas import HimalayasSource
@@ -45,6 +46,7 @@ from app.sources.lever import LeverSource
 from app.sources.muse import MuseSource
 from app.sources.remoteok import RemoteOKSource
 from app.sources.search import SearchSource
+from app.sources.simplify import SimplifySource
 from app.sources.smartrecruiters import SmartRecruitersSource
 from app.sources.workable import WorkableSource
 
@@ -115,7 +117,7 @@ def build_sources(
     settings: SourcesConfig | None = None,
     keys: SourceKeys | None = None,
 ) -> list[JobSource]:
-    """One adapter per (ATS, company) in the config, then the search APIs and feeds.
+    """One adapter per (ATS, company) in the config, then the search APIs, feeds and lists.
 
     Every search API is built, even one turned off in config or without its key: its fetch says
     "not run" and why, so the run log shows it, and the jobs it already stored still close by age
@@ -151,6 +153,11 @@ def build_sources(
         MuseSource(http, settings.muse, keys.muse_api_key),
         HimalayasSource(http, settings.himalayas, keys.himalayas_api_key),
         RemoteOKSource(http, settings.remoteok),
+    ]
+    simplify, covered = settings.simplify, configured_boards(companies)
+    sources += [
+        SimplifySource(http, board, listing, enabled=simplify.enabled, covered_boards=covered)
+        for board, listing in simplify.lists.items()
     ]
     return sources
 

@@ -42,10 +42,18 @@ MAX_SALARY = 10_000_000
 
 # Which source's copy of a job is trusted for its details, lowest first (ADR 0026). Company boards
 # (rank 0, the default) have the full text; The Muse and the remote feeds too, but they're
-# re-posts; Adzuna and Jooble send only a ~500-character snippet. A job's details follow its
-# best-ranked link (see app/ingest/store.py), and the dashboard links to it, so a snippet never
-# replaces a full description and the user lands on the company's own page when there is one.
-LINK_RANK = {"muse": 1, "remoteok": 1, "himalayas": 1, "adzuna": 2, "jooble": 2}
+# re-posts; Adzuna and Jooble send only a ~500-character snippet; SimplifyJobs' lists have no
+# description at all (ADR 0029). A job's details follow its best-ranked link (see
+# app/ingest/store.py), and the dashboard links to it, so a snippet never replaces a full
+# description and the user lands on the company's own page when there is one.
+LINK_RANK = {
+    "muse": 1,
+    "remoteok": 1,
+    "himalayas": 1,
+    "adzuna": 2,
+    "jooble": 2,
+    "simplify": 3,
+}
 
 
 def link_rank(source: str) -> int:
