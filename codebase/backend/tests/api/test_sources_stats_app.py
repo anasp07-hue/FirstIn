@@ -8,7 +8,14 @@ from tests.api.conftest import NOW, add_dashboard, add_job
 
 
 def add_run(
-    session: Session, source: str, board: str, minutes: int, error: str | None = None
+    session: Session,
+    source: str,
+    board: str,
+    minutes: int,
+    error: str | None = None,
+    *,
+    not_run: str | None = None,
+    incomplete: str | None = None,
 ) -> None:
     started = NOW + timedelta(minutes=minutes)
     session.add(
@@ -19,6 +26,8 @@ def add_run(
             finished_at=started,
             fetched=5,
             error=error,
+            not_run_reason=not_run,
+            incomplete_reason=incomplete,
         )
     )
     session.commit()
@@ -47,7 +56,7 @@ def test_stats_empty(client: TestClient) -> None:
     body = client.get("/stats").json()
     assert body["total_jobs"] == 0 and body["open_jobs"] == 0
     assert body["average_score"] is None
-    assert body["by_status"] == {} and body["sources"] == []
+    assert body["by_status"] == {} and body["sources"] == [] and body["problems"] == []
 
 
 def test_stats(client: TestClient, session: Session) -> None:
@@ -67,8 +76,13 @@ def test_stats(client: TestClient, session: Session) -> None:
     assert body["average_score"] == 60.0
     assert body["by_priority"] == {"high": 1, "low": 1}
     assert body["by_status"] == {"applied": 1, "new": 2}
-    health = {(s["source"], s["board"]): s["healthy"] for s in body["sources"]}
-    assert health == {("greenhouse", "stripe"): True, ("lever", "acme"): False}
+    assert [(s["source"], s["boards"], s["ok"], s["failed"]) for s in body["sources"]] == [
+        ("lever", 1, 0, 1),  # sources with failures first
+        ("greenhouse", 1, 1, 0),  # stripe's newest run succeeded
+    ]
+    assert [(p["board"], p["state"], p["reason"]) for p in body["problems"]] == [
+        ("acme", "failed", "404")
+    ]
     # Per day and source, last 30 days only: add_job's links are stamped with a fixed date,
     # so move two of them relative to the real clock.
     today = utc_now()
@@ -79,6 +93,36 @@ def test_stats(client: TestClient, session: Session) -> None:
     session.commit()
     found = client.get("/stats").json()["found_per_day"]
     assert found == [{"day": today.strftime("%Y-%m-%d"), "source": "greenhouse", "jobs": 2}]
+
+
+def test_source_health_is_summed_up_per_source(client: TestClient, session: Session) -> None:
+    for i, board in enumerate(["a", "b", "c", "d"]):
+        add_run(session, "greenhouse", board, i)
+    add_run(session, "greenhouse", "e", 4, error="timed out")
+    add_run(session, "jooble", "all", 5, not_run="daily budget used up")
+    add_run(session, "adzuna", "us", 6, incomplete="page 2 failed")
+    add_run(session, "adzuna", "us", 7, error="boom", not_run="ignored")  # a failure wins
+
+    body = client.get("/stats").json()
+    summaries = {s["source"]: s for s in body["sources"]}
+    assert [s["source"] for s in body["sources"]] == ["adzuna", "greenhouse", "jooble"]
+    greenhouse = summaries["greenhouse"]
+    assert (greenhouse["boards"], greenhouse["ok"], greenhouse["failed"]) == (5, 4, 1)
+    jooble = summaries["jooble"]
+    assert (jooble["ok"], jooble["not_run"], jooble["failed"]) == (0, 1, 0)
+    assert summaries["adzuna"]["failed"] == 1 and summaries["adzuna"]["incomplete"] == 0
+    assert [(p["source"], p["state"], p["reason"]) for p in body["problems"]] == [
+        ("adzuna", "failed", "boom"),
+        ("greenhouse", "failed", "timed out"),
+        ("jooble", "not_run", "daily budget used up"),
+    ]
+
+
+def test_an_incomplete_search_is_its_own_state(client: TestClient, session: Session) -> None:
+    add_run(session, "adzuna", "us", 0, incomplete="page 2 failed")
+    body = client.get("/stats").json()
+    assert body["sources"][0]["incomplete"] == 1
+    assert body["problems"][0]["state"] == "incomplete"
 
 
 def test_cors_allows_the_frontend_origin_only(client: TestClient) -> None:

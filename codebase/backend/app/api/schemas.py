@@ -285,12 +285,32 @@ class SourceRunOut(BaseModel):
     close_skipped_reason: str | None
 
 
-class SourceHealth(BaseModel):
+SourceState = Literal["ok", "failed", "not_run", "incomplete"]
+
+
+class BoardHealth(BaseModel):
+    """One board's most recent run, when it didn't simply succeed."""
+
     source: str
     board: str
-    healthy: bool = Field(description="Whether the most recent run of this board succeeded.")
+    state: SourceState = Field(
+        description="failed = the fetch failed; not_run = skipped on purpose (no key, no budget, "
+        "turned off); incomplete = a search stopped partway (what it found was saved)."
+    )
+    reason: str | None = Field(description="The error, or why it didn't run or stopped.")
     last_run_at: datetime
-    last_error: str | None
+
+
+class SourceSummary(BaseModel):
+    """A source's boards by the state of their most recent run (ADR 0030)."""
+
+    source: str
+    boards: int
+    ok: int
+    failed: int
+    not_run: int
+    incomplete: int
+    last_run_at: datetime = Field(description="When this source's newest run finished.")
 
 
 class DayCount(BaseModel):
@@ -308,7 +328,10 @@ class StatsOut(BaseModel):
     found_per_day: list[DayCount] = Field(
         description="New listings per source per day, last 30 days."
     )
-    sources: list[SourceHealth]
+    sources: list[SourceSummary] = Field(description="One row per source, e.g. greenhouse.")
+    problems: list[BoardHealth] = Field(
+        description="Every board whose most recent run failed, didn't run or stopped partway."
+    )
 
 
 # ---- tailoring guide --------------------------------------------------------------------------

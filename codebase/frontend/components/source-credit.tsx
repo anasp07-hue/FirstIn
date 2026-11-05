@@ -1,3 +1,5 @@
+import { sourceLabel } from "@/lib/sources";
+
 /**
  * Credits some job sources' terms ask for wherever their jobs are shown:
  * - Adzuna: every advert labelled "Adzuna", at least 116×23 px, linked to adzuna.com.
@@ -9,20 +11,20 @@
  */
 const CREDITS: Record<string, { label: string; href: string; site: string; minWidth?: string }> = {
   adzuna: {
-    label: "Jobs by Adzuna",
+    label: "Jobs by Adzuna", // the wording Adzuna's terms ask for
     href: "https://www.adzuna.com",
     site: "adzuna.com",
     minWidth: "min-w-[116px]",
   },
-  remoteok: { label: "via Remote OK", href: "https://remoteok.com", site: "remoteok.com" },
-  himalayas: { label: "via Himalayas", href: "https://himalayas.app", site: "himalayas.app" },
+  remoteok: { label: `via ${sourceLabel("remoteok")}`, href: "https://remoteok.com", site: "remoteok.com" },
+  himalayas: { label: `via ${sourceLabel("himalayas")}`, href: "https://himalayas.app", site: "himalayas.app" },
   simplify: {
-    label: "via SimplifyJobs",
+    label: `via ${sourceLabel("simplify")}`,
     href: "https://github.com/SimplifyJobs",
     site: "github.com",
   },
   hn: {
-    label: "via Hacker News",
+    label: `via ${sourceLabel("hn")}`,
     href: "https://news.ycombinator.com/submitted?id=whoishiring",
     site: "news.ycombinator.com",
   },

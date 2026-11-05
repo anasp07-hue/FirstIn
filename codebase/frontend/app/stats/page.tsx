@@ -1,9 +1,9 @@
-import { CheckCircle2, XCircle } from "lucide-react";
 import { BarList, PerDayChart } from "@/components/charts";
+import { SourceHealth } from "@/components/source-health";
 import { ApiErrorPanel } from "@/components/states";
-import { TimeLabel } from "@/components/time-label";
 import { getStats } from "@/lib/api/data";
 import { cap } from "@/lib/format";
+import { sourceLabel } from "@/lib/sources";
 import { PRIORITIES, STATUSES } from "@/lib/job-query";
 
 export const metadata = { title: "Stats" };
@@ -21,7 +21,7 @@ export default async function StatsPage() {
 
   const perSource = new Map<string, number>();
   for (const d of s.found_per_day) perSource.set(d.source, (perSource.get(d.source) ?? 0) + d.jobs);
-  const failing = s.sources.filter((x) => !x.healthy).length;
+  const failing = s.sources.reduce((n, x) => n + x.failed, 0);
 
   return (
     <div className="px-4 pt-5 pb-12">
@@ -48,7 +48,9 @@ export default async function StatsPage() {
           </h2>
           <BarList
             empty="Nothing found yet. Refresh a dashboard."
-            rows={[...perSource].sort((a, b) => b[1] - a[1]).map(([label, value]) => ({ label, value }))}
+            rows={[...perSource]
+              .sort((a, b) => b[1] - a[1])
+              .map(([source, value]) => ({ label: sourceLabel(source), value }))}
           />
         </section>
 
@@ -77,47 +79,7 @@ export default async function StatsPage() {
         <h2 id="health-h" className="mb-2 font-semibold">
           Source health
         </h2>
-        {s.sources.length === 0 ? (
-          <p className="text-muted">No source has run yet. Refresh a dashboard to fetch listings.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-[13px]">
-              <thead className="border-b border-line-strong text-muted">
-                <tr>
-                  <th className="py-1.5 pr-4 font-medium">Source</th>
-                  <th className="py-1.5 pr-4 font-medium">Board</th>
-                  <th className="py-1.5 pr-4 font-medium">Last run</th>
-                  <th className="py-1.5 pr-4 font-medium">Result</th>
-                </tr>
-              </thead>
-              <tbody>
-                {s.sources.map((x) => (
-                  <tr key={`${x.source}/${x.board}`} className="h-9 border-b border-line align-top">
-                    <td className="py-2 pr-4">{x.source}</td>
-                    <td className="py-2 pr-4">{x.board}</td>
-                    <td className="py-2 pr-4 whitespace-nowrap text-muted">
-                      <TimeLabel iso={x.last_run_at} />
-                    </td>
-                    <td className="py-2 pr-4">
-                      {x.healthy ? (
-                        <span className="inline-flex items-center gap-1 text-high">
-                          <CheckCircle2 size={14} aria-hidden /> Healthy
-                        </span>
-                      ) : (
-                        <span className="text-danger">
-                          <span className="inline-flex items-center gap-1 font-medium">
-                            <XCircle size={14} aria-hidden /> Failing
-                          </span>
-                          <span className="block max-w-md break-words text-muted">{x.last_error}</span>
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <SourceHealth sources={s.sources} problems={s.problems} />
       </section>
     </div>
   );

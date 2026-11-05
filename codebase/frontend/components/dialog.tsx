@@ -11,11 +11,14 @@ export function Dialog({
   onClose,
   title,
   children,
+  wide = false,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   children: ReactNode;
+  /** For forms with long text (a pasted job description). */
+  wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -40,7 +43,7 @@ export function Dialog({
         if (e.target === ref.current && pressedBackdrop.current) onClose();
       }}
       aria-labelledby={titleId}
-      className="m-auto w-[calc(100%-32px)] max-w-md rounded-sm border border-line-strong bg-surface p-0"
+      className={`m-auto w-[calc(100%-32px)] ${wide ? "max-w-2xl" : "max-w-md"} rounded-sm border border-line-strong bg-surface p-0`}
     >
       {open && (
         <div className="p-5">
