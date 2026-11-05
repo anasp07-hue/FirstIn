@@ -16,6 +16,7 @@ def add_run(
     *,
     not_run: str | None = None,
     incomplete: str | None = None,
+    dashboard_id: int | None = None,
 ) -> None:
     started = NOW + timedelta(minutes=minutes)
     session.add(
@@ -28,6 +29,7 @@ def add_run(
             error=error,
             not_run_reason=not_run,
             incomplete_reason=incomplete,
+            dashboard_id=dashboard_id,
         )
     )
     session.commit()
@@ -123,6 +125,21 @@ def test_an_incomplete_search_is_its_own_state(client: TestClient, session: Sess
     body = client.get("/stats").json()
     assert body["sources"][0]["incomplete"] == 1
     assert body["problems"][0]["state"] == "incomplete"
+
+
+def test_one_dashboards_later_success_does_not_hide_anothers_failure(
+    client: TestClient, session: Session
+) -> None:
+    """Search sources run once per dashboard: a board is failed while any dashboard's newest run
+    of it failed."""
+    a, b = add_dashboard(session, "A"), add_dashboard(session, "B")
+    add_run(session, "adzuna", "us", 0, error="HTTP 500", dashboard_id=a)
+    add_run(session, "adzuna", "us", 5, dashboard_id=b)  # later, and fine
+    body = client.get("/stats").json()
+    assert (body["sources"][0]["boards"], body["sources"][0]["failed"]) == (1, 1)
+    assert body["problems"][0]["reason"] == "HTTP 500"
+    add_run(session, "adzuna", "us", 10, dashboard_id=a)  # A runs it again: fixed
+    assert client.get("/stats").json()["problems"] == []
 
 
 def test_cors_allows_the_frontend_origin_only(client: TestClient) -> None:

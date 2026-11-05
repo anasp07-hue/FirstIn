@@ -1,7 +1,9 @@
 """/stats: the numbers for the dashboard overview (spec FR-25)."""
 
+from collections import Counter, defaultdict
 from collections.abc import Sequence
-from datetime import timedelta
+from dataclasses import dataclass, replace
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter
 from sqlalchemy import func
@@ -34,7 +36,7 @@ def stats(session: SessionDep) -> StatsOut:
             .group_by(STATUS)
         ).all()
     )
-    runs = _newest_runs(session)
+    boards = board_states(_newest_runs(session))
     return StatsOut(
         total_jobs=total,
         open_jobs=open_jobs,
@@ -42,8 +44,8 @@ def stats(session: SessionDep) -> StatsOut:
         by_priority=by_priority,
         by_status=by_status,
         found_per_day=_found_per_day(session),
-        sources=summarize(runs),
-        problems=problems(runs),
+        sources=summarize(boards),
+        problems=problems(boards),
     )
 
 
@@ -60,17 +62,31 @@ def _found_per_day(session: Session) -> list[DayCount]:
 
 
 def _newest_runs(session: Session) -> Sequence[SourceRun]:
-    """The newest run of every (source, board). /stats sums them up per source and lists only
-    the boards that didn't simply succeed: with ~2,000 company boards, a row per board is too
-    many to read (ADR 0030)."""
+    """Each dashboard's newest run of every (source, board). Search sources run once per
+    dashboard, so one dashboard's later success mustn't hide another's failure (board_states)."""
     newest = (
-        select(func.max(SourceRun.id)).group_by(SourceRun.source, SourceRun.board).scalar_subquery()
+        select(func.max(SourceRun.id))
+        .group_by(SourceRun.source, SourceRun.board, SourceRun.dashboard_id)
+        .scalar_subquery()
     )
     return session.exec(
         select(SourceRun)
         .where(col(SourceRun.id).in_(newest))
         .order_by(col(SourceRun.source), col(SourceRun.board))
     ).all()
+
+
+@dataclass(frozen=True)
+class BoardState:
+    source: str
+    board: str
+    state: SourceState
+    reason: str | None
+    last_run_at: datetime
+
+
+# Worst first. A board's state is the worst of its dashboards' newest runs.
+SEVERITY: tuple[SourceState, ...] = ("failed", "incomplete", "not_run", "ok")
 
 
 def run_state(run: SourceRun) -> tuple[SourceState, str | None]:
@@ -84,42 +100,55 @@ def run_state(run: SourceRun) -> tuple[SourceState, str | None]:
     return "ok", None
 
 
-def summarize(runs: Sequence[SourceRun]) -> list[SourceSummary]:
-    """Per source: how many boards' newest runs are in each state. Sources with failures first,
-    then by name."""
-    summaries: dict[str, SourceSummary] = {}
-    for run in runs:
-        summary = summaries.get(run.source)
-        if summary is None:
-            summary = SourceSummary(
-                source=run.source,
-                boards=0,
-                ok=0,
-                failed=0,
-                not_run=0,
-                incomplete=0,
-                last_run_at=run.finished_at,
-            )
-            summaries[run.source] = summary
-        state, _ = run_state(run)
-        summary.boards += 1
-        setattr(summary, state, getattr(summary, state) + 1)
-        summary.last_run_at = max(summary.last_run_at, run.finished_at)
-    return sorted(summaries.values(), key=lambda s: (s.failed == 0, s.source))
-
-
-def problems(runs: Sequence[SourceRun]) -> list[BoardHealth]:
-    out: list[BoardHealth] = []
+def board_states(runs: Sequence[SourceRun]) -> list[BoardState]:
+    """One state per (source, board): the worst of its dashboards' newest runs, so a board stays
+    "failed" until every dashboard that saw it fail has run it again. /stats sums these up per
+    source and lists only the ones that aren't ok: with ~2,000 company boards, a row per board is
+    too many to read (ADR 0030)."""
+    boards: dict[tuple[str, str], BoardState] = {}
     for run in runs:
         state, reason = run_state(run)
-        if state != "ok":
-            out.append(
-                BoardHealth(
-                    source=run.source,
-                    board=run.board,
-                    state=state,
-                    reason=reason,
-                    last_run_at=run.finished_at,
-                )
-            )
-    return out
+        key = (run.source, run.board)
+        seen = boards.get(key)
+        last = run.finished_at if seen is None else max(seen.last_run_at, run.finished_at)
+        if seen is None or SEVERITY.index(state) < SEVERITY.index(seen.state):
+            boards[key] = BoardState(run.source, run.board, state, reason, last)
+        else:
+            boards[key] = replace(seen, last_run_at=last)
+    return sorted(boards.values(), key=lambda b: (b.source, b.board))
+
+
+def summarize(boards: Sequence[BoardState]) -> list[SourceSummary]:
+    """Per source: how many boards are in each state. Sources with failures first, then by name."""
+    counts: dict[str, Counter[SourceState]] = defaultdict(Counter)
+    last: dict[str, datetime] = {}
+    for b in boards:
+        counts[b.source][b.state] += 1
+        last[b.source] = max(last.get(b.source, b.last_run_at), b.last_run_at)
+    summaries = [
+        SourceSummary(
+            source=source,
+            boards=c.total(),
+            ok=c["ok"],
+            failed=c["failed"],
+            not_run=c["not_run"],
+            incomplete=c["incomplete"],
+            last_run_at=last[source],
+        )
+        for source, c in counts.items()
+    ]
+    return sorted(summaries, key=lambda s: (s.failed == 0, s.source))
+
+
+def problems(boards: Sequence[BoardState]) -> list[BoardHealth]:
+    return [
+        BoardHealth(
+            source=b.source,
+            board=b.board,
+            state=b.state,
+            reason=b.reason,
+            last_run_at=b.last_run_at,
+        )
+        for b in boards
+        if b.state != "ok"
+    ]

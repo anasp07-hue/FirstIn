@@ -255,6 +255,11 @@ class JobImport(BaseModel):
 class JobImportOut(BaseModel):
     job: JobDetail
     created: bool = Field(description="False when this listing was already stored.")
+    attached: bool = Field(
+        default=False,
+        description="True when it matched a job already stored from another source: the "
+        "pasted text wasn't used, that job's details were kept.",
+    )
     scoring: str | None = Field(description="Why the job wasn't scored, if it wasn't.")
 
 
@@ -286,6 +291,7 @@ class SourceRunOut(BaseModel):
 
 
 SourceState = Literal["ok", "failed", "not_run", "incomplete"]
+ProblemState = Literal["failed", "not_run", "incomplete"]  # a BoardHealth is never "ok"
 
 
 class BoardHealth(BaseModel):
@@ -293,7 +299,7 @@ class BoardHealth(BaseModel):
 
     source: str
     board: str
-    state: SourceState = Field(
+    state: ProblemState = Field(
         description="failed = the fetch failed; not_run = skipped on purpose (no key, no budget, "
         "turned off); incomplete = a search stopped partway (what it found was saved)."
     )

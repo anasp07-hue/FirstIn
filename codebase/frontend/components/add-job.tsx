@@ -108,18 +108,28 @@ function AddJobForm({
         return;
       }
       const job = data.job;
+      const scoring = data.scoring ? [`Not scored yet: ${data.scoring}`] : [];
       toast(
-        data.created
+        !data.created
           ? {
-              kind: data.scoring ? "warning" : "success",
-              title: `Added ${job.title} at ${job.company}`,
-              detail: data.scoring ? [`Not scored yet: ${data.scoring}`] : undefined,
-            }
-          : {
               kind: "success",
               title: "That listing was already saved",
               detail: ["Opening the job you have; the pasted text wasn't stored again."],
-            },
+            }
+          : data.attached
+            ? {
+                kind: "success",
+                title: `You already had ${job.title} at ${job.company}`,
+                detail: [
+                  "It came from another source, so its description from there is kept. Your link was added to it.",
+                  ...scoring,
+                ],
+              }
+            : {
+                kind: data.scoring ? "warning" : "success",
+                title: `Added ${job.title} at ${job.company}`,
+                detail: scoring.length > 0 ? scoring : undefined,
+              },
       );
       onClose();
       router.push(`/jobs/${job.id}`);

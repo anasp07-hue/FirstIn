@@ -439,7 +439,7 @@ export interface components {
              * @description failed = the fetch failed; not_run = skipped on purpose (no key, no budget, turned off); incomplete = a search stopped partway (what it found was saved).
              * @enum {string}
              */
-            state: "ok" | "failed" | "not_run" | "incomplete";
+            state: "failed" | "not_run" | "incomplete";
             /**
              * Reason
              * @description The error, or why it didn't run or stopped.
@@ -772,6 +772,12 @@ export interface components {
              * @description False when this listing was already stored.
              */
             created: boolean;
+            /**
+             * Attached
+             * @description True when it matched a job already stored from another source: the pasted text wasn't used, that job's details were kept.
+             * @default false
+             */
+            attached: boolean;
             /**
              * Scoring
              * @description Why the job wasn't scored, if it wasn't.

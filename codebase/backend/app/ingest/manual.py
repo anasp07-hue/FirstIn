@@ -25,6 +25,9 @@ MANUAL = "manual"
 class ImportResult:
     job: Job
     created: bool
+    # The listing matched a job already stored from another source (by canonical key): the
+    # manual link was attached to it, and that job's details were kept, not the pasted text.
+    attached: bool = False
 
 
 def import_listing(
@@ -54,12 +57,13 @@ def _import_listing(
     if existing is not None:
         job = session.get(Job, existing.job_id)
         assert job is not None
-        created = False
+        created, attached = False, False
     else:
         # The same real job already stored (from a board) keeps its details: pasted text must not
         # overwrite what a source gave. The manual link is just attached to it.
         key = canonical_key(listing.company, listing.title, listing.location)
         job = session.exec(select(Job).where(Job.canonical_key == key)).first()
+        attached = job is not None
         if job is None:
             job = job_for_new_listing(session, listing, now, BoardCounts())
         assert job.id is not None
@@ -80,7 +84,7 @@ def _import_listing(
         add_to_dashboard(session, dashboard_id, job.id, now)
     session.commit()
     session.refresh(job)
-    return ImportResult(job, created)
+    return ImportResult(job, created, attached)
 
 
 def manual_listing(

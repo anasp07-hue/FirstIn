@@ -147,13 +147,18 @@ function refreshToast(name: string, r: RefreshResult): Omit<Toast, "id"> {
   for (const [reason, boards] of notRun) {
     detail.push(`Not run${boards.length > 1 ? ` (${boards.length} boards)` : ""}: ${reason}`);
   }
+  // A search that stopped partway kept what it found, but the next refresh covers it again.
+  const stopped = r.boards.filter((b) => b.incomplete_reason);
+  for (const b of stopped) detail.push(`Stopped early, ${b.source}/${b.board}: ${b.incomplete_reason}`);
   if (r.scoring) detail.push(`Scoring skipped: ${r.scoring}`);
   const failed = r.boards_failed > 0;
+  const ran = r.boards.length - r.boards_not_run;
   return {
-    kind: failed || r.scoring ? "warning" : "success",
+    kind: failed || stopped.length > 0 || r.scoring ? "warning" : "success",
     title:
       `${name}: ${sum("new")} new, ${sum("updated")} updated, ${sum("closed")} closed` +
-      (failed ? `; ${r.boards_failed} of ${r.boards.length} boards failed` : "") +
+      (failed ? `; ${r.boards_failed} of ${ran} boards failed` : "") +
+      (stopped.length > 0 ? `; ${stopped.length} stopped early` : "") +
       (r.boards_not_run > 0 ? `; ${r.boards_not_run} not run` : ""),
     detail,
   };

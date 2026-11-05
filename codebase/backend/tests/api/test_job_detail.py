@@ -101,7 +101,7 @@ def test_import_creates_job_adds_to_dashboard_and_scores(
     response = client.post("/jobs/import", json={**IMPORT, "dashboard_id": dashboard_id})
     assert response.status_code == 201
     body = response.json()
-    assert body["created"] is True
+    assert body["created"] is True and body["attached"] is False
     job = body["job"]
     assert (job["title"], job["company"]) == ("Data Engineer Intern", "Initech")
     assert job["employment_type"] == "internship"
@@ -130,6 +130,7 @@ def test_import_of_a_job_already_on_a_board_attaches_to_it(
     session.commit()
     body = client.post("/jobs/import", json=IMPORT).json()
     assert body["job"]["id"] == job_id
+    assert body["created"] is True and body["attached"] is True  # the board's details are kept
     assert {link["source"] for link in body["job"]["links"]} == {"greenhouse", "manual"}
     assert session.exec(select(func.count()).select_from(JobSourceLink)).one() == 2
 

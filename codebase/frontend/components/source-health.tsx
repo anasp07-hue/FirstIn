@@ -9,17 +9,15 @@ const STATE_LABEL: Record<Problem["state"], string> = {
   failed: "Failed",
   not_run: "Not run",
   incomplete: "Stopped early",
-  ok: "OK",
 };
 // Worst first: the order of the "Boards to look at" groups, their rows and their summaries.
-const SEVERITY: Problem["state"][] = ["failed", "incomplete", "not_run", "ok"];
+const SEVERITY: Problem["state"][] = ["failed", "incomplete", "not_run"];
 const rank = (state: Problem["state"]) => SEVERITY.indexOf(state);
 
 const STATE_TONE: Record<Problem["state"], string> = {
   failed: "text-danger",
   not_run: "text-muted",
   incomplete: "text-medium",
-  ok: "text-high",
 };
 
 /**
