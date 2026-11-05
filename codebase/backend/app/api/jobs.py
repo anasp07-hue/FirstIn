@@ -228,4 +228,9 @@ def import_job(
         response.status_code = status.HTTP_200_OK
     scoring = scorer()
     session.expire_all()  # the scorer wrote through another session
-    return JobImportOut(job=_detail(session, result.job), created=result.created, scoring=scoring)
+    return JobImportOut(
+        job=_detail(session, result.job),
+        created=result.created,
+        attached=result.attached,
+        scoring=scoring,
+    )

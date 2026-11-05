@@ -5,6 +5,7 @@ import { PriorityBadge } from "@/components/badges";
 import { NotesEditor } from "@/components/notes-editor";
 import { OpenListing } from "@/components/open-listing";
 import { RescoreButton } from "@/components/rescore-button";
+import { SourceCredit } from "@/components/source-credit";
 import { ScoreBreakdown } from "@/components/score-breakdown";
 import { ApiErrorPanel, InlineApiError } from "@/components/states";
 import { StatusSelect } from "@/components/status-select";
@@ -163,7 +164,10 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
                     {l.source} / {l.board}
                     {l.closed && <span className="text-muted"> (closed)</span>}
                   </span>
-                  <OpenListing url={l.url} label={`${label} on ${l.source}`} />
+                  <span className="flex shrink-0 items-center gap-3">
+                    <SourceCredit source={l.source} />
+                    <OpenListing url={l.url} label={`${label} on ${l.source}`} />
+                  </span>
                 </li>
               ))}
             </ul>

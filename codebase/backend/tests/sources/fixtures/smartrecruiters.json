@@ -1,0 +1,754 @@
+{
+  "postings": {
+    "offset": 0,
+    "limit": 100,
+    "totalFound": 6,
+    "content": [
+      {
+        "id": "744000153813090",
+        "name": "Machine learning Engineer ",
+        "uuid": "e61f8373-6c01-4805-ade8-77f9436836b2",
+        "jobAdId": "e90f01a3-cb3f-4423-ae4e-31a3b8e06daa",
+        "defaultJobAd": true,
+        "refNumber": "oracle-f8c1610f-4da8-5bbe-8a0f-ddf8bd9644cb-T1791229747",
+        "company": {
+          "identifier": "Wix2",
+          "name": "Wix"
+        },
+        "releasedDate": "2026-10-06T16:16:39.596Z",
+        "location": {
+          "city": "Vancouver",
+          "country": "ca",
+          "remote": false,
+          "hybrid": true,
+          "hybridDescription": "Minimum of 1 day in our Vancouver office",
+          "fullLocation": "Vancouver, , Canada"
+        },
+        "industry": {
+          "id": "internet",
+          "label": "Internet"
+        },
+        "department": {},
+        "function": {
+          "id": "other",
+          "label": "Other"
+        },
+        "typeOfEmployment": {
+          "id": "permanent",
+          "label": "Full-time"
+        },
+        "experienceLevel": {
+          "id": "mid_senior_level",
+          "label": "Mid-Senior Level"
+        },
+        "customField": [
+          {
+            "fieldId": "6437bd8e8ea74a72671fc0be",
+            "fieldLabel": "Shifts",
+            "valueId": "ec54d13f-eae2-4088-92cf-abe3f84a5b92",
+            "valueLabel": "No"
+          }
+        ],
+        "visibility": "PUBLIC",
+        "ref": "https://api.smartrecruiters.com/v1/companies/Wix2/postings/744000153813090",
+        "language": {
+          "code": "en",
+          "label": "English",
+          "labelNative": "English (US)"
+        }
+      },
+      {
+        "id": "744000154661753",
+        "name": "Site Reliability Engineer - DeviantArt ",
+        "uuid": "56c182c9-8ce0-4eb0-912c-18fc18e4b979",
+        "jobAdId": "d3936900-3133-4b53-8767-f9ab810d73e3",
+        "defaultJobAd": true,
+        "refNumber": "oracle-86c2451e-65a9-5708-a229-a0a6e61af4b9-T1791486441",
+        "company": {
+          "identifier": "Wix2",
+          "name": "Wix"
+        },
+        "releasedDate": "2026-10-09T12:10:15.774Z",
+        "location": {
+          "city": "Remote",
+          "region": "OR",
+          "country": "us",
+          "postalCode": "97458",
+          "remote": true,
+          "hybrid": false,
+          "latitude": "43.0059455",
+          "longitude": "-123.8925908",
+          "fullLocation": "Remote, OR, United States"
+        },
+        "industry": {
+          "id": "internet",
+          "label": "Internet"
+        },
+        "department": {},
+        "function": {
+          "id": "other",
+          "label": "Other"
+        },
+        "typeOfEmployment": {
+          "id": "permanent",
+          "label": "Full-time"
+        },
+        "experienceLevel": {
+          "id": "mid_senior_level",
+          "label": "Mid-Senior Level"
+        },
+        "customField": [
+          {
+            "fieldId": "6437bd8e8ea74a72671fc0be",
+            "fieldLabel": "Shifts",
+            "valueId": "ec54d13f-eae2-4088-92cf-abe3f84a5b92",
+            "valueLabel": "No"
+          }
+        ],
+        "visibility": "PUBLIC",
+        "ref": "https://api.smartrecruiters.com/v1/companies/Wix2/postings/744000154661753",
+        "creator": {
+          "name": "Anthony Rodriguez"
+        },
+        "language": {
+          "code": "en",
+          "label": "English",
+          "labelNative": "English (US)"
+        }
+      },
+      {
+        "id": "6000000001468836",
+        "name": "Senior Backend Engineer - Export",
+        "uuid": "5f9b898c-c073-4a98-aa78-da4606764071",
+        "jobAdId": "145dfc49-a165-497a-8e3e-0c74110907e0",
+        "defaultJobAd": true,
+        "refNumber": "R102024",
+        "company": {
+          "identifier": "Canva",
+          "name": "Canva"
+        },
+        "releasedDate": "2026-10-07T04:48:31.149Z",
+        "location": {
+          "city": "Sydney",
+          "country": "au",
+          "remote": true,
+          "hybrid": false,
+          "fullLocation": "Sydney, , Australia"
+        },
+        "industry": {
+          "id": "computer_software",
+          "label": "Computer Software"
+        },
+        "department": {},
+        "function": {
+          "id": "information_technology",
+          "label": "Information Technology"
+        },
+        "typeOfEmployment": {
+          "id": "permanent",
+          "label": "Full-time"
+        },
+        "experienceLevel": {
+          "id": "mid_senior_level",
+          "label": "Mid-Senior Level"
+        },
+        "customField": [
+          {
+            "fieldId": "651ba0114967807d2e86fe5a",
+            "fieldLabel": "Team",
+            "valueId": "220b5c7e743d0116babeddcd97004507",
+            "valueLabel": "Export"
+          }
+        ],
+        "visibility": "PUBLIC",
+        "ref": "https://api.smartrecruiters.com/v1/companies/Canva/postings/6000000001468836",
+        "language": {
+          "code": "en",
+          "label": "English",
+          "labelNative": "English (US)"
+        }
+      },
+      {
+        "id": "744000155345889",
+        "name": "AI Engineering - Assoc Software Engineer Internships - Summer 2027 (Bachelors)",
+        "uuid": "749de8bb-34ce-4a49-b2d8-48c535bc9956",
+        "jobAdId": "bf934c70-b9b6-46d7-bd15-5e3a51055f24",
+        "defaultJobAd": true,
+        "refNumber": "JB0076218",
+        "company": {
+          "identifier": "ServiceNow",
+          "name": "ServiceNow"
+        },
+        "releasedDate": "2026-10-13T19:39:53.519Z",
+        "location": {
+          "city": "Santa Clara",
+          "region": "CALIFORNIA",
+          "country": "us",
+          "address": "Building A,B,C 2225 Lawson Lane",
+          "postalCode": "95054",
+          "remote": false,
+          "hybrid": true,
+          "fullLocation": "Santa Clara, CALIFORNIA, United States"
+        },
+        "industry": {
+          "id": "it_and_services",
+          "label": "Information Technology And Services"
+        },
+        "department": {
+          "id": "2294038",
+          "label": "Engineering, Infrastructure and Operations"
+        },
+        "function": {
+          "id": "engineering",
+          "label": "Engineering"
+        },
+        "typeOfEmployment": {
+          "id": "intern",
+          "label": "Intern"
+        },
+        "experienceLevel": {
+          "id": "internship",
+          "label": "Internship"
+        },
+        "customField": [
+          {
+            "fieldId": "60345fa28b4ba8595bef1863",
+            "fieldLabel": "Recruiting Team",
+            "valueId": "early-in-career",
+            "valueLabel": "Global Emerging Talent"
+          }
+        ],
+        "visibility": "PUBLIC",
+        "ref": "https://api.smartrecruiters.com/v1/companies/ServiceNow/postings/744000155345889",
+        "language": {
+          "code": "en",
+          "label": "English",
+          "labelNative": "English (US)"
+        }
+      },
+      {
+        "id": "6000000001409416",
+        "name": "AI Quality Evaluator - Czech (12-month Contract) ",
+        "uuid": "97d0a4c4-319b-42a2-9032-f3733b98fa8c",
+        "jobAdId": "f0ca665e-b917-4986-8f76-8965483655ca",
+        "defaultJobAd": true,
+        "refNumber": "REF4628A",
+        "company": {
+          "identifier": "Canva",
+          "name": "Canva"
+        },
+        "releasedDate": "2026-09-16T00:07:50.315Z",
+        "location": {
+          "city": "Prague",
+          "region": "Prague",
+          "country": "cz",
+          "remote": false,
+          "hybrid": true,
+          "latitude": "50.0755381",
+          "longitude": "14.4378005",
+          "fullLocation": "Prague, Prague, Czechia"
+        },
+        "industry": {
+          "id": "translation_and_localization",
+          "label": "Translation And Localization"
+        },
+        "department": {},
+        "function": {
+          "id": "marketing",
+          "label": "Marketing"
+        },
+        "typeOfEmployment": {
+          "id": "contract",
+          "label": "Contract"
+        },
+        "experienceLevel": {
+          "id": "associate",
+          "label": "Associate"
+        },
+        "customField": [
+          {
+            "fieldId": "651ba0114967807d2e86fe5a",
+            "fieldLabel": "Team",
+            "valueId": "8ff0f2b66b591001421d36288e3a0000",
+            "valueLabel": "Localisation Platform"
+          }
+        ],
+        "visibility": "PUBLIC",
+        "ref": "https://api.smartrecruiters.com/v1/companies/Canva/postings/6000000001409416",
+        "language": {
+          "code": "en",
+          "label": "English",
+          "labelNative": "English (US)"
+        }
+      },
+      {
+        "id": "744000154404229",
+        "name": "Social Media Manager",
+        "uuid": "11896d54-3c91-4446-a2b0-41224cc7f61d",
+        "jobAdId": "5952c271-5e08-45b9-adad-f78f14135e8b",
+        "defaultJobAd": false,
+        "refNumber": "oracle-e2a2cd53-3ff2-58a5-816d-d3aa2d9a7684-T1791455667",
+        "company": {
+          "identifier": "Wix2",
+          "name": "Wix"
+        },
+        "releasedDate": "2026-10-08T10:48:00.221Z",
+        "location": {
+          "city": "New York",
+          "region": "NY",
+          "country": "us",
+          "remote": false,
+          "hybrid": false,
+          "latitude": "40.7127753",
+          "longitude": "-74.0059728",
+          "fullLocation": "New York, NY, United States"
+        },
+        "industry": {
+          "id": "internet",
+          "label": "Internet"
+        },
+        "department": {},
+        "function": {
+          "id": "other",
+          "label": "Other"
+        },
+        "typeOfEmployment": {
+          "id": "permanent",
+          "label": "Full-time"
+        },
+        "experienceLevel": {
+          "id": "mid_senior_level",
+          "label": "Mid-Senior Level"
+        },
+        "customField": [
+          {
+            "fieldId": "6437bd8e8ea74a72671fc0be",
+            "fieldLabel": "Shifts",
+            "valueId": "ec54d13f-eae2-4088-92cf-abe3f84a5b92",
+            "valueLabel": "No"
+          }
+        ],
+        "visibility": "PUBLIC",
+        "ref": "https://api.smartrecruiters.com/v1/companies/Wix2/postings/744000154404229",
+        "language": {
+          "code": "en",
+          "label": "English",
+          "labelNative": "English (US)"
+        }
+      }
+    ]
+  },
+  "details": {
+    "744000153813090": {
+      "id": "744000153813090",
+      "name": "Machine learning Engineer ",
+      "uuid": "e61f8373-6c01-4805-ade8-77f9436836b2",
+      "jobId": "9c9a908f-5940-4231-aff9-7b4a8b8ed4f6",
+      "jobAdId": "e90f01a3-cb3f-4423-ae4e-31a3b8e06daa",
+      "defaultJobAd": true,
+      "refNumber": "oracle-f8c1610f-4da8-5bbe-8a0f-ddf8bd9644cb-T1791229747",
+      "company": {
+        "name": "Wix",
+        "identifier": "Wix2"
+      },
+      "location": {
+        "city": "Vancouver",
+        "country": "ca",
+        "remote": false,
+        "hybrid": true,
+        "hybridDescription": "Minimum of 1 day in our Vancouver office",
+        "fullLocation": "Vancouver, , Canada"
+      },
+      "customField": [
+        {
+          "fieldId": "6437bd8e8ea74a72671fc0be",
+          "fieldLabel": "Shifts",
+          "valueId": "ec54d13f-eae2-4088-92cf-abe3f84a5b92",
+          "valueLabel": "No"
+        }
+      ],
+      "releasedDate": "2026-10-06T16:16:39.596Z",
+      "creator": {
+        "name": ""
+      },
+      "postingUrl": "https://jobs.smartrecruiters.com/Wix2/744000153813090-machine-learning-engineer-",
+      "applyUrl": "https://jobs.smartrecruiters.com/Wix2/744000153813090-machine-learning-engineer-?oga=true",
+      "referralUrl": "https://jobs.smartrecruiters.com/external-referrals/company/Wix2/publication/e61f8373-6c01-4805-ade8-77f9436836b2?dcr_ci=Wix2",
+      "jobAd": {
+        "sections": {
+          "companyDescription": {
+            "title": "Company Description",
+            "text": ""
+          },
+          "jobDescription": {
+            "title": "Job Description",
+            "text": "<p>As a Machine Learning Engineer, you'll design and implement scalable, high-performance machine learning systems to support DeviantArt's vibrant online community. You'll play a key role in building innovative solutions that enhance user experiences and foster creativity within a high-traffic environment.</p><ul><li><p>Develop and improve algorithms for recommendations and classification to enhance user experiences&#xa0;&#xa0;</p></li><li><p>Implement and deploy reliable machine learning systems for an active online art community</p></li><li><p>Build end-to-end systems, from data ingestion to serving results in production&#xa0;&#xa0;</p></li><li><p>Stay up-to-date with developments in data and machine learning engineering, applying them to DeviantArt systems and goals</p></li></ul>"
+          },
+          "qualifications": {
+            "title": "Qualifications",
+            "text": "<ul><li><p>5+ years of experience in Machine Learning or closely related disciplines</p></li><li><p>Understanding of machine learning algorithms, especially for recommendation and classification</p></li><li><p>Experience designing and deploying cloud-based production systems</p></li><li><p>Expertise with large-scale data processing and machine learning infrastructure</p></li><li><p>Familiarity with Python and technologies like Apache Spark, AWS, and PyTorch</p></li><li><p>Knowledge of large language models and their applications to recommendation and classification</p></li><li><p>Experience with serverless approaches or large-scale search engines like Elasticsearch or Vespa – an advantage</p></li></ul><p><strong>This is a hybrid position, and the team is expected to come to the office 1 day per week.</strong></p>"
+          },
+          "additionalInformation": {
+            "title": "Additional Information",
+            "text": "<p>The DeviantArt Artificial Intelligence team is part of DeviantArt, the largest online social network for artists and art enthusiasts. Founded in 2000 and part of Wix since 2017, DeviantArt empowers artists to exhibit, promote, and share their works with an enthusiastic, art-centric community. With over 115 million registered users and tens of thousands of original art pieces uploaded daily, DeviantArt fosters creativity and community. The Artificial Intelligence team focuses on developing innovative solutions to enhance user experience, support artistic creativity, and ensure safe interactions within the platform.</p><p>We believe the best innovation happens when we mix deep focus work with in-person connection. While you'll work from home most of the week, we require this person to be in our Vancouver office every Thursday.</p><p>The approximate base compensation is $165,000 - 200,000 CAD In addition to base pay you will receive company RSUs as part of the compensation package.&#xa0;</p><p>The final offer may vary and will be determined by various factors including candidate profile and ideal qualifications.</p><ul><li><p><strong>Location:</strong> Candidates must be currently located in&#xa0;the <strong>Greater Vancouver Area, BC.</strong></p></li><li><p><strong>Work Authorization:</strong> Candidates must possess current, valid work authorization to work legally in Canada without requiring employer sponsorship now or in the future.</p></li></ul>"
+          }
+        }
+      },
+      "active": true,
+      "visibility": "PUBLIC",
+      "industry": {
+        "id": "internet",
+        "label": "Internet"
+      },
+      "function": {
+        "id": "other",
+        "label": "Other"
+      },
+      "experienceLevel": {
+        "id": "mid_senior_level",
+        "label": "Mid-Senior Level"
+      },
+      "typeOfEmployment": {
+        "id": "permanent",
+        "label": "Full-time"
+      },
+      "language": {
+        "code": "en",
+        "label": "English",
+        "labelNative": "English (US)"
+      }
+    },
+    "744000154661753": {
+      "id": "744000154661753",
+      "name": "Site Reliability Engineer - DeviantArt ",
+      "uuid": "56c182c9-8ce0-4eb0-912c-18fc18e4b979",
+      "jobId": "2879a704-f068-4d99-90b3-5af2974a5a4c",
+      "jobAdId": "d3936900-3133-4b53-8767-f9ab810d73e3",
+      "defaultJobAd": true,
+      "refNumber": "oracle-86c2451e-65a9-5708-a229-a0a6e61af4b9-T1791486441",
+      "company": {
+        "name": "Wix",
+        "identifier": "Wix2"
+      },
+      "location": {
+        "city": "Remote",
+        "region": "OR",
+        "country": "us",
+        "postalCode": "97458",
+        "remote": true,
+        "hybrid": false,
+        "latitude": "43.0059455",
+        "longitude": "-123.8925908",
+        "fullLocation": "Remote, OR, United States"
+      },
+      "customField": [
+        {
+          "fieldId": "6437bd8e8ea74a72671fc0be",
+          "fieldLabel": "Shifts",
+          "valueId": "ec54d13f-eae2-4088-92cf-abe3f84a5b92",
+          "valueLabel": "No"
+        }
+      ],
+      "releasedDate": "2026-10-09T12:10:15.774Z",
+      "creator": {
+        "name": ""
+      },
+      "postingUrl": "https://jobs.smartrecruiters.com/Wix2/744000154661753-site-reliability-engineer-deviantart-",
+      "applyUrl": "https://jobs.smartrecruiters.com/Wix2/744000154661753-site-reliability-engineer-deviantart-?oga=true",
+      "referralUrl": "https://jobs.smartrecruiters.com/external-referrals/company/Wix2/publication/56c182c9-8ce0-4eb0-912c-18fc18e4b979?dcr_ci=Wix2",
+      "jobAd": {
+        "sections": {
+          "companyDescription": {
+            "title": "Company Description",
+            "text": ""
+          },
+          "jobDescription": {
+            "title": "Job Description",
+            "text": "<p>We are seeking a Site Reliability Engineer to architect, scale, and maintain DeviantArt’s high-throughput AWS infrastructure, supporting over 1.5 billion monthly page views. In this role, you will drive infrastructure automation, optimize high-scale database performance, harden system security, and ensure maximum uptime through robust deployment pipelines and proactive site reliability management.</p><ul><li><p><strong>High-Scale AWS Infrastructure:</strong> Architect and maintain auto-scaling AWS systems designed to reliably serve DeviantArt's 1.5B+ monthly page views.</p></li><li><p><strong>High Availability &amp; Incident Response:</strong> Maximize platform uptime and rapidly resolve performance degradation or service outages.</p></li><li><p><strong>Database &amp; Search Optimization:</strong> Scale, maintain, and troubleshoot sharded MySQL databases and search infrastructure (e.g., Vespa.ai) for low-latency queries.</p></li><li><p><strong>CI/CD &amp; Dev Parity:</strong> Build zero-downtime pipelines (Terraform, Kubernetes, GitHub Actions, CodeBuild) and maintain production-parity dev environments.</p></li><li><p><strong>Infrastructure Automation:</strong> Automate resource provisioning and configuration management, backed by clear documentation and automated testing.</p></li><li><p><strong>Security &amp; DDoS Mitigation:</strong> Enforce robust security protocols, defend against targeted DDoS attacks, and execute routine patch management.</p></li><li><p><strong>Cloud Cost Optimization:</strong> Monitor and tune AWS resource utilization to minimize infrastructure spend without compromising site performance.</p></li><li><p><strong>24/7 Operations &amp; On-Call:</strong> Ensure continuous reliability as part of a 3-engineer 24/7 on-call rotation.</p></li></ul>"
+          },
+          "qualifications": {
+            "title": "Qualifications",
+            "text": "<ul><li><p>Minimum of 10 years of experience working with systems at scale in either a Dev Ops, Platform Engineer, or Site Reliability Engineer type role.</p></li><li><p>Excellent analytical skills with the ability to troubleshoot complex problems, analyze system bottlenecks, and implement effective solutions, from frontend through backend systems, sometimes during production degradation or outage.</p></li><li><p>Exceptional command line Linux skills.</p></li><li><p>In-depth knowledge of AWS services, infrastructure as code using Terraform, and container orchestration with Kubernetes.</p></li><li><p>Experience building Docker images, and composing Helm charts.</p></li><li><p>Proficiency in Python and Bash for scripting and automation.</p></li><li><p>Experience with sharded MySQL databases.</p></li><li><p>Proven track record in security compliance standards on&#xa0; large-scale web infrastructures and in-depth knowledge of DDOS mitigation strategies.</p></li><li><p>A proactive mindset in identifying potential issues and taking pre-emptive actions to prevent downtime or performance degradation.</p></li><li><p>Excellent communication skills, open minded, and capable of effectively collaborating with cross-functional teams and articulating technical concepts to non-technical stakeholders.</p></li><li><p>Bonus points: if you have experience with GitOps tools and methodologies.</p></li></ul>"
+          },
+          "additionalInformation": {
+            "title": "Additional Information",
+            "text": "<p>DeviantArt.&#xa0; Founded in 2000 and a part of Wix since 2017, DeviantArt is the largest online social network for artists and art enthusiasts.&#xa0; For emerging and established artists, DeviantArt is the foremost platform to exhibit, promote, and share works with an enthusiastic, art-centric community.&#xa0; We have over 86 million registered users worldwide, and our users -- lovingly referred to as “deviants” -- upload tens of thousands of original pieces of art every day, from painting and sculpture to digital art, pixel art, films, and anime.</p><p>We’re proud to be an equal opportunity employer. Wix was built around the idea that everyone has the right to be successful, online. This same vision defines us as an employer: creating a work environment where everyone is welcome, and anyone has the right to succeed.</p><p>At this time we are seeking US based candidates.&#xa0;</p><p>Approximate base compensation $160,000 - $190,000. In addition to the base pay, this role includes variable compensation earned and company RSUs as part of the compensation package. The final package may vary and will be determined by various factors including location, shift, and/or candidate experience.</p><p>In addition to a competitive compensation package and opportunities for professional growth, Wix offers comprehensive benefits to support the well-being and financial security of our employees. Our benefits include:</p><ul><li><p>Comprehensive health &amp; life benefits including fully covered medical, dental and vision.</p></li><li><p>Generous and flexible time off for personal recharge and special life moments</p></li><li><p>Emotional and mental health support programs</p></li><li><p>Allowances supporting nutrition, fitness and productivity</p></li><li><p>401K matching, with no vesting period</p></li><li><p>Equity &amp; ESPP -</p></li><li><p>We grant RSUs (restricted share units) to all of our employees.&#xa0; We believe that our employees directly impact our success and thus should benefit from our successes.</p></li><li><p>All employees are also eligible for the ESPP (Employee Stock Purchase Plan) allowing employees a unique opportunity to benefit from Wix’s success by purchasing Wix shares at a discounted rate.</p></li></ul>"
+          }
+        }
+      },
+      "active": true,
+      "visibility": "PUBLIC",
+      "industry": {
+        "id": "internet",
+        "label": "Internet"
+      },
+      "function": {
+        "id": "other",
+        "label": "Other"
+      },
+      "experienceLevel": {
+        "id": "mid_senior_level",
+        "label": "Mid-Senior Level"
+      },
+      "typeOfEmployment": {
+        "id": "permanent",
+        "label": "Full-time"
+      },
+      "language": {
+        "code": "en",
+        "label": "English",
+        "labelNative": "English (US)"
+      }
+    },
+    "6000000001468836": {
+      "id": "6000000001468836",
+      "name": "Senior Backend Engineer - Export",
+      "uuid": "5f9b898c-c073-4a98-aa78-da4606764071",
+      "jobId": "a9076f5c-e9a2-4b4b-b8fb-8992339830ab",
+      "jobAdId": "145dfc49-a165-497a-8e3e-0c74110907e0",
+      "defaultJobAd": true,
+      "refNumber": "R102024",
+      "company": {
+        "name": "Canva",
+        "identifier": "Canva"
+      },
+      "location": {
+        "city": "Sydney",
+        "country": "au",
+        "remote": true,
+        "hybrid": false,
+        "fullLocation": "Sydney, , Australia"
+      },
+      "customField": [
+        {
+          "fieldId": "651ba0114967807d2e86fe5a",
+          "fieldLabel": "Team",
+          "valueId": "220b5c7e743d0116babeddcd97004507",
+          "valueLabel": "Export"
+        }
+      ],
+      "releasedDate": "2026-10-07T04:48:31.149Z",
+      "creator": {
+        "name": ""
+      },
+      "postingUrl": "https://jobs.smartrecruiters.com/Canva/6000000001468836-senior-backend-engineer-export",
+      "applyUrl": "https://jobs.smartrecruiters.com/Canva/6000000001468836-senior-backend-engineer-export?oga=true",
+      "referralUrl": "https://jobs.smartrecruiters.com/external-referrals/company/Canva/publication/5f9b898c-c073-4a98-aa78-da4606764071?dcr_ci=Canva",
+      "jobAd": {
+        "sections": {
+          "companyDescription": {
+            "title": "Company Description",
+            "text": ""
+          },
+          "jobDescription": {
+            "title": "Job Description",
+            "text": "<p><strong>Join the team redefining how the world experiences design.</strong></p><p>Hey, g'day, mabuhay, kia ora, 你好, hallo, vítejte!</p><p>Thanks for stopping by. We know job hunting can be a little time consuming and you're probably keen to find out what's on offer, so we'll get straight to the point.</p><p><br>\n<strong>What you’d be doing in this role</strong></p><p>As Canva scales, change continues to be part of our DNA. But we like to think that's all part of the fun. So this will give you the flavour of the type of things you'll be working on when you start, but this will likely evolve.</p><p><strong>At the moment, this role is focused on:</strong></p><ul><li>Partnering with our staff engineer to investigate and resolve complex Chromium issues — including upgrade breakages, rendering race conditions, and incidents caused by upstream changes</li><li>Owning the PDF accessibility post-processing pipeline and implementing features that add proper tagging and compliance (PDF/UA, WCAG) to exported PDFs for Enterprise customers</li><li>Building monitoring and testing infrastructure that catches Chromium changes before they reach production</li><li>Designing accessibility solutions resilient to Chromium's frequent output structure changes, so we're not constantly rebuilding</li><li>Contributing to broader export infrastructure challenges including format optimisation and distributed systems reliability</li><li>Documenting complex Chromium behaviour and architectural decisions to build team knowledge and reduce bus factor</li></ul><p><br>\n<strong>You're probably a match if</strong></p><ul><li>You have deep experience with Chromium or another browser rendering engine</li><li>You're comfortable with C++ when you need to dig into complex third-party codebases</li><li>You're a solid Java backend engineer — that's what our product is built on</li><li>You've debugged layered systems where the problem spans multiple codebases and languages</li><li>PDF specification knowledge or experience with PDF generation and post-processing</li><li>A background in rendering pipelines, graphics programming, or print production systems</li><li>Experience maintaining systems where upstream dependencies change frequently</li></ul><p><br>\n<strong>About the team</strong></p><p>The Export team sits within the Editing Platform group and owns one of Canva's most critical workflows — transforming designs into downloadable files that users can share, print, and bring to life. Over 50 million people download their creations through us every week. We focus on three things: reliability users can count on, speed that keeps pace with their creativity, and flexibility across every format and use case.</p><p>Beyond the main download flow, we power print production, enable AI model training, generate thumbnails, and make sure every new editor feature works seamlessly when someone hits that download button. As a Senior Backend Engineer here, your technical depth translates directly into user delight — and your work enables teams across Canva to move faster and ship with confidence.</p><p>&#xa0;</p><p><strong>Other stuff to know</strong></p><p>We make hiring decisions based on your experience, skills and passion, as well as how you can enhance Canva and our culture. When you apply, please tell us the pronouns you use and any reasonable adjustments you may need during the interview process.</p><p>We celebrate all types of skills and backgrounds at Canva so even if you don’t feel like your skills quite match what’s listed above - we still want to hear from you!</p><p>Please note that interviews are conducted virtually.</p>"
+          },
+          "qualifications": {
+            "title": "Qualifications",
+            "text": ""
+          },
+          "additionalInformation": {
+            "title": "Additional Information",
+            "text": ""
+          }
+        }
+      },
+      "active": true,
+      "visibility": "PUBLIC",
+      "industry": {
+        "id": "computer_software",
+        "label": "Computer Software"
+      },
+      "function": {
+        "id": "information_technology",
+        "label": "Information Technology"
+      },
+      "experienceLevel": {
+        "id": "mid_senior_level",
+        "label": "Mid-Senior Level"
+      },
+      "typeOfEmployment": {
+        "id": "permanent",
+        "label": "Full-time"
+      },
+      "language": {
+        "code": "en",
+        "label": "English",
+        "labelNative": "English (US)"
+      }
+    },
+    "744000155345889": {
+      "id": "744000155345889",
+      "name": "AI Engineering - Assoc Software Engineer Internships - Summer 2027 (Bachelors)",
+      "uuid": "749de8bb-34ce-4a49-b2d8-48c535bc9956",
+      "jobId": "0595ca25-9124-41d1-8fc8-6aa99b09c44f",
+      "jobAdId": "bf934c70-b9b6-46d7-bd15-5e3a51055f24",
+      "defaultJobAd": true,
+      "refNumber": "JB0076218",
+      "company": {
+        "name": "ServiceNow",
+        "identifier": "ServiceNow"
+      },
+      "location": {
+        "city": "Santa Clara",
+        "region": "CALIFORNIA",
+        "country": "us",
+        "address": "Building A,B,C 2225 Lawson Lane",
+        "postalCode": "95054",
+        "remote": false,
+        "hybrid": true,
+        "fullLocation": "Santa Clara, CALIFORNIA, United States"
+      },
+      "customField": [
+        {
+          "fieldId": "60345fa28b4ba8595bef1863",
+          "fieldLabel": "Recruiting Team",
+          "valueId": "early-in-career",
+          "valueLabel": "Global Emerging Talent"
+        }
+      ],
+      "releasedDate": "2026-10-13T19:39:53.519Z",
+      "creator": {
+        "name": ""
+      },
+      "postingUrl": "https://jobs.smartrecruiters.com/ServiceNow/744000155345889-ai-engineering-assoc-software-engineer-internships-summer-2027-bachelors-",
+      "applyUrl": "https://jobs.smartrecruiters.com/ServiceNow/744000155345889-ai-engineering-assoc-software-engineer-internships-summer-2027-bachelors-?oga=true",
+      "referralUrl": "https://jobs.smartrecruiters.com/external-referrals/company/ServiceNow/publication/749de8bb-34ce-4a49-b2d8-48c535bc9956?dcr_ci=ServiceNow",
+      "jobAd": {
+        "sections": {
+          "companyDescription": {
+            "title": "Company Description",
+            "text": "<p>It all started when engineer Fred Luddy wrote code that automated a tedious task for his coworker, Phyllis. She cried tears of joy. That moment inspired Fred to build a company that could do that for everyone—freeing people from busywork so they could focus on meaningful work. Today, ServiceNow is the AI control tower for business reinvention. Our ServiceNow AI platform brings together any AI, any data, and any workflow— helping 85% of the Fortune 500® work smarter, faster, and better. We're building an AI-native culture where technology and talent are unstoppable together. And we're just getting started.</p><p>Join us to put AI to work for people.</p><p>&#xa0;</p>"
+          },
+          "jobDescription": {
+            "title": "Job Description",
+            "text": "<p>As a full stack <strong>Associate Software Development Engineer Intern</strong>, you'll partner with senior level engineers to help design, build, and maintain software across the application stack from user-facing interfaces to APIs, data stores, and cloud infrastructure. You'll write well-tested, maintainable code, take part in code reviews, and use AI coding assistants to accelerate delivery while critically evaluating AI-generated output for correctness and security. You’ll also collaborate with product managers, designers, and peer engineers is essential to create resilient, scalable solutions.</p><p><strong>What you do</strong></p><ul><li><strong>Full Software Development Lifecycle </strong><ul><li>Build &#xa0;features end-to-end, with guidance from your team, from design through deployment—across front-end (React/Angular/Vue) and back-end (REST/GraphQL, microservices) solutions</li></ul></li><li><strong>System Design &amp; Architecture </strong><ul><li>Contribute to system design discussions: learn how the team evaluates architectural trade-offs and help define data models, API contracts, and cloud-native and persistence approaches for your project</li></ul></li><li><strong>Code Quality Testing and Review </strong><ul><li>Write comprehensive tests, follow coding standards, and review code—including AI-generated code—for security, performance, and maintainability.</li><li>Develop, maintain, and execute automated test suites to validate software functionality, catch defects early,</li></ul></li><li><strong>CI/CD, DevOps &amp; Operational Readiness </strong><ul><li>Use and help maintain CI/CD pipelines and infrastructure- as-code, learn to monitor systems in production, and support incident response, including for AI-integrated components</li></ul></li><li><strong>Cross Functional Collaboration &amp; Technical Communication </strong><ul><li>Partner with product managers, designers, and platform teams to scope and deliver features, document your work clearly, and explain trade-offs to technical and non-technical audiences.</li></ul></li></ul><p>We hire in multiple other locations including, but not limited to: Santa Clara, CA, San Diego, CA, Kirkland, WA, West Palm Beach, FL and other geographical areas. Work location will be determined based on team growth strategies.&#xa0;</p><p>&#xa0;</p>"
+          },
+          "qualifications": {
+            "title": "Qualifications",
+            "text": "<p><strong>Minimum </strong><strong>Qualifications:</strong></p><ul><li>Currently pursuing a<strong> Bachelor’s</strong> degree in Computer Science, or related field; with a graduation date no earlier than May 2028<ul><li>Must be available to work full-time hours, for a 12-week period, either May – August or June – September in 2027</li></ul></li><li>Experience in leveraging or critically thinking about how to integrate AI into work processes, decision-making, or problem-solving. This may include using AI-powered tools, automating workflows, analyzing AI-driven insights, or exploring AI's potential impact on the function or industry.</li><li><strong>Full-stack development skills:</strong> Exposure through coursework, personal projects, internships, or hackathons to front-end frameworks (React/Angular/Vue), back-end languages (Node.js, Python, Java, Go), databases, REST/GraphQL APIs, and cloud platforms (AWS/Azure/GCP), plus comfort adopting emerging AI/ML tools.</li></ul><p><strong>&#xa0;</strong></p><p><strong>Preferred Qualifications:</strong></p><ul><li><strong>Foundational systems thinking:</strong> Exposure to software architecture concepts, API design, databases, or distributed systems through coursework or projects</li><li><strong>Software engineering fundamentals:</strong> Familiar with writing clean, secure, well-tested code, along with understanding of how to treat code review as a quality practice.</li><li><strong>AI fluency</strong>: Exposure to AI coding assistants (Copilot, Cursor, Codeium, etc) and LLM APIs (OpenAI, Anthropic, open-weight models) to build features, and understanding the need for sound judgment when reviewing AI-generated code for correctness and security.</li><li><strong>Technical communication: </strong>Ability to break down requirements into actionable tasks and communicate effectively with technical and non-technical stakeholders.</li></ul><p>&#xa0;</p><p>We know great candidates may not meet every preferred qualification. If you’re excited about this opportunity and meet the minimum qualifications, we encourage you to apply.</p><p>&#xa0;</p><p>For positions in this location, we offer a base pay of <strong>$55.56/hour</strong>, plus equity (when applicable), variable/incentive compensation and benefits. Sales positions generally offer a competitive On Target Earnings (OTE) incentive compensation structure. Please note that the base pay shown is a guideline, and individual total compensation will vary based on factors such as qualifications, skill level, competencies, and work location. We also offer health plans, including flexible spending accounts, a 401(k) Plan with company match, ESPP, matching donations, a flexible time away plan and family leave programs. Compensation is based on the geographic location in which the role is located and is subject to change based on work location.</p>"
+          },
+          "additionalInformation": {
+            "title": "Additional Information",
+            "text": "<p><strong>Work Personas</strong></p><p>We approach our distributed world of work with flexibility and trust. Work personas (flexible, remote, or required in office) are categories that are assigned to ServiceNow employees depending on the nature of their work and their assigned work location. <a href=\"https://careers.servicenow.com/life-at-servicenow#workpersonas\" rel=\"noopener noreferrer\"><u>Learn more here</u></a>. To determine eligibility for a work persona, ServiceNow may confirm the distance between your primary residence and the closest ServiceNow office using a third-party service.</p><p><strong>Equal Opportunity Employer</strong></p><p>ServiceNow is an equal opportunity employer. All qualified applicants will receive consideration for employment without regard to race, color, religion, sex, sexual orientation, national origin, age, disability, gender identity,&#xa0; veteran status, or any other category protected by law. In addition, all qualified applicants with arrest or conviction records will be considered for employment in accordance with legal requirements. &#xa0;</p><p><strong>Accommodations</strong></p><p>We strive to create an accessible and inclusive experience for all candidates. If you require a reasonable accommodation to complete any part of the application process, or are unable to use this online application and need an alternative method to apply, please contact <a href=\"mailto:globaltalentss@servicenow.com\" rel=\"noopener noreferrer\">globaltalentss@servicenow.com </a>for assistance.&#xa0;</p><p><strong>Export Control Regulations</strong></p><p>For positions requiring access to controlled technology subject to export control regulations, including the U.S. Export Administration Regulations (EAR), ServiceNow may be required to obtain export control approval from government authorities for certain individuals. All employment is contingent upon ServiceNow obtaining any export license or other approval that may be required by relevant export control authorities.&#xa0;</p><p>From Fortune. ©2026 Fortune Media IP Limited. All rights reserved. Used under license.</p>"
+          },
+          "videos": {
+            "title": "Videos To Watch",
+            "urls": [
+              "https://youtu.be/W23pTJZgCQI?si=KglzXgLoV30qBhT1"
+            ]
+          }
+        }
+      },
+      "active": true,
+      "visibility": "PUBLIC",
+      "industry": {
+        "id": "it_and_services",
+        "label": "Information Technology And Services"
+      },
+      "function": {
+        "id": "engineering",
+        "label": "Engineering"
+      },
+      "department": {
+        "id": 2294038,
+        "label": "Engineering, Infrastructure and Operations"
+      },
+      "experienceLevel": {
+        "id": "internship",
+        "label": "Internship"
+      },
+      "typeOfEmployment": {
+        "id": "intern",
+        "label": "Intern"
+      },
+      "language": {
+        "code": "en",
+        "label": "English",
+        "labelNative": "English (US)"
+      }
+    },
+    "6000000001409416": {
+      "id": "6000000001409416",
+      "name": "AI Quality Evaluator - Czech (12-month Contract) ",
+      "uuid": "97d0a4c4-319b-42a2-9032-f3733b98fa8c",
+      "jobId": "4948c4bc-be4d-42d7-b364-93767732379e",
+      "jobAdId": "f0ca665e-b917-4986-8f76-8965483655ca",
+      "defaultJobAd": true,
+      "refNumber": "REF4628A",
+      "company": {
+        "name": "Canva",
+        "identifier": "Canva"
+      },
+      "location": {
+        "city": "Prague",
+        "region": "Prague",
+        "country": "cz",
+        "remote": false,
+        "hybrid": true,
+        "latitude": "50.0755381",
+        "longitude": "14.4378005",
+        "fullLocation": "Prague, Prague, Czechia"
+      },
+      "customField": [
+        {
+          "fieldId": "651ba0114967807d2e86fe5a",
+          "fieldLabel": "Team",
+          "valueId": "8ff0f2b66b591001421d36288e3a0000",
+          "valueLabel": "Localisation Platform"
+        }
+      ],
+      "releasedDate": "2026-09-16T00:07:50.315Z",
+      "creator": {
+        "name": ""
+      },
+      "postingUrl": "https://jobs.smartrecruiters.com/Canva/6000000001409416-ai-quality-evaluator-czech-12-month-contract-",
+      "applyUrl": "https://jobs.smartrecruiters.com/Canva/6000000001409416-ai-quality-evaluator-czech-12-month-contract-?oga=true",
+      "referralUrl": "https://jobs.smartrecruiters.com/external-referrals/company/Canva/publication/97d0a4c4-319b-42a2-9032-f3733b98fa8c?dcr_ci=Canva",
+      "jobAd": {
+        "sections": {
+          "companyDescription": {
+            "title": "Company Description",
+            "text": "<p>Join the team redefining how the world experiences design.</p><p>Hey, g'day, mabuhay, kia ora, 你好, hallo, vítejte!</p><p>Thanks for stopping by. We know job hunting can be a little time consuming and you're probably keen to find out what's on offer, so we'll get straight to the point.</p><p><strong>Where and how you can work</strong></p><p>Alongside our global campuses, we also collaborate with talented contractors and freelancers from all over the world to help us achieve our crazy big goals. While we support flexible, remote-friendly ways of working, for this role we're focusing on Prague, Czechia so we can best support our teams and keep collaboration flowing.</p><p>This role is a 12-month engagement, working full-time hours.</p>"
+          },
+          "jobDescription": {
+            "title": "Job Description",
+            "text": "<p><strong>What you'd be doing in this role</strong></p><p>As Canva scales change continues to be part of our DNA. But we like to think that's all part of the fun. So this will give you the flavour of the type of things you'll be working on when you start, but this will likely evolve. At the moment, this role is focused on:</p><ul><li>Labelling, annotating, and evaluating photos, graphics, videos, stickers, and designs in Czech — assessing linguistic quality, accuracy, and cultural appropriateness</li><li>Evaluating AI-generated content against Canva's quality bar for Czech users, helping shape how AI experiences land in your language</li><li>Building and contributing to Czech-specific datasets to support the internationalisation of Canva AI features</li><li>Delivering labelled assets on time, meeting output targets across a variety of task types and labelling guidelines</li><li>Reviewing and refining your own labels based on feedback to maintain accuracy and consistency</li><li>Collaborating with in-house Data Labelling teams across the Philippines and EU for ongoing quality alignment</li></ul><p><strong>You're probably a match if</strong></p><ul><li>You're a native Czech speaker with strong written and spoken English — you can move fluidly between both languages with confidence</li><li>You sweat the details — inconsistencies catch your eye and you hold yourself to a high quality bar even on repetitive tasks</li><li>You're self-directed and can manage your own time across multiple concurrent projects without needing to be chased</li><li>You're adaptable — you can pick up new guidelines quickly and apply them consistently across different task types</li><li>You're genuinely curious about AI and excited to be part of building language experiences that work for Czech users</li><li>You thrive in a fast-paced environment where the work evolves and no two weeks look exactly the same</li></ul><p><strong>About the team</strong></p><p>Canva's Localisation team sits within the International Supergroup and is responsible for bringing Canva's product and AI experiences to users in their language, across the world. With international users representing almost 60% of Canva's user base, localisation is a core strategic priority. We partner closely with the CORE Research and AI Platform teams to deliver in-language AI evaluations, dataset creation, and quality assurance across Canva's pioneer markets.</p><p><strong>Other stuff to know</strong></p><p>We make hiring decisions to engage contractors based on your experience, skills and passion. When you signify interest in the Project, please tell us the pronouns you use and any reasonable adjustments you may need during the contractor-accreditation interview process. Please note that contractor-accreditation meetings are conducted virtually. We celebrate all types of skills and backgrounds at Canva so even if you don't feel like your skills quite match what's listed above — we still want to hear from you! Check out lifeatcanva.com for more info.</p>"
+          },
+          "qualifications": {
+            "title": "Qualifications",
+            "text": ""
+          },
+          "additionalInformation": {
+            "title": "Additional Information",
+            "text": ""
+          }
+        }
+      },
+      "active": true,
+      "visibility": "PUBLIC",
+      "industry": {
+        "id": "translation_and_localization",
+        "label": "Translation And Localization"
+      },
+      "function": {
+        "id": "marketing",
+        "label": "Marketing"
+      },
+      "experienceLevel": {
+        "id": "associate",
+        "label": "Associate"
+      },
+      "typeOfEmployment": {
+        "id": "contract",
+        "label": "Contract"
+      },
+      "language": {
+        "code": "en",
+        "label": "English",
+        "labelNative": "English (US)"
+      }
+    }
+  }
+}

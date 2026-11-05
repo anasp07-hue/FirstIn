@@ -1,0 +1,104 @@
+{
+  "__CLASS__": "Adzuna::API::Response::JobSearchResults",
+  "count": 404,
+  "mean": 72630.7,
+  "results": [
+    {
+      "latitude": 47.450686,
+      "redirect_url": "https://www.adzuna.com/details/5951848329?utm_medium=api&utm_source=***",
+      "company": {
+        "__CLASS__": "Adzuna::API::Response::Company",
+        "display_name": "Alaska Airlines"
+      },
+      "salary_is_predicted": "1",
+      "description": "Alaska Airlines Interns at Alaska Airlines, Hawaiian Airlines & Horizon Air join teams throughout different departments and work on visible projects that impact our guests and business. Beyond hands-on experience, interns also get the opportunity to network with fellow employees and company leaders through various intern events and programming. Our interns also receive unlimited standby travel benefits during their internship, which means that many weekends are filled with jet setting across ou…",
+      "contract_type": "contract",
+      "category": {
+        "tag": "engineering-jobs",
+        "__CLASS__": "Adzuna::API::Response::Category",
+        "label": "Engineering Jobs"
+      },
+      "contract_time": "full_time",
+      "longitude": -122.281429,
+      "title": "Intern - Software Engineer (Summer 2027)",
+      "created": "2026-11-03T10:24:34Z",
+      "salary_min": 54924.43,
+      "location": {
+        "__CLASS__": "Adzuna::API::Response::Location",
+        "display_name": "Mcmicken Heights, King County",
+        "area": [
+          "US",
+          "Washington",
+          "King County",
+          "Mcmicken Heights"
+        ]
+      },
+      "id": "5951848329",
+      "__CLASS__": "Adzuna::API::Response::Job",
+      "salary_max": 54924.43
+    },
+    {
+      "location": {
+        "__CLASS__": "Adzuna::API::Response::Location",
+        "area": [
+          "US",
+          "Washington",
+          "King County",
+          "Redmond"
+        ],
+        "display_name": "Redmond, King County"
+      },
+      "salary_min": 68280,
+      "id": "5951410790",
+      "__CLASS__": "Adzuna::API::Response::Job",
+      "salary_max": 134520,
+      "redirect_url": "https://www.adzuna.com/details/5951410790?utm_medium=api&utm_source=***",
+      "latitude": 47.670119,
+      "company": {
+        "display_name": "Microsoft",
+        "__CLASS__": "Adzuna::API::Response::Company"
+      },
+      "salary_is_predicted": "0",
+      "description": "Overview Come build community, explore your passions and do your best work at Microsoft with thousands of University interns from every corner of the world. This opportunity will allow you to bring your aspirations, talent, potential, and excitement for the journey ahead. CoreAI’s objective is to empower everyone to shape the future with AI. For developers, this means using AI-powered tools and agents to transform the entire software development lifecycle. For organizations, this means moving b…",
+      "contract_type": "contract",
+      "longitude": -122.118237,
+      "category": {
+        "tag": "it-jobs",
+        "__CLASS__": "Adzuna::API::Response::Category",
+        "label": "IT Jobs"
+      },
+      "title": "Software Engineer: Intern Opportunities for University Students - CoreAI - Redmond, WA",
+      "created": "2026-11-03T00:38:32Z"
+    },
+    {
+      "description": "R-00195980 Description Electronic Warfare (EW) is a growing enterprise - protecting the warfighter and our national security against ever-adapting threats. Our division currently has an exciting opportunity for a Software Engineer Intern to perform design, development, and hardware/software integration in Arlington, VA for the EW Division in the summer. Our division primarily focuses on research and development and advanced prototyping, transforming state of the art signal processing algorithms…",
+      "salary_is_predicted": "1",
+      "company": {
+        "__CLASS__": "Adzuna::API::Response::Company",
+        "display_name": "Leidos"
+      },
+      "redirect_url": "https://www.adzuna.com/land/ad/5951293815?se=6Ab9nQTY8RGJF4UBchTzUg&utm_medium=api&utm_source=***&v=E8DC1D1743ABA3AD1E2E79C289D908CE013F814A",
+      "location": {
+        "__CLASS__": "Adzuna::API::Response::Location",
+        "display_name": "Virginia",
+        "area": [
+          "US",
+          "Virginia"
+        ]
+      },
+      "salary_min": 98053.91,
+      "latitude": 38.886306,
+      "created": "2026-11-02T22:32:44Z",
+      "title": "Software Engineering Intern (Remote)",
+      "salary_max": 98053.91,
+      "__CLASS__": "Adzuna::API::Response::Job",
+      "longitude": -77.097739,
+      "id": "5951293815",
+      "category": {
+        "tag": "engineering-jobs",
+        "__CLASS__": "Adzuna::API::Response::Category",
+        "label": "Engineering Jobs"
+      }
+    }
+  ]
+}

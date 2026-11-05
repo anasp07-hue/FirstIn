@@ -425,6 +425,32 @@ export interface components {
             /** Flags */
             flags: components["schemas"]["Check"][];
         };
+        /**
+         * BoardHealth
+         * @description One board's most recent run, when it didn't simply succeed.
+         */
+        BoardHealth: {
+            /** Source */
+            source: string;
+            /** Board */
+            board: string;
+            /**
+             * State
+             * @description failed = the fetch failed; not_run = skipped on purpose (no key, no budget, turned off); incomplete = a search stopped partway (what it found was saved).
+             * @enum {string}
+             */
+            state: "failed" | "not_run" | "incomplete";
+            /**
+             * Reason
+             * @description The error, or why it didn't run or stopped.
+             */
+            reason: string | null;
+            /**
+             * Last Run At
+             * Format: date-time
+             */
+            last_run_at: string;
+        };
         /** Change */
         Change: {
             /**
@@ -747,6 +773,12 @@ export interface components {
              */
             created: boolean;
             /**
+             * Attached
+             * @description True when it matched a job already stored from another source: the pasted text wasn't used, that job's details were kept.
+             * @default false
+             */
+            attached: boolean;
+            /**
              * Scoring
              * @description Why the job wasn't scored, if it wasn't.
              */
@@ -938,6 +970,16 @@ export interface components {
              * @description Null when the fetch worked.
              */
             error: string | null;
+            /**
+             * Not Run Reason
+             * @description Why the source didn't run (no API key, call budget used up); not a failure.
+             */
+            not_run_reason: string | null;
+            /**
+             * Incomplete Reason
+             * @description Why a search source stopped partway; what it found was still saved.
+             */
+            incomplete_reason: string | null;
         };
         /** RefreshOut */
         RefreshOut: {
@@ -952,6 +994,11 @@ export interface components {
             boards_ok: number;
             /** Boards Failed */
             boards_failed: number;
+            /**
+             * Boards Not Run
+             * @description Sources skipped on purpose: no key, no budget left.
+             */
+            boards_not_run: number;
             /**
              * Scoring
              * @description Why new jobs weren't scored, if they weren't.
@@ -1043,25 +1090,6 @@ export interface components {
             /** Changed */
             changed: boolean;
         };
-        /** SourceHealth */
-        SourceHealth: {
-            /** Source */
-            source: string;
-            /** Board */
-            board: string;
-            /**
-             * Healthy
-             * @description Whether the most recent run of this board succeeded.
-             */
-            healthy: boolean;
-            /**
-             * Last Run At
-             * Format: date-time
-             */
-            last_run_at: string;
-            /** Last Error */
-            last_error: string | null;
-        };
         /** SourceLinkOut */
         SourceLinkOut: {
             /** Source */
@@ -1107,10 +1135,47 @@ export interface components {
             closed: number;
             /** Reopened */
             reopened: number;
-            /** Error */
+            /**
+             * Error
+             * @description Why the fetch failed; null = it didn't fail.
+             */
             error: string | null;
+            /**
+             * Not Run Reason
+             * @description Why the source didn't run (no API key, call budget used up); not a failure.
+             */
+            not_run_reason: string | null;
+            /**
+             * Incomplete Reason
+             * @description Why a search source stopped partway; what it found was still saved.
+             */
+            incomplete_reason: string | null;
             /** Close Skipped Reason */
             close_skipped_reason: string | null;
+        };
+        /**
+         * SourceSummary
+         * @description A source's boards by the state of their most recent run (ADR 0030).
+         */
+        SourceSummary: {
+            /** Source */
+            source: string;
+            /** Boards */
+            boards: number;
+            /** Ok */
+            ok: number;
+            /** Failed */
+            failed: number;
+            /** Not Run */
+            not_run: number;
+            /** Incomplete */
+            incomplete: number;
+            /**
+             * Last Run At
+             * Format: date-time
+             * @description When this source's newest run finished.
+             */
+            last_run_at: string;
         };
         /** StatsOut */
         StatsOut: {
@@ -1133,8 +1198,16 @@ export interface components {
              * @description New listings per source per day, last 30 days.
              */
             found_per_day: components["schemas"]["DayCount"][];
-            /** Sources */
-            sources: components["schemas"]["SourceHealth"][];
+            /**
+             * Sources
+             * @description One row per source, e.g. greenhouse.
+             */
+            sources: components["schemas"]["SourceSummary"][];
+            /**
+             * Problems
+             * @description Every board whose most recent run failed, didn't run or stopped partway.
+             */
+            problems: components["schemas"]["BoardHealth"][];
         };
         /** Suggestion */
         Suggestion: {

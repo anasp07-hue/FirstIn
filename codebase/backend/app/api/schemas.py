@@ -125,6 +125,12 @@ class RefreshBoardOut(BaseModel):
     closed: int
     reopened: int
     error: str | None = Field(description="Null when the fetch worked.")
+    not_run_reason: str | None = Field(
+        description="Why the source didn't run (no API key, call budget used up); not a failure."
+    )
+    incomplete_reason: str | None = Field(
+        description="Why a search source stopped partway; what it found was still saved."
+    )
 
 
 class RefreshOut(BaseModel):
@@ -132,6 +138,7 @@ class RefreshOut(BaseModel):
     boards: list[RefreshBoardOut]
     boards_ok: int
     boards_failed: int
+    boards_not_run: int = Field(description="Sources skipped on purpose: no key, no budget left.")
     scoring: str | None = Field(description="Why new jobs weren't scored, if they weren't.")
 
 
@@ -248,6 +255,11 @@ class JobImport(BaseModel):
 class JobImportOut(BaseModel):
     job: JobDetail
     created: bool = Field(description="False when this listing was already stored.")
+    attached: bool = Field(
+        default=False,
+        description="True when it matched a job already stored from another source: the "
+        "pasted text wasn't used, that job's details were kept.",
+    )
     scoring: str | None = Field(description="Why the job wasn't scored, if it wasn't.")
 
 
@@ -268,16 +280,43 @@ class SourceRunOut(BaseModel):
     updated: int
     closed: int
     reopened: int
-    error: str | None
+    error: str | None = Field(description="Why the fetch failed; null = it didn't fail.")
+    not_run_reason: str | None = Field(
+        description="Why the source didn't run (no API key, call budget used up); not a failure."
+    )
+    incomplete_reason: str | None = Field(
+        description="Why a search source stopped partway; what it found was still saved."
+    )
     close_skipped_reason: str | None
 
 
-class SourceHealth(BaseModel):
+SourceState = Literal["ok", "failed", "not_run", "incomplete"]
+ProblemState = Literal["failed", "not_run", "incomplete"]  # a BoardHealth is never "ok"
+
+
+class BoardHealth(BaseModel):
+    """One board's most recent run, when it didn't simply succeed."""
+
     source: str
     board: str
-    healthy: bool = Field(description="Whether the most recent run of this board succeeded.")
+    state: ProblemState = Field(
+        description="failed = the fetch failed; not_run = skipped on purpose (no key, no budget, "
+        "turned off); incomplete = a search stopped partway (what it found was saved)."
+    )
+    reason: str | None = Field(description="The error, or why it didn't run or stopped.")
     last_run_at: datetime
-    last_error: str | None
+
+
+class SourceSummary(BaseModel):
+    """A source's boards by the state of their most recent run (ADR 0030)."""
+
+    source: str
+    boards: int
+    ok: int
+    failed: int
+    not_run: int
+    incomplete: int
+    last_run_at: datetime = Field(description="When this source's newest run finished.")
 
 
 class DayCount(BaseModel):
@@ -295,7 +334,10 @@ class StatsOut(BaseModel):
     found_per_day: list[DayCount] = Field(
         description="New listings per source per day, last 30 days."
     )
-    sources: list[SourceHealth]
+    sources: list[SourceSummary] = Field(description="One row per source, e.g. greenhouse.")
+    problems: list[BoardHealth] = Field(
+        description="Every board whose most recent run failed, didn't run or stopped partway."
+    )
 
 
 # ---- tailoring guide --------------------------------------------------------------------------

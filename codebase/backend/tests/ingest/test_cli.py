@@ -9,7 +9,16 @@ import pytest
 from sqlalchemy import Engine
 from sqlmodel import Session
 
-from app.config import AppConfig, CompanyBoards, SearchDefaults
+from app.config import (
+    AppConfig,
+    CompanyBoards,
+    HackerNewsConfig,
+    HimalayasConfig,
+    RemoteOKConfig,
+    SearchDefaults,
+    SimplifyConfig,
+    SourcesConfig,
+)
 from app.dashboards.service import DashboardError, create_dashboard
 from app.ingest.__main__ import EXIT_FAILED, EXIT_OK, dry_run, main, refresh
 from app.ingest.run import build_sources
@@ -19,6 +28,14 @@ from tests.scoring.helpers import SKILLS_FILE
 from tests.sources.helpers import load_fixture
 
 NOW = datetime(2026, 9, 27, 12, 0, tzinfo=UTC)
+# The keyless feeds and lists are always built and would run; these tests are about company
+# boards, so they stay off ("not run").
+NO_FEEDS = SourcesConfig(
+    remoteok=RemoteOKConfig(enabled=False),
+    himalayas=HimalayasConfig(enabled=False),
+    simplify=SimplifyConfig(enabled=False),
+    hn=HackerNewsConfig(enabled=False),
+)
 
 
 def http_for(routes: dict[str, httpx.Response]) -> PoliteHttp:
@@ -34,7 +51,15 @@ def test_dry_run_prints_a_table_and_summary() -> None:
     )
     companies = CompanyBoards(greenhouse={"discord": "Discord", "typo": "Typo"})
     out = io.StringIO()
-    code = dry_run(["engineer"], companies, SearchDefaults(max_age_days=None), http, NOW, out)
+    code = dry_run(
+        ["engineer"],
+        companies,
+        SearchDefaults(max_age_days=None),
+        http,
+        NOW,
+        out,
+        settings=NO_FEEDS,
+    )
     text = out.getvalue()
     assert code == EXIT_OK
     assert "POSTED" in text and "URL" in text
@@ -48,13 +73,21 @@ def test_dry_run_prints_a_table_and_summary() -> None:
 def test_dry_run_fails_when_every_board_fails() -> None:
     out = io.StringIO()
     companies = CompanyBoards(greenhouse={"typo": "Typo"})
-    assert dry_run(["x"], companies, SearchDefaults(), http_for({}), NOW, out) == EXIT_FAILED
+    assert (
+        dry_run(["x"], companies, SearchDefaults(), http_for({}), NOW, out, settings=NO_FEEDS)
+        == EXIT_FAILED
+    )
 
 
 def test_dry_run_with_no_companies() -> None:
     out = io.StringIO()
-    assert dry_run(["x"], CompanyBoards(), SearchDefaults(), http_for({}), NOW, out) == EXIT_FAILED
-    assert "No company boards configured" in out.getvalue()
+    # The search APIs are always built, so there's always something; none of them runs in a
+    # dry run without keys or Muse categories, and nothing ran, so it fails.
+    code = dry_run(
+        ["x"], CompanyBoards(), SearchDefaults(), http_for({}), NOW, out, settings=NO_FEEDS
+    )
+    assert code == EXIT_FAILED
+    assert "Boards: 0 ok, 0 failed, 8 not run" in out.getvalue()
 
 
 def test_a_mode_is_required() -> None:
@@ -85,7 +118,15 @@ def test_blank_keyword_is_rejected() -> None:
 def test_dry_run_lists_the_keywords_it_searched() -> None:
     out = io.StringIO()
     companies = CompanyBoards(greenhouse={"typo": "Typo"})
-    dry_run(["software engineer", "SDE"], companies, SearchDefaults(), http_for({}), NOW, out)
+    dry_run(
+        ["software engineer", "SDE"],
+        companies,
+        SearchDefaults(),
+        http_for({}),
+        NOW,
+        out,
+        settings=NO_FEEDS,
+    )
     assert "Searching job titles for: software engineer, SDE" in out.getvalue()
 
 
@@ -110,7 +151,15 @@ def test_table_shows_the_job_type() -> None:
     )
     out = io.StringIO()
     companies = CompanyBoards(greenhouse={"discord": "Discord"})
-    dry_run(["engineer"], companies, SearchDefaults(max_age_days=None), http, NOW, out)
+    dry_run(
+        ["engineer"],
+        companies,
+        SearchDefaults(max_age_days=None),
+        http,
+        NOW,
+        out,
+        settings=NO_FEEDS,
+    )
     assert "TYPE" in out.getvalue()
     assert "full-time?" in out.getvalue()  # Greenhouse gives no type: undecided
 
@@ -119,7 +168,9 @@ def test_refresh_saves_jobs_and_a_second_refresh_adds_nothing(engine: Engine) ->
     http = http_for(
         {"/v1/boards/discord/jobs": httpx.Response(200, json=load_fixture("greenhouse.json"))}
     )
-    sources = build_sources(CompanyBoards(greenhouse={"discord": "Discord", "typo": "Typo"}), http)
+    sources = build_sources(
+        CompanyBoards(greenhouse={"discord": "Discord", "typo": "Typo"}), http, NO_FEEDS
+    )
     with Session(engine) as session:
         create_dashboard(session, "Eng", "engineer", True, NOW)
 
@@ -137,7 +188,7 @@ def test_refresh_saves_jobs_and_a_second_refresh_adds_nothing(engine: Engine) ->
 
 
 def test_refreshing_an_unknown_dashboard_is_an_error(engine: Engine) -> None:
-    sources = build_sources(CompanyBoards(greenhouse={"d": "D"}), http_for({}))
+    sources = build_sources(CompanyBoards(greenhouse={"d": "D"}), http_for({}), NO_FEEDS)
     with pytest.raises(DashboardError, match='no dashboard named "Nope"'):
         refresh("Nope", engine, sources, [], SearchDefaults(), io.StringIO())
 
@@ -149,12 +200,12 @@ def test_refresh_scores_the_jobs_it_stored(engine: Engine, tmp_path: Path) -> No
 
     resume = tmp_path / "resume.yaml"
     resume.write_text("contact: {name: A B, email: a@b.co}\nskills: {languages: [Python]}\n")
-    config = AppConfig(resume_path=resume)
+    config = AppConfig(resume_path=resume, cache_path=tmp_path / "cache")
     config.scoring.skills_file = SKILLS_FILE
     http = http_for(
         {"/v1/boards/discord/jobs": httpx.Response(200, json=load_fixture("greenhouse.json"))}
     )
-    sources = build_sources(CompanyBoards(greenhouse={"discord": "Discord"}), http)
+    sources = build_sources(CompanyBoards(greenhouse={"discord": "Discord"}), http, NO_FEEDS)
     with Session(engine) as session:
         create_dashboard(session, "Eng", "engineer", True, NOW)
 
@@ -176,12 +227,12 @@ def test_refresh_scores_the_jobs_it_stored(engine: Engine, tmp_path: Path) -> No
 def test_a_missing_resume_skips_scoring_without_failing_the_refresh(
     engine: Engine, tmp_path: Path
 ) -> None:
-    config = AppConfig(resume_path=tmp_path / "missing.yaml")
+    config = AppConfig(resume_path=tmp_path / "missing.yaml", cache_path=tmp_path / "cache")
     config.scoring.skills_file = SKILLS_FILE
     http = http_for(
         {"/v1/boards/discord/jobs": httpx.Response(200, json=load_fixture("greenhouse.json"))}
     )
-    sources = build_sources(CompanyBoards(greenhouse={"discord": "Discord"}), http)
+    sources = build_sources(CompanyBoards(greenhouse={"discord": "Discord"}), http, NO_FEEDS)
     with Session(engine) as session:
         create_dashboard(session, "Eng", "engineer", True, NOW)
     out = io.StringIO()
@@ -190,3 +241,56 @@ def test_a_missing_resume_skips_scoring_without_failing_the_refresh(
     )
     assert code == EXIT_OK
     assert "Not scoring jobs" in out.getvalue()
+
+
+# --- Stage 9a2: --all and the session cache ---
+
+
+def test_refresh_all_fetches_each_board_once_for_every_dashboard(engine: Engine) -> None:
+    requests: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request.url.path)
+        return httpx.Response(200, json=load_fixture("greenhouse.json"))
+
+    http = PoliteHttp(make_client(httpx.MockTransport(handler)), sleep=lambda _: None)
+    sources = build_sources(CompanyBoards(greenhouse={"discord": "Discord"}), http, NO_FEEDS)
+    with Session(engine) as session:
+        create_dashboard(session, "Eng", "engineer", True, NOW)
+        create_dashboard(session, "Stock", "stock", True, NOW)
+    out = io.StringIO()
+    assert refresh(None, engine, sources, [], SearchDefaults(max_age_days=None), out) == EXIT_OK
+    text = out.getvalue()
+    assert requests == ["/v1/boards/discord/jobs"]
+    assert "== Eng ==" in text and "== Stock ==" in text
+    assert (
+        "company boards saved per host: greenhouse 1 boards by" in text
+        and "0 from the cache" in text
+    )
+
+
+def test_refresh_all_without_dashboards_says_how_to_make_one(engine: Engine) -> None:
+    sources = build_sources(CompanyBoards(greenhouse={"d": "D"}), http_for({}), NO_FEEDS)
+    out = io.StringIO()
+    assert refresh(None, engine, sources, [], SearchDefaults(), out) == EXIT_FAILED
+    assert "No dashboards yet" in out.getvalue()
+
+
+def test_a_second_refresh_reads_boards_from_the_cache(engine: Engine, tmp_path: Path) -> None:
+    config = AppConfig(resume_path=tmp_path / "missing.yaml", cache_path=tmp_path / "cache")
+    requests: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request.url.path)
+        return httpx.Response(200, json=load_fixture("greenhouse.json"))
+
+    http = PoliteHttp(make_client(httpx.MockTransport(handler)), sleep=lambda _: None)
+    sources = build_sources(CompanyBoards(greenhouse={"discord": "Discord"}), http, NO_FEEDS)
+    with Session(engine) as session:
+        create_dashboard(session, "Eng", "engineer", True, NOW)
+    search = SearchDefaults(max_age_days=None)
+    refresh("Eng", engine, sources, [], search, io.StringIO(), config=config)
+    out = io.StringIO()
+    refresh("Eng", engine, sources, [], search, out, config=config)
+    assert len(requests) == 1
+    assert "cached (fetched " in out.getvalue() and "1 from the cache" in out.getvalue()

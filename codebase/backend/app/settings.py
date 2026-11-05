@@ -9,7 +9,7 @@ command or the API starts, so restart the API after editing `.env`.
 from pathlib import Path
 from typing import Literal
 
-from pydantic import ValidationError
+from pydantic import SecretStr, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.config import REPO_ROOT, ConfigError
@@ -29,6 +29,15 @@ class EnvSettings(BaseSettings):
     ollama_model: str = "qwen3:14b"
     # Local embedding model for match scoring. Embeddings always stay local (ADR 0003).
     embed_model: str = "nomic-embed-text"
+
+    # Search-API keys (Stage 9b). Blank or missing = that source is skipped, not failed.
+    # SecretStr hides the value in reprs and errors; read it with get_secret_value().
+    adzuna_app_id: SecretStr | None = None
+    adzuna_app_key: SecretStr | None = None
+    jooble_api_key: SecretStr | None = None
+    muse_api_key: SecretStr | None = None  # optional: The Muse works without one, more slowly
+    # optional: without one, Himalayas shares a public allowance with every keyless caller
+    himalayas_api_key: SecretStr | None = None
 
 
 def load_env_settings(env_file: Path | None = None) -> EnvSettings:

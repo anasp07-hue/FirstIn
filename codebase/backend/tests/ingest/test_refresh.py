@@ -14,7 +14,7 @@ from sqlmodel import Session, select
 
 from app.config import SearchDefaults
 from app.dashboards.service import create_dashboard
-from app.ingest.refresh import RefreshReport, refresh_dashboard
+from app.ingest.refresh import RefreshReport, refresh_dashboard, refresh_dashboards
 from app.ingest.store import changed_fields
 from app.models import Dashboard, DashboardJob, Job, JobSourceLink, SourceRun
 from app.sources.base import Listing, RawJob, SearchQuery, SourceError, payload_id
@@ -47,8 +47,10 @@ class FakeSource:
         self.label = f"{name}:{board}"
         self.jobs = jobs
         self.fail = False
+        self.queries: list[SearchQuery] = []  # every fetch's query, so tests can count fetches
 
     def fetch(self, query: SearchQuery) -> list[RawJob]:
+        self.queries.append(query)
         if self.fail:
             raise SourceError(f"HTTP 503 from {self.label}")
         return [
@@ -408,10 +410,12 @@ def test_a_board_that_fails_to_save_does_not_stop_the_others(
 
     real_save = refresh_module.save_board
 
-    def save_board(session: Session, dashboard_id: int, result: Any, now: datetime) -> Any:
+    def save_board(
+        session: Session, dashboard_id: int, result: Any, now: datetime, **kwargs: Any
+    ) -> Any:
         if result.board == "broken":
             raise IntegrityError("INSERT INTO job ... secret job text", {}, Exception("boom"))
-        return real_save(session, dashboard_id, result, now)
+        return real_save(session, dashboard_id, result, now, **kwargs)
 
     monkeypatch.setattr(refresh_module, "save_board", save_board)
     first = FakeSource("greenhouse", "acme", "Acme", [posting("1")])
@@ -519,3 +523,89 @@ def test_a_blank_description_never_erases_a_known_one(engine: Engine) -> None:
 
     assert board_counts(report) == [(0, 0)]
     assert jobs(engine)[0].description == "Full text."
+
+
+# --- Stage 9a2: one fetch per board for every dashboard (FR-8b) ------------------------------
+
+
+def refresh_all(
+    engine: Engine, dashboard_ids: list[int], sources: list[FakeSource], now: datetime = NOW
+) -> dict[int, RefreshReport]:
+    return refresh_dashboards(engine, dashboard_ids, sources, [], ANYTHING, clock=lambda: now)
+
+
+def test_several_dashboards_fetch_each_board_once(engine: Engine) -> None:
+    acme = FakeSource(
+        "greenhouse", "acme", "Acme",
+        [posting("1", "Data Engineer"), posting("2", "Platform Engineer"), posting("3", "Chef")],
+    )  # fmt: skip
+    beta = FakeSource("lever", "beta", "Beta", [posting("4", "Data Platform Engineer")])
+    gamma = FakeSource("ashby", "gamma", "Gamma", [posting("5", "Designer")])
+    data = make_dashboard(engine, "Data", "data")
+    platform = make_dashboard(engine, "Platform", "platform")
+
+    reports = refresh_all(engine, [data, platform], [acme, beta, gamma])
+
+    assert [len(board.queries) for board in (acme, beta, gamma)] == [1, 1, 1]
+    # One query with both dashboards' keywords (SmartRecruiters uses it to pick details).
+    assert acme.queries[0].keywords == ["data", "platform"]
+    assert [b.result.kept for b in reports[data].boards] == [1, 1, 0]
+    assert [b.result.kept for b in reports[platform].boards] == [1, 1, 0]
+    # Jobs that match no dashboard aren't stored; job 4 matches both: one job, in each once.
+    assert counts(engine) == {"job": 3, "job_source_link": 3, "dashboard_job": 4}
+    with Session(engine) as session:
+        assert len(session.exec(select(SourceRun)).all()) == 6  # one per dashboard and board
+
+
+def test_refreshing_all_twice_adds_nothing_the_second_time(engine: Engine) -> None:
+    acme = FakeSource("greenhouse", "acme", "Acme", [posting("1", "Data Platform Engineer")])
+    data = make_dashboard(engine, "Data", "data")
+    platform = make_dashboard(engine, "Platform", "platform")
+    refresh_all(engine, [data, platform], [acme])
+    again = refresh_all(engine, [data, platform], [acme], now=NOW + timedelta(hours=1))
+    assert counts(engine) == {"job": 1, "job_source_link": 1, "dashboard_job": 2}
+    assert [board_counts(report) for report in again.values()] == [[(0, 0)], [(0, 0)]]
+
+
+def test_one_fetch_still_closes_a_missing_job_once(engine: Engine) -> None:
+    acme = FakeSource("greenhouse", "acme", "Acme", [posting("1"), posting("2", "Data Analyst")])
+    data = make_dashboard(engine, "Data", "data")
+    other = make_dashboard(engine, "Other", "engineer")
+    refresh_all(engine, [data, other], [acme])
+    acme.jobs = [posting("1")]
+    reports = refresh_all(engine, [data, other], [acme], now=NOW + timedelta(hours=1))
+    # The first dashboard's save closes it; the second finds nothing left to close.
+    assert [reports[d].boards[0].counts.closed for d in (data, other)] == [1, 0]
+    assert [job.closed_at is not None for job in jobs(engine)] == [False, True]
+
+
+def test_a_failing_board_fails_for_every_dashboard_and_closes_nothing(engine: Engine) -> None:
+    acme = FakeSource("greenhouse", "acme", "Acme", [posting("1")])
+    data = make_dashboard(engine, "Data", "data")
+    other = make_dashboard(engine, "Other", "engineer")
+    refresh_all(engine, [data, other], [acme])
+    acme.fail = True
+    reports = refresh_all(engine, [data, other], [acme], now=NOW + timedelta(days=30))
+    assert all(not report.boards[0].result.ok for report in reports.values())
+    assert len(acme.queries) == 2  # fetched once per refresh, not once per dashboard
+    assert jobs(engine)[0].closed_at is None
+
+
+def test_an_unknown_dashboard_fails_before_anything_is_fetched(engine: Engine) -> None:
+    acme = FakeSource("greenhouse", "acme", "Acme", [posting("1")])
+    data = make_dashboard(engine, "Data", "data")
+    with pytest.raises(ValueError, match="no dashboard with id 999"):
+        refresh_all(engine, [data, 999], [acme])
+    assert acme.queries == []
+
+
+def test_progress_names_the_dashboard(engine: Engine) -> None:
+    acme = FakeSource("greenhouse", "acme", "Acme", [posting("1")])
+    data = make_dashboard(engine, "Data", "data")
+    other = make_dashboard(engine, "Other", "engineer")
+    seen: list[tuple[int, str]] = []
+    refresh_dashboards(
+        engine, [data, other], [acme], [], ANYTHING, clock=lambda: NOW,
+        on_board=lambda dashboard_id, outcome: seen.append((dashboard_id, outcome.result.label)),
+    )  # fmt: skip
+    assert seen == [(data, "greenhouse:acme"), (other, "greenhouse:acme")]

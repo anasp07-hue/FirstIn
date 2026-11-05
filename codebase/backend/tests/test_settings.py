@@ -52,3 +52,16 @@ def test_embed_model_in_config_yaml_says_where_it_moved() -> None:
 def test_tests_cannot_make_live_http_requests() -> None:
     with pytest.raises(RuntimeError, match="must not make live HTTP"), httpx.Client() as client:
         client.get("http://127.0.0.1:11434/api/tags")
+
+
+def test_search_api_keys_are_read_and_hidden(tmp_path: Path) -> None:
+    from app.sources.keys import SourceKeys
+
+    env = tmp_path / ".env"
+    env.write_text("ADZUNA_APP_ID=abc123\nADZUNA_APP_KEY=k3y\nJOOBLE_API_KEY=\nMUSE_API_KEY=  \n")
+    settings = load_env_settings(env)
+    keys = SourceKeys.from_settings(settings)
+    assert (keys.adzuna_app_id, keys.adzuna_app_key) == ("abc123", "k3y")
+    assert keys.jooble_api_key is None and keys.muse_api_key is None  # blank = no key
+    assert keys.secrets() == ["abc123", "k3y"]
+    assert "abc123" not in repr(keys) and "k3y" not in repr(settings)

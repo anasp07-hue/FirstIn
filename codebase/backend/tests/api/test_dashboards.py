@@ -213,3 +213,33 @@ def test_similar_titles_input_is_bounded(client: TestClient) -> None:
         headers={"Origin": "https://evil.example"},
     )
     assert foreign.status_code == 403
+
+
+def test_a_not_run_source_is_not_reported_as_failed(
+    client: TestClient, app: FastAPI, session: Session
+) -> None:
+    from app.api.deps import get_refresher
+    from app.ingest.refresh import BoardOutcome, RefreshReport
+    from app.ingest.run import BoardResult
+    from app.ingest.store import BoardCounts
+
+    def refresher() -> object:
+        def refresh(_: int) -> RefreshReport:
+            report = RefreshReport(keywords=["x"])
+            for result in [
+                BoardResult(label="adzuna:us", source="adzuna", board="us",
+                            not_run_reason="no key"),
+                BoardResult(label="greenhouse:a", source="greenhouse", board="a", error="HTTP 404"),
+                BoardResult(label="muse:all", source="muse", board="all",
+                            incomplete_reason="read 50 of 60 pages"),
+            ]:  # fmt: skip
+                report.boards.append(BoardOutcome(result, BoardCounts()))
+            return report
+
+        return refresh
+
+    app.dependency_overrides[get_refresher] = refresher
+    body = client.post(f"/dashboards/{add_dashboard(session)}/refresh").json()
+    assert (body["boards_ok"], body["boards_failed"], body["boards_not_run"]) == (1, 1, 1)
+    assert body["boards"][0]["not_run_reason"] == "no key"
+    assert body["boards"][2]["incomplete_reason"] == "read 50 of 60 pages"

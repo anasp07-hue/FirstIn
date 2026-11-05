@@ -219,6 +219,8 @@ def _refresh_out(report: RefreshReport, scoring: str | None) -> RefreshOut:
             closed=o.counts.closed,
             reopened=o.counts.reopened,
             error=o.result.error,
+            not_run_reason=o.result.not_run_reason,
+            incomplete_reason=o.result.incomplete_reason,
         )
         for o in report.boards
     ]
@@ -226,6 +228,7 @@ def _refresh_out(report: RefreshReport, scoring: str | None) -> RefreshOut:
         keywords=report.keywords,
         boards=boards,
         boards_ok=report.boards_ok,
-        boards_failed=len(boards) - report.boards_ok,
+        boards_failed=len(boards) - report.boards_ok - report.boards_not_run,
+        boards_not_run=report.boards_not_run,
         scoring=scoring,
     )

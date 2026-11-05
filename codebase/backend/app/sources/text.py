@@ -1,4 +1,4 @@
-"""Text helpers shared by adapters: HTML to plain text, remote detection, location lists.
+"""Text helpers shared by adapters: HTML to plain text, phrase match, remote detection, locations.
 
 Scoring and keyword filters need words, not markup. Block tags become line breaks so bullet
 lists stay readable; everything else is dropped. This is *not* sanitizing HTML for display —
@@ -52,6 +52,32 @@ def html_to_text(markup: str | None, *, escaped: bool = False) -> str:
     lines = (re.sub(r"[ \t]+", " ", line).strip() for line in text.splitlines())
     # Keep single blank lines between blocks, drop runs of them.
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+
+
+def contains_phrase(text: str, phrase: str, *, plural: bool = False) -> bool:
+    """Case-insensitive whole-word match: "go" doesn't match "Google". With `plural`, a trailing
+    "s" is allowed too, so "software engineer" matches "Software Engineers" (for titles; not for
+    places, where "LA" would match "Las Vegas"). Only "s": "Technology" doesn't match
+    "Technologies".
+
+    Lookarounds instead of \\b so keywords ending in symbols ("C++", "C#") still work.
+    """
+    phrase = phrase.strip()
+    last_word = re.split(r"\W", phrase)[-1]
+    # Not after a symbol ("C++") or a short word ("SA" would match "SAS", "Sr" "SRS").
+    suffix = "s?" if plural and len(last_word) >= 3 and last_word.isalpha() else ""
+    pattern = rf"(?<!\w){re.escape(phrase)}{suffix}(?!\w)"
+    return re.search(pattern, text, re.IGNORECASE) is not None
+
+
+def has_keyword(title: str, keywords: list[str]) -> bool:
+    """True if the title has any of the search keywords, or their plural (the first filter)."""
+    return any(contains_phrase(title, keyword, plural=True) for keyword in keywords)
+
+
+def excluded_word(title: str, words: list[str]) -> str | None:
+    """The first of `words` (or its plural) in the title, if any (search.exclude_keywords)."""
+    return next((word for word in words if contains_phrase(title, word, plural=True)), None)
 
 
 REMOTE_WORD = re.compile(r"\bremote\b", re.IGNORECASE)

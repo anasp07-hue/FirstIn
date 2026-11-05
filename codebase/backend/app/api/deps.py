@@ -17,6 +17,7 @@ from sqlmodel import Session
 
 from app.config import AppConfig, ConfigError, load_companies, load_keyword_groups
 from app.dashboards.similar import SimilarTitleFinder
+from app.ingest.board_cache import board_cache
 from app.ingest.job_type_llm import JobTypeClassifier
 from app.ingest.refresh import RefreshReport, refresh_dashboard
 from app.ingest.run import build_sources
@@ -25,7 +26,9 @@ from app.resume.errors import ResumeError
 from app.resume.loader import load_resume
 from app.scoring.context import ScoringContext, resume_digest
 from app.scoring.service import load_context, score_all
-from app.sources.http import PoliteHttp, make_client
+from app.settings import load_env_settings
+from app.sources.http import PoliteHttp, host_intervals, make_client
+from app.sources.keys import SourceKeys
 
 log = logging.getLogger(__name__)
 _scoring_lock = threading.Lock()  # one scoring pass at a time
@@ -87,8 +90,14 @@ def get_refresher(engine: EngineDep, config: ConfigDep, llm: LLMDep) -> Refreshe
         groups = load_keyword_groups(config)
         classify = JobTypeClassifier(engine, llm)
         similar = SimilarTitleFinder(engine, llm)
+        keys = SourceKeys.from_settings(load_env_settings())
         with make_client() as client:
-            sources = build_sources(companies, PoliteHttp(client))
+            http = PoliteHttp(
+                client,
+                secrets=keys.secrets(),
+                host_intervals=host_intervals(bool(keys.muse_api_key)),
+            )
+            sources = build_sources(companies, http, config.sources, keys)
             report = refresh_dashboard(
                 engine,
                 dashboard_id,
@@ -97,6 +106,9 @@ def get_refresher(engine: EngineDep, config: ConfigDep, llm: LLMDep) -> Refreshe
                 config.search,
                 classify=classify,
                 similar=similar,
+                secrets=keys.secrets(),
+                search_overlap_days=config.sources.search_overlap_days,
+                cache=board_cache(config),
             )
         for helper in (classify, similar):
             if helper.problem:  # the jobs are still saved, with keyword groups and rules only

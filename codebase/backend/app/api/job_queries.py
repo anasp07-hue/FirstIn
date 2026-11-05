@@ -17,6 +17,7 @@ from sqlmodel import Session, col, select
 from app.api.schemas import JobPage, JobSummary
 from app.models import Application, DashboardJob, Job, JobSourceLink, MatchScore
 from app.scoring.types import Priority
+from app.sources.base import link_rank
 
 SortField = Literal["posted_at", "score", "company", "title", "first_seen_at", "status"]
 
@@ -150,11 +151,16 @@ def _links_by_job(session: Session, job_ids: list[int]) -> dict[int, list[JobSou
 
 
 def primary_url(links: list[JobSourceLink]) -> str | None:
-    """The listing to open: the first link that's still open, else the first one."""
-    for link in links:
-        if link.closed_at is None:
-            return link.url
-    return links[0].url if links else None
+    """The listing to open: an open link before a closed one, the company's own board before a
+    search API's redirect (LINK_RANK), then the earliest."""
+    best = min(links, key=_url_order, default=None)
+    return best.url if best else None
+
+
+def _url_order(link: JobSourceLink) -> tuple[bool, int, int]:
+    # Open first, unlike store.link_order (which picks whose *details* a job shows, and prefers a
+    # closed board's full text over an open snippet): a closed listing's page is usually gone.
+    return (link.closed_at is not None, link_rank(link.source), link.id or 0)
 
 
 def _summary(

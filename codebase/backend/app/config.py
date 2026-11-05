@@ -13,6 +13,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from app.sources.job_type import JobType
+from app.sources.smartrecruiters import DEFAULT_MAX_DETAILS
 
 # app/config.py -> app -> backend -> codebase -> repo root
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -50,8 +51,10 @@ class CompanyBoards(BaseModel):
     greenhouse: dict[str, str] = {}
     lever: dict[str, str] = {}
     ashby: dict[str, str] = {}
+    smartrecruiters: dict[str, str] = {}
+    workable: dict[str, str] = {}
 
-    @field_validator("greenhouse", "lever", "ashby")
+    @field_validator("greenhouse", "lever", "ashby", "smartrecruiters", "workable")
     @classmethod
     def _tokens_are_plain_names(cls, boards: dict[str, str]) -> dict[str, str]:
         # Tokens go into the API URL path, so "../x" or "a?b" would quietly hit the wrong page.
@@ -69,10 +72,12 @@ class CompanyBoards(BaseModel):
             greenhouse=self.greenhouse | other.greenhouse,
             lever=self.lever | other.lever,
             ashby=self.ashby | other.ashby,
+            smartrecruiters=self.smartrecruiters | other.smartrecruiters,
+            workable=self.workable | other.workable,
         )
 
     def count(self) -> int:
-        return len(self.greenhouse) + len(self.lever) + len(self.ashby)
+        return sum(len(boards) for boards in self.model_dump().values())
 
 
 def _check_keyword_groups(groups: list[list[str]]) -> list[list[str]]:
@@ -188,6 +193,152 @@ class TailoringConfig(BaseModel):
         return order
 
 
+# The Muse's level names, spelled as its API wants them.
+MuseLevel = Literal["Entry Level", "Mid Level", "Senior Level", "management", "Internship"]
+
+
+class AdzunaConfig(BaseModel):
+    """Adzuna's job search API (keys ADZUNA_APP_ID / ADZUNA_APP_KEY in .env). The free key allows
+    25 calls a minute and 250 a day; each keyword and page is one call."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = True
+    # Which country's jobs to search: two letters, as in Adzuna's URLs (us, gb, ca, de, ...).
+    country: str = Field(default="us", pattern=r"^[a-z]{2}$")
+    # Calls per UTC day, kept under Adzuna's 250 to leave a margin. null = no limit; 0 = off.
+    daily_calls: int | None = Field(default=200, ge=0)
+    # One query per keyword (your own keywords first, then synonyms and similar titles).
+    max_keywords: int = Field(default=10, ge=1, le=50)
+    max_pages: int = Field(default=2, ge=1, le=20)  # per keyword; 50 jobs a page, newest first
+
+
+class JoobleConfig(BaseModel):
+    """Jooble's job search API (key JOOBLE_API_KEY in .env). Its free key allows 500 calls in its
+    whole lifetime, so the defaults are small: about 3 months of daily refreshes."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = True
+    location: str = Field(default="", max_length=100)  # a city, region or country; blank = any
+    # The country your key covers (a key from jooble.org covers the US). Added to each job's
+    # location, which Jooble gives without it ("Redmond, WA"), so a "US" location filter matches.
+    # Blank = add nothing.
+    country: str = Field(default="US", max_length=50)
+    daily_calls: int | None = Field(default=5, ge=0)  # null = no daily limit; 0 = off
+    total_calls: int | None = Field(default=450, ge=0)  # calls ever; under the key's 500
+    max_keywords: int = Field(default=3, ge=1, le=50)
+    max_pages: int = Field(default=1, ge=1, le=20)
+
+
+class MuseConfig(BaseModel):
+    """The Muse's public jobs API (no key needed; MUSE_API_KEY in .env raises its rate limit).
+    It can't search by keyword: it lists jobs by category, level and location, and the keywords
+    are matched locally. It runs only once `categories` or `levels` are set."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = True
+    # E.g. ["Software Engineering", "Data Science"]; see themuse.com/developers/api/v2.
+    categories: list[str] = []
+    levels: list[MuseLevel] = []
+    locations: list[str] = []  # e.g. ["New York, NY", "Flexible / Remote"]; empty = anywhere
+    # 20 jobs a page, at 1 request/s. Its order isn't by date, so every page up to this is read.
+    max_pages: int = Field(default=50, ge=1, le=500)
+
+
+class HimalayasConfig(BaseModel):
+    """Himalayas' remote-job search (no key needed; HIMALAYAS_API_KEY in .env gives you your
+    own allowance). Each keyword is one search, 20 jobs a page."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = True
+    max_keywords: int = Field(default=5, ge=1, le=50)
+    max_pages: int = Field(default=3, ge=1, le=50)  # per keyword
+
+
+class RemoteOKConfig(BaseModel):
+    """Remote OK's feed of the newest remote jobs (no key; one request per refresh)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = True
+
+
+class HackerNewsConfig(BaseModel):
+    """Hacker News' monthly "Ask HN: Who is hiring?" thread, through Algolia's HN API (no key;
+    two requests per refresh)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = True
+
+
+class SimplifyList(BaseModel):
+    """One SimplifyJobs list: a GitHub repo whose listings.json has every job it ever listed."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    repo: str = Field(pattern=r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")  # owner/name on GitHub
+    branch: str = Field(default="dev", pattern=r"^[A-Za-z0-9_.-]+$")
+    # What kind of jobs the list has. It's fetched only when search.job_types includes it (or
+    # is empty), so an internship search doesn't download the new-grad list.
+    job_type: JobType
+
+
+def _default_simplify_lists() -> dict[str, SimplifyList]:
+    return {
+        "internships": SimplifyList(
+            repo="SimplifyJobs/Summer2027-Internships", job_type="internship"
+        ),
+        "new-grad": SimplifyList(repo="SimplifyJobs/New-Grad-Positions", job_type="full-time"),
+    }
+
+
+class SimplifyConfig(BaseModel):
+    """The SimplifyJobs internship and new-grad lists on GitHub (no key; one ~13 MB download per
+    list and refresh, reused from the session cache within board_reuse_minutes)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = True
+    # Name -> list. The name is the board in the database, so keep it when a repo is renamed
+    # (they're renamed each year, e.g. Summer2026-Internships -> Summer2027-Internships).
+    lists: dict[str, SimplifyList] = Field(default_factory=_default_simplify_lists)
+
+    @field_validator("lists")
+    @classmethod
+    def _names_are_plain(cls, lists: dict[str, SimplifyList]) -> dict[str, SimplifyList]:
+        for name in lists:
+            if not BOARD_TOKEN.fullmatch(name):
+                raise ValueError(f'list name "{name}" should be letters, digits, ".", "_" or "-"')
+        return lists
+
+
+class SourcesConfig(BaseModel):
+    """How the job sources behave (Stage 9). Which companies to watch is `companies`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # SmartRecruiters needs one request per job for its description (1 per second), so at most
+    # this many matching jobs per company are fetched in full each refresh (ADR 0025).
+    smartrecruiters_max_details: int = Field(default=DEFAULT_MAX_DETAILS, ge=1, le=1000)
+    # Search APIs ask for jobs posted since their last complete search, minus this many days,
+    # for listings they indexed late (FR-8b).
+    search_overlap_days: int = Field(default=2, ge=0, le=30)
+    # A company board fetched less than this many minutes ago is read from the session cache
+    # (data/cache) instead of fetched again (FR-8b, FR-29). 0 = no cache: always fetch.
+    board_reuse_minutes: int = Field(default=60, ge=0, le=1440)
+    adzuna: AdzunaConfig = AdzunaConfig()
+    jooble: JoobleConfig = JoobleConfig()
+    muse: MuseConfig = MuseConfig()
+    himalayas: HimalayasConfig = HimalayasConfig()
+    remoteok: RemoteOKConfig = RemoteOKConfig()
+    simplify: SimplifyConfig = SimplifyConfig()
+    hn: HackerNewsConfig = HackerNewsConfig()
+
+
 class AppConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -199,6 +350,7 @@ class AppConfig(BaseModel):
     # Your own extra companies, added on top of companies_file.
     companies: CompanyBoards = CompanyBoards()
     search: SearchDefaults = SearchDefaults()
+    sources: SourcesConfig = SourcesConfig()
     # Shared starter list of related job-title terms, committed to the repo. null = don't use it.
     keyword_groups_file: Path | None = Path("data/keyword_groups.yaml")
     # Your own extra groups, added to keyword_groups_file's.
@@ -209,6 +361,9 @@ class AppConfig(BaseModel):
     labels_path: Path = Path("data/private/labels.yaml")
     # Tailored resume files (Stage 8e), one folder per job. Gitignored: your resume is in them.
     generated_path: Path = Path("generated")
+    # This session's raw job data from company boards (FR-29), gzip-compressed. Gitignored; safe to
+    # delete at any time (the next refresh fetches again).
+    cache_path: Path = Path("data/cache")
 
     _check_groups = field_validator("keyword_groups")(_check_keyword_groups)
 
@@ -256,6 +411,7 @@ def load_config(root: Path = REPO_ROOT) -> AppConfig:
     config.database_path = _resolve(config.database_path, root)
     config.labels_path = _resolve(config.labels_path, root)
     config.generated_path = _resolve(config.generated_path, root)
+    config.cache_path = _resolve(config.cache_path, root)
     if config.companies_file is not None:
         config.companies_file = _resolve(config.companies_file, root)
     if config.keyword_groups_file is not None:

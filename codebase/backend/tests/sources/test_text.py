@@ -45,3 +45,28 @@ def test_mentions_remote_matches_the_whole_word() -> None:
 def test_join_locations_trims_and_drops_repeats() -> None:
     assert join_locations("London ", "Stockholm", "London") == "London / Stockholm"
     assert join_locations(None, "  ") is None
+
+
+def test_title_keywords_match_their_plural_too() -> None:
+    from app.sources.text import excluded_word, has_keyword
+
+    assert has_keyword("Software Engineers, SRE", ["software engineer"])
+    assert has_keyword("C++ Developer", ["c++"])
+    assert not has_keyword("Engineering Manager", ["engineer"])  # still whole words
+    assert not has_keyword("C++s", ["c++"])  # no plural after a symbol
+    assert excluded_word("Seniors Program Lead", ["senior"]) == "senior"
+
+
+def test_places_do_not_match_a_plural() -> None:
+    from app.sources.text import contains_phrase
+
+    assert not contains_phrase("Las Vegas, NV", "LA")
+    assert contains_phrase("LA / SF", "LA")
+
+
+def test_short_keywords_get_no_plural() -> None:
+    from app.sources.text import excluded_word, has_keyword
+
+    assert not has_keyword("SAS Programmer", ["SA"])
+    assert excluded_word("SRS Analyst", ["sr"]) is None
+    assert has_keyword("Senior Devs", ["dev"])

@@ -1,0 +1,226 @@
+{
+  "comments": "Search results come 20 to a page. Pass ?page=2, ?page=3 and so on for more; there is no cursor on search. Cursor pagination (nextCursor) is only on /jobs/api, the browse feed. 13/03/2026: The API has been updated to include the companySlug field in the response.",
+  "updatedAt": 1793764404,
+  "offset": 0,
+  "limit": 20,
+  "totalCount": 129,
+  "jobs": [
+    {
+      "title": "DevOps Engineer Intern",
+      "excerpt": "Basic Qualifications Candidates should demonstrate a thorough understanding of engineering technology.",
+      "companyName": "General Dynamics Mission Systems",
+      "companySlug": "general-dynamics-mission-systems",
+      "companyLogo": "",
+      "employmentType": "Intern",
+      "minSalary": null,
+      "maxSalary": null,
+      "salaryPeriod": "annual",
+      "seniority": [
+        "Entry-level"
+      ],
+      "currency": null,
+      "locationRestrictions": [
+        "United States"
+      ],
+      "timezoneRestrictions": [
+        -10,
+        -9,
+        -8,
+        -7,
+        -6,
+        -5,
+        14
+      ],
+      "categories": [
+        "DevOps-Engineer",
+        "Cloud-Engineer",
+        "Platform-Engineer",
+        "Software-Engineer"
+      ],
+      "parentCategories": [
+        "Developer"
+      ],
+      "description": "<h3>Basic Qualifications </h3><p>Candidates should demonstrate a thorough understanding of engineering technology.  Engineering Interns must be enrolled in an accredited degree program in Computer Engineering, Systems Engineering, Software Engineering, Electrical Engineering, Mechanical Engineering or other related scientific or technical discipline with a preference for a standing of a sophomore or higher.  </p><p>Due to the nature of work performed within our facilities, U.S. citizenship is required.</p><p><strong>CLEARANCE REQUIREMENTS:</strong>Department of Defense Secret security clearance is preferred at time of hire. Candidates must be able to obtain a Secret clearance within a reasonable amount of time from date of hire. Applicants selected will be subject to a U.S. Government security investigation and must meet eligibility requirements for access to classified information. Due to the nature of work performed within our facilities, U.S. citizenship is required.</p><h3>Responsibilities for this Position</h3><h3>Representative duties and tasks:</h3><p>Apply your classroom-learned skills to a program supporting the defense of our country. GDMS has an immediate opening for a DevOps Engineering Intern to join our team. The position provides an opportunity to work on projects that support some of our nation’s fundamental defense services. GDMS employees work closely with esteemed customers to develop solutions that allow them to carry out high-stakes national security miss",
+      "pubDate": 1793764404,
+      "expiryDate": 1798948402,
+      "applicationLink": "https://himalayas.app/companies/general-dynamics-mission-systems/jobs/devops-engineer-intern?utm_source=api",
+      "guid": "https://himalayas.app/companies/general-dynamics-mission-systems/jobs/devops-engineer-intern"
+    },
+    {
+      "title": "AI Automation & Prototyping Intern ( Location: -Barcelona-Spain/ Dubai-UAE /Laus",
+      "excerpt": "about the role: Location: Barcelona, Spain / Eastern Europe / Remote (for those countries only) Duration: 3–6 months (6 months strongly preferred, with potential to convert to a full-time role) Crisal",
+      "companyName": "Crisalix",
+      "companySlug": "crisalix",
+      "companyLogo": "",
+      "employmentType": "Intern",
+      "minSalary": null,
+      "maxSalary": null,
+      "salaryPeriod": "annual",
+      "seniority": [
+        "Entry-level"
+      ],
+      "currency": null,
+      "locationRestrictions": [
+        "Albania",
+        "Andorra",
+        "Austria",
+        "Belarus",
+        "Belgium",
+        "Bosnia and Herzegovina"
+      ],
+      "timezoneRestrictions": [
+        -1,
+        0,
+        1,
+        2,
+        3
+      ],
+      "categories": [
+        "AI-Automation-Intern",
+        "AI-Engineer",
+        "Automation-Engineer",
+        "Software-Engineer",
+        "No-Code-Developer"
+      ],
+      "parentCategories": [
+        "Data Science",
+        "Developer"
+      ],
+      "description": "<h3>about the role:</h3><p></p><p><strong>Location:</strong> Barcelona, Spain / Eastern Europe / Remote (for those countries only)<br><strong>Duration:</strong> 3–6 months (6 months strongly preferred, with potential to convert to a full-time role)</p><a href=\"https://himalayas.app/companies/crisalix\">Crisalix</a> is looking for a hands-on, technically capable individual who is confident using modern AI tools and can apply them to solve real business challenges.<br>This is not a research role or a theoretical AI position. The focus is on using current AI technologies, automation platforms and programming skills to quickly develop practical applications, prototypes and working solutions that improve internal workflows and business efficiency.<br>The role involves working closely with colleagues across different departments to understand business needs and turn ideas into functioning solutions.<br>While speed and creativity are important, we also value technical quality. Applications should not only work but also be well-structured, reliable and maintainable so they can be improved or developed further.<br><strong>What the role involves</strong><br><ul>\n<li>Participating in internal discussions to understand business problems and identify opportunities for improvement.</li>\n<li>Building rapid prototypes using AI tools, programming and automation platforms.</li>\n<li>Developing internal applications, AI assistants and automated workflows.</li>\n<li>Connecting different tools and b",
+      "pubDate": 1793695338,
+      "expiryDate": 1798879337,
+      "applicationLink": "https://himalayas.app/companies/crisalix/jobs/ai-automation-prototyping-intern-location-barcelona-spain-dubai-uae-laus?utm_source=api",
+      "guid": "https://himalayas.app/companies/crisalix/jobs/ai-automation-prototyping-intern-location-barcelona-spain-dubai-uae-laus"
+    },
+    {
+      "title": "Principal / Lead Systems Engineer",
+      "excerpt": "Role Title: Principal / Lead Systems Engineer Role Type: Contractor Location: Remote - US-based preferred; candidates with strong relevant experience worldwide considered.",
+      "companyName": "micro1",
+      "companySlug": "micro1",
+      "companyLogo": "",
+      "employmentType": "Contractor",
+      "minSalary": 150,
+      "maxSalary": 300,
+      "salaryPeriod": "hourly",
+      "seniority": [
+        "Senior",
+        "Manager"
+      ],
+      "currency": "USD",
+      "locationRestrictions": [
+        "United States"
+      ],
+      "timezoneRestrictions": [
+        -10,
+        -9,
+        -8,
+        -7,
+        -6,
+        -5,
+        14
+      ],
+      "categories": [
+        "Principal-Systems-Engineer",
+        "Lead-Systems-Engineer",
+        "Lead-Systems-Designer",
+        "Principal-Systems-Architect",
+        "Senior-Systems-Engineer",
+        "Systems-Engineering-Lead",
+        "Principal-System-Architect",
+        "Systems-Engineer",
+        "Lead-Systems-Engineering"
+      ],
+      "parentCategories": [
+        "Operations"
+      ],
+      "description": "<p><strong>Role Title:</strong> Principal / Lead Systems Engineer</p><p><strong>Role Type:</strong> Contractor</p><p><strong>Location:</strong> Remote - US-based preferred; candidates with strong relevant experience worldwide considered.</p><p><a href=\"https://himalayas.app/companies/micro1\">micro1</a> is looking for experienced Principal or Lead Systems Engineers to support an AI training project focused on complex, real-world engineering workflows. In this role, you will draw on your experience leading multidisciplinary engineering projects to design realistic tasks, coordinate contributions from domain experts, and define clear technical objectives and evaluation criteria. Your expertise will help improve how AI systems plan, execute, and validate engineering work.</p><h3>Scope of Work</h3><ol>\n<li>Design realistic engineering projects involving multiple disciplines, such as mechanical, electrical, hardware, software, and manufacturing.</li>\n<li>Translate project objectives into clear requirements, technical constraints, and measurable acceptance criteria.</li>\n<li>Break complex projects into connected tasks with defined inputs, deliverables, dependencies, and expert responsibilities.</li>\n</ol><h3>Requirements</h3><ol>\n<li>Substantial professional experience as a Principal Systems Engineer, Lead Systems Engineer, or in a comparable technical leadership role.</li>\n<li>Proven experience leading complex engineering projects involving multiple technical disciplines.</li>\n<li>",
+      "pubDate": 1793799912,
+      "expiryDate": 1798953885,
+      "applicationLink": "https://himalayas.app/companies/micro1/jobs/principal-lead-systems-engineer?utm_source=api",
+      "guid": "https://himalayas.app/companies/micro1/jobs/principal-lead-systems-engineer"
+    },
+    {
+      "title": "Quality Assurance Tester/Test Engineer Manual and Automation",
+      "excerpt": "Peraton OverviewPeraton is a next-generation national security company that drives missions of consequence spanning the globe and extending to the farthest reaches of the galaxy.",
+      "companyName": "Peraton",
+      "companySlug": "peraton",
+      "companyLogo": "",
+      "employmentType": "Full Time",
+      "minSalary": 86000,
+      "maxSalary": 138000,
+      "salaryPeriod": "annual",
+      "seniority": [
+        "Mid-level"
+      ],
+      "currency": "USD",
+      "locationRestrictions": [
+        "United States"
+      ],
+      "timezoneRestrictions": [
+        -10,
+        -9,
+        -8,
+        -7,
+        -6,
+        -5,
+        14
+      ],
+      "categories": [
+        "QA-Tester",
+        "Test-Engineer",
+        "Software-Quality-Engineer",
+        "Automation-Testing",
+        "Security-Testing-Engineer"
+      ],
+      "parentCategories": [
+        "Developer"
+      ],
+      "description": "<h3>\n<a href=\"https://himalayas.app/companies/peraton\">Peraton</a> Overview</h3><p><a href=\"https://himalayas.app/companies/peraton\">Peraton</a> is a next-generation national security company that drives missions of consequence spanning the globe and extending to the farthest reaches of the galaxy. As the world’s leading mission capability integrator and transformative enterprise IT provider, we deliver trusted, highly differentiated solutions and technologies to protect our nation and allies. <a href=\"https://himalayas.app/companies/peraton\">Peraton</a> operates at the critical nexus between traditional and nontraditional threats across all domains: land, sea, space, air, and cyberspace. The company serves as a valued partner to essential government agencies and supports every branch of the U.S. armed forces. Each day, our employees do the can’t be done by solving the most daunting challenges facing our customers. Visit peraton.com to learn how we’re keeping people around the world safe and secure.</p><h3>Responsibilities</h3><p><a href=\"https://himalayas.app/companies/peraton\">Peraton</a> is seeking a <strong>QA Tester / Test Engineer</strong> who will support Department of War (DoW) customers applications modernization and cloud migration program by performing comprehensive testing across Agile development cycles, DevSecOps pipelines, incremental deployments, and security compliance processes. This role ensures all software modules, database changes, integrations, and rele",
+      "pubDate": 1793801606,
+      "expiryDate": 1798985604,
+      "applicationLink": "https://himalayas.app/companies/peraton/jobs/quality-assurance-tester-test-engineer-manual-and-automation?utm_source=api",
+      "guid": "https://himalayas.app/companies/peraton/jobs/quality-assurance-tester-test-engineer-manual-and-automation"
+    },
+    {
+      "title": "Expired Engineer Intern",
+      "excerpt": "Basic Qualifications Candidates should demonstrate a thorough understanding of engineering technology.",
+      "companyName": "General Dynamics Mission Systems",
+      "companySlug": "general-dynamics-mission-systems",
+      "companyLogo": "",
+      "employmentType": "Intern",
+      "minSalary": null,
+      "maxSalary": null,
+      "salaryPeriod": "annual",
+      "seniority": [
+        "Entry-level"
+      ],
+      "currency": null,
+      "locationRestrictions": [
+        "United States"
+      ],
+      "timezoneRestrictions": [
+        -10,
+        -9,
+        -8,
+        -7,
+        -6,
+        -5,
+        14
+      ],
+      "categories": [
+        "DevOps-Engineer",
+        "Cloud-Engineer",
+        "Platform-Engineer",
+        "Software-Engineer"
+      ],
+      "parentCategories": [
+        "Developer"
+      ],
+      "description": "<h3>Basic Qualifications </h3><p>Candidates should demonstrate a thorough understanding of engineering technology.  Engineering Interns must be enrolled in an accredited degree program in Computer Engineering, Systems Engineering, Software Engineering, Electrical Engineering, Mechanical Engineering or other related scientific or technical discipline with a preference for a standing of a sophomore or higher.  </p><p>Due to the nature of work performed within our facilities, U.S. citizenship is required.</p><p><strong>CLEARANCE REQUIREMENTS:</strong>Department of Defense Secret security clearance is preferred at time of hire. Candidates must be able to obtain a Secret clearance within a reasonable amount of time from date of hire. Applicants selected will be subject to a U.S. Government security investigation and must meet eligibility requirements for access to classified information. Due to the nature of work performed within our facilities, U.S. citizenship is required.</p><h3>Responsibilities for this Position</h3><h3>Representative duties and tasks:</h3><p>Apply your classroom-learned skills to a program supporting the defense of our country. GDMS has an immediate opening for a DevOps Engineering Intern to join our team. The position provides an opportunity to work on projects that support some of our nation’s fundamental defense services. GDMS employees work closely with esteemed customers to develop solutions that allow them to carry out high-stakes national security miss",
+      "pubDate": 1793764404,
+      "expiryDate": 1790000000,
+      "applicationLink": "https://himalayas.app/companies/general-dynamics-mission-systems/jobs/devops-engineer-intern-old?utm_source=api",
+      "guid": "https://himalayas.app/companies/general-dynamics-mission-systems/jobs/devops-engineer-intern-old"
+    }
+  ]
+}

@@ -5,22 +5,13 @@ functions of the job, so every source (including later search APIs) shares one s
 and they're tested without any network.
 """
 
-import re
 from datetime import datetime, timedelta
 
 from app.config import SearchDefaults
 from app.sources.base import Listing
+from app.sources.text import contains_phrase, excluded_word, has_keyword
 
 JOB_TYPE_REASON = "job type"
-
-
-def contains_phrase(text: str, phrase: str) -> bool:
-    """Case-insensitive whole-word match: "go" doesn't match "Google".
-
-    Lookarounds instead of \\b so keywords ending in symbols ("C++", "C#") still work.
-    """
-    pattern = rf"(?<!\w){re.escape(phrase.strip())}(?!\w)"
-    return re.search(pattern, text, re.IGNORECASE) is not None
 
 
 def expand_keywords(keywords: list[str], groups: list[list[str]]) -> list[str]:
@@ -57,12 +48,12 @@ def reject_reason(
     """None if the job matches; otherwise a short reason, used to explain what was dropped."""
     # Title only: matching descriptions floods results ("you'll work with data engineers").
     # Judging relevance from the description is the match score's job (a later stage).
-    if not any(contains_phrase(job.title, keyword) for keyword in keywords):
+    # The two title checks are shared with SmartRecruiters, which runs them before fetching a
+    # job in full (ADR 0025); sharing them means it can never skip a job these would keep.
+    if not has_keyword(job.title, keywords):
         return "keyword not in title"
-
-    for word in search.exclude_keywords:
-        if contains_phrase(job.title, word):
-            return f"excluded word: {word}"
+    if word := excluded_word(job.title, search.exclude_keywords):
+        return f"excluded word: {word}"
 
     if not _location_ok(job, search):
         return "location/remote"

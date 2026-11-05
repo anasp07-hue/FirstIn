@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { getJobs, getStats } from "@/lib/api/data";
+import { getDashboards, getJobs, getStats } from "@/lib/api/data";
 import type { Dashboard } from "@/lib/api/types";
 import {
   EMPTY_FILTERS,
@@ -9,6 +9,7 @@ import {
   toSearchString,
   type JobFilters,
 } from "@/lib/job-query";
+import { AddJobButton } from "./add-job";
 import { DashboardActions, MarkViewed, RefreshButton } from "./dashboard-actions";
 import { JobRow } from "./job-row";
 import { JobsToolbar } from "./jobs-toolbar";
@@ -29,7 +30,8 @@ export async function JobsView({
   dashboard: Dashboard | null;
   filters: JobFilters;
 }) {
-  const stats = await getStats();
+  const [stats, dashboards] = await Promise.all([getStats(), getDashboards()]);
+  const choices = dashboards.ok ? dashboards.data.map((d) => ({ id: d.id, name: d.name })) : [];
   const sources = Array.from(
     new Set([...(stats.ok ? stats.data.sources.map((s) => s.source) : []), ...filters.source]),
   ).sort();
@@ -59,7 +61,10 @@ export async function JobsView({
             )}
           </p>
         </div>
-        {dashboard && <DashboardActions dashboard={dashboard} />}
+        <div className="flex flex-wrap gap-2">
+          <AddJobButton dashboards={choices} dashboardId={dashboard?.id ?? null} />
+          {dashboard && <DashboardActions dashboard={dashboard} />}
+        </div>
       </header>
 
       <div className="border-b border-line pt-1 md:sticky md:top-0 md:z-10 md:bg-bg">
