@@ -97,7 +97,9 @@ def get_refresher(engine: EngineDep, config: ConfigDep, llm: LLMDep) -> Refreshe
                 secrets=keys.secrets(),
                 host_intervals=host_intervals(bool(keys.muse_api_key)),
             )
-            sources = build_sources(companies, http, config.sources, keys)
+            sources = build_sources(
+                companies, http, config.sources, keys, config.search.max_age_days
+            )
             report = refresh_dashboard(
                 engine,
                 dashboard_id,

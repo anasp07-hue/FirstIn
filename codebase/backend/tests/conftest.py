@@ -4,7 +4,7 @@ so this shortcut can't drift from what users actually get.
 
 Two guards run for every test: no real network requests (fixtures and fakes only, so tests
 pass with Ollama off and the Wi-Fi down), and your own `.env` is ignored, so a local
-LLM_PROVIDER=claude can't change test results.
+OLLAMA_MODEL or API key can't change test results.
 """
 
 from collections.abc import Iterator
@@ -21,7 +21,6 @@ import app.settings
 from app.db import make_engine
 
 ENV_NAMES = [
-    "LLM_PROVIDER",
     "OLLAMA_MODEL",
     "EMBED_MODEL",
     "ADZUNA_APP_ID",

@@ -266,3 +266,75 @@ def test_an_unexpected_response_shape_is_a_source_error() -> None:
     http.get_json = lambda url, params=None: {"jobs": []}  # type: ignore[method-assign]
     with pytest.raises(SourceError, match="unexpected response shape"):
         SmartRecruitersSource(http, "acme", "Acme").fetch(ENGINEER)
+
+
+# --- paging stops at max_age_days (ADR 0033) ----------------------------------------------------
+
+
+def dated(posting_id: str, days_old: float) -> dict[str, Any]:
+    released = NOW.timestamp() - days_old * 86_400
+    iso = datetime.fromtimestamp(released, UTC).isoformat().replace("+00:00", "Z")
+    return summary(posting_id, "Chef") | {"releasedDate": iso}
+
+
+def windowed(http) -> SmartRecruitersSource:
+    return SmartRecruitersSource(http, "acme", "Acme", max_age_days=30, clock=lambda: NOW)
+
+
+def test_paging_stops_at_the_first_page_reaching_old_postings() -> None:
+    # Newest first: 150 from the last month, then 350 from years ago (an abandoned board).
+    summaries = [dated(str(n), n / 10) for n in range(150)]
+    summaries += [dated(str(n), 3000) for n in range(150, 500)]
+    http, requests = smartrecruiters_http(summaries, {})
+    raws = windowed(http).fetch(ENGINEER)
+    assert [r.url.params["offset"] for r in requests] == ["0", "100"]  # not 5 pages
+    assert len(raws) == 150  # the old half of page 2 is dropped too
+
+
+def test_an_abandoned_board_costs_one_request() -> None:
+    http, requests = smartrecruiters_http([dated(str(n), 3000) for n in range(1663)], {})
+    assert windowed(http).fetch(ENGINEER) == []
+    assert len(requests) == 1
+
+
+def test_old_postings_are_dropped_wherever_the_paging_stopped() -> None:
+    # A posting crossing the cutoff closes once and stays closed: it doesn't depend on whether
+    # it happened to share a page with newer ones.
+    http, _ = smartrecruiters_http([dated("new", 1), dated("old", 31)], {})
+    assert [r.payload["id"] for r in windowed(http).fetch(ENGINEER)] == ["new"]
+
+
+def test_undated_postings_count_as_new() -> None:
+    summaries = [summary(str(n), "Chef") for n in range(150)]  # no releasedDate
+    http, requests = smartrecruiters_http(summaries, {})
+    assert len(windowed(http).fetch(ENGINEER)) == 150
+    assert len(requests) == 2
+
+
+def test_a_repeated_id_in_a_read_stopped_early_fails_the_board() -> None:
+    summaries = [dated(str(n % 100), n / 10) for n in range(150)]  # page 2 repeats page 1
+    summaries += [dated(str(n), 3000) for n in range(150, 300)]
+    http, _ = smartrecruiters_http(summaries, {})
+    with pytest.raises(SourceError, match="listing changed while it was read"):
+        windowed(http).fetch(ENGINEER)
+
+
+def test_a_board_read_stopped_early_can_still_close_jobs() -> None:
+    http, _ = smartrecruiters_http(
+        [dated("1", 1)] + [dated(str(n), 3000) for n in range(2, 200)], {}
+    )
+    result = process_board(windowed(http), ENGINEER, ANYTHING, NOW)
+    assert can_close(result) is None
+
+
+def test_postings_out_of_date_order_are_all_read(caplog: pytest.LogCaptureFixture) -> None:
+    # If the API ever stopped sorting newest first, an early stop could miss new postings. A
+    # page read out of order turns the early stop off (unread pages can't be checked).
+    summaries = [dated(str(n), 3000) for n in range(50)] + [dated("fresh", 1)]
+    summaries += [dated(str(n), 3000) for n in range(51, 250)]
+    http, requests = smartrecruiters_http(summaries, {})
+    with caplog.at_level(logging.WARNING):
+        raws = windowed(http).fetch(ENGINEER)
+    assert [r.payload["id"] for r in raws] == ["fresh"]
+    assert len(requests) == 3
+    assert "aren't newest first" in caplog.text

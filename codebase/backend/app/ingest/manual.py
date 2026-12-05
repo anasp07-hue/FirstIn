@@ -12,8 +12,7 @@ from datetime import datetime
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
-from app.ingest.dedupe import canonical_key
-from app.ingest.store import BoardCounts, add_to_dashboard, job_for_new_listing
+from app.ingest.store import BoardCounts, add_to_dashboard, find_same_job, job_for_new_listing
 from app.models import Job, JobSourceLink
 from app.sources.base import Listing
 from app.sources.job_type import classify_job_type
@@ -61,8 +60,7 @@ def _import_listing(
     else:
         # The same real job already stored (from a board) keeps its details: pasted text must not
         # overwrite what a source gave. The manual link is just attached to it.
-        key = canonical_key(listing.company, listing.title, listing.location)
-        job = session.exec(select(Job).where(Job.canonical_key == key)).first()
+        job = find_same_job(session, listing)
         attached = job is not None
         if job is None:
             job = job_for_new_listing(session, listing, now, BoardCounts())

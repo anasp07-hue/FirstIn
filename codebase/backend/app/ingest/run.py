@@ -117,13 +117,15 @@ def build_sources(
     http: PoliteHttp,
     settings: SourcesConfig | None = None,
     keys: SourceKeys | None = None,
+    max_age_days: int | None = None,
 ) -> list[JobSource]:
     """One adapter per (ATS, company) in the config, then the search APIs, feeds and lists.
 
     Every search API is built, even one turned off in config or without its key: its fetch says
     "not run" and why, so the run log shows it, and the jobs it already stored still close by age
     (that happens when its results are saved, app/ingest/store.py). Pass the same keys to
-    PoliteHttp(secrets=keys.secrets()) so they're scrubbed from errors.
+    PoliteHttp(secrets=keys.secrets()) so they're scrubbed from errors. `max_age_days`
+    (search.max_age_days) lets SmartRecruiters stop paging at that age (ADR 0033).
     """
     settings = settings or SourcesConfig()
     keys = keys or SourceKeys()
@@ -132,7 +134,9 @@ def build_sources(
     sources += [LeverSource(http, token, name) for token, name in companies.lever.items()]
     sources += [AshbySource(http, token, name) for token, name in companies.ashby.items()]
     sources += [
-        SmartRecruitersSource(http, token, name, settings.smartrecruiters_max_details)
+        SmartRecruitersSource(
+            http, token, name, settings.smartrecruiters_max_details, max_age_days=max_age_days
+        )
         for token, name in companies.smartrecruiters.items()
     ]
     sources += [WorkableSource(http, token, name) for token, name in companies.workable.items()]

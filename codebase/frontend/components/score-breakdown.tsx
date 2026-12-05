@@ -40,6 +40,14 @@ export function ScoreBreakdown({ score }: { score: NonNullable<JobDetail["score"
         </div>
       </div>
 
+      {ex.caps.length > 0 && (
+        <p className="max-w-prose border-l-2 border-medium pl-2 text-[13px]">
+          <span className="font-medium">Capped at {score.total}</span>
+          {ex.uncapped_total != null && <span className="text-muted"> (was {ex.uncapped_total})</span>}
+          : {ex.caps.join("; ")}.
+        </p>
+      )}
+
       {ex.summary && <p className="max-w-prose text-muted">{ex.summary}</p>}
 
       <dl className="space-y-2">

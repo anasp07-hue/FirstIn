@@ -24,6 +24,7 @@ from app.llm import build_provider
 from app.llm.calls import DbCallLog
 from app.models import Dashboard, DashboardJob, Job, MatchScore
 from app.resume.errors import ResumeError
+from app.scoring.caps import ceiling
 from app.scoring.evaluation import (
     Rated,
     concordance,
@@ -100,8 +101,8 @@ def label_sheet(engine: Engine, path: Path, count: int, force: bool, out: TextIO
     return EXIT_OK
 
 
-def _rated(engine: Engine, path: Path) -> list[Rated]:
-    labels = load_labels(path)
+def _rated(engine: Engine, config: AppConfig) -> list[Rated]:
+    labels = load_labels(config.labels_path)
     rated: list[Rated] = []
     with Session(engine) as session:
         for item in labels:
@@ -118,6 +119,9 @@ def _rated(engine: Engine, path: Path) -> list[Rated]:
                     score.keyword,
                     score.requirements,
                     f"{job.title[:40]} ({job.company})",
+                    ceiling(
+                        job, Explanation.model_validate(score.explanation_json), config.scoring
+                    ),
                 )
             )
     return rated
@@ -128,7 +132,7 @@ def _pct(value: float | None) -> str:
 
 
 def evaluate(engine: Engine, config: AppConfig, out: TextIO) -> int:
-    rated = _rated(engine, config.labels_path)
+    rated = _rated(engine, config)
     counts = {label: sum(r.label == label for r in rated) for label in ("good", "ok", "bad")}
     print(
         f"{len(rated)} labelled jobs: "
@@ -165,7 +169,7 @@ def evaluate(engine: Engine, config: AppConfig, out: TextIO) -> int:
 
 
 def tune(engine: Engine, config: AppConfig, out: TextIO) -> int:
-    rated = _rated(engine, config.labels_path)
+    rated = _rated(engine, config)
     trials = try_weights(rated, weight_grid(), config.scoring.weights)
     if not trials:
         print("Need labels with at least two different ratings to compare weights.", file=out)

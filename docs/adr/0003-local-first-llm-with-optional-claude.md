@@ -1,7 +1,7 @@
 # 0003. Local-first LLM with optional Claude
 
 Date: 2026-09-27
-Status: Accepted
+Status: Accepted; the optional Claude provider was dropped on 2026-12-05 (ADR 0032)
 
 ## Context
 Scoring needs embeddings and tailoring needs text generation. The tool must cost $0 by default, keep

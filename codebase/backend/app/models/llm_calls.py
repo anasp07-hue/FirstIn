@@ -17,12 +17,11 @@ class LLMCall(SQLModel, table=True):
 
     id: int | None = Field(default=None, primary_key=True)
     created_at: datetime = Field(sa_type=UTCDateTime)
-    provider: str  # "ollama" | "claude"
+    provider: str  # "ollama"
     model: str
     operation: str  # "generate" | "embed"
     purpose: str  # what it was for: "embed", "job_type", "tailor", ...
     latency_ms: int  # wall clock, including loading the model
     input_tokens: int | None = None
     output_tokens: int | None = None
-    cost_usd: float | None = None  # None: local and free
     error: str | None = Field(default=None, sa_type=Text)  # None: the model answered usefully

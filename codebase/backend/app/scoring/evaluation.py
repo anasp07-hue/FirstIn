@@ -27,6 +27,7 @@ class Rated:
     keyword: float | None
     requirements: float | None
     title: str = ""
+    ceiling: int | None = None  # the job's lowest score cap (app/scoring/caps.py), if any
 
 
 def concordance(
@@ -81,8 +82,10 @@ def worst_misses(rated: list[Rated], limit: int = 5) -> list[tuple[Rated, Rated]
 
 
 def total_with(r: Rated, weights: ScoreWeights) -> int:
+    """The total these weights would give, capped like a real score (ADR 0031)."""
     components = {"semantic": r.semantic, "keyword": r.keyword, "requirements": r.requirements}
-    return combine(components, weights)[0]
+    total = combine(components, weights)[0]
+    return total if r.ceiling is None else min(total, r.ceiling)
 
 
 def weight_grid(step: float = 0.1) -> list[ScoreWeights]:

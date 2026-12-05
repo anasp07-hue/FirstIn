@@ -279,3 +279,68 @@ def test_an_hn_post_copying_a_jobs_details_never_takes_over_its_row(engine: Engi
     simplify_job, hn_job = sorted(jobs(engine), key=lambda job: job.id or 0)
     assert "phish" not in simplify_job.description
     assert "phish" in hn_job.description  # shown as its own row, "via Hacker News"
+
+
+# --- Loose merge: the same job with its location written differently (ADR 0033) ---------------
+
+
+def test_a_location_written_differently_still_merges_owned_by_the_better_source(
+    engine: Engine,
+) -> None:
+    board = FakeSource(
+        "greenhouse", "arcesium", "Arcesium",
+        [posting("gh-1", "Software Engineer Intern", location="New York",
+                 description="The full description. " * 20)],
+    )  # fmt: skip
+    snippet = FakeSource(
+        "jooble", "all", "Arcesium",
+        [posting("jb-1", "Software Engineer Intern", location="New York, NY, US")],
+    )  # fmt: skip
+    dashboard = make_dashboard(engine, "Interns", "software engineer")
+
+    refresh(engine, dashboard, [snippet])  # the snippet first: the board must still take over
+    refresh(engine, dashboard, [board, snippet])
+    assert counts(engine) == {"job": 1, "job_source_link": 2, "dashboard_job": 1}
+    (job,) = jobs(engine)
+    assert job.description.startswith("The full description.")
+
+    refresh(engine, dashboard, [board, snippet])  # again: nothing new
+    assert counts(engine) == {"job": 1, "job_source_link": 2, "dashboard_job": 1}
+
+
+def test_a_country_only_copy_with_two_possible_jobs_stays_separate(engine: Engine) -> None:
+    board = FakeSource(
+        "greenhouse", "stripe", "Stripe",
+        [posting("gh-sf", "Software Engineer, Intern", location="San Francisco, CA"),
+         posting("gh-ny", "Software Engineer, Intern", location="New York, NY")],
+    )  # fmt: skip
+    snippet = FakeSource(
+        "adzuna", "us", "Stripe", [posting("az-1", "Software Engineer, Intern", location="US")]
+    )
+    dashboard = make_dashboard(engine, "Interns", "software engineer")
+    refresh(engine, dashboard, [board, snippet])
+    assert counts(engine) == {"job": 3, "job_source_link": 3, "dashboard_job": 3}
+
+
+def test_one_source_listing_a_title_twice_is_two_jobs(engine: Engine) -> None:
+    board = FakeSource(
+        "greenhouse", "stripe", "Stripe",
+        [posting("gh-sf", "Software Engineer, Intern", location="San Francisco, CA"),
+         posting("gh-us", "Software Engineer, Intern", location="US")],
+    )  # fmt: skip
+    dashboard = make_dashboard(engine, "Interns", "software engineer")
+    refresh(engine, dashboard, [board])
+    assert counts(engine)["job"] == 2
+
+
+def test_a_us_copy_never_merges_into_a_job_abroad(engine: Engine) -> None:
+    board = FakeSource(
+        "greenhouse", "acme", "Acme",
+        [posting("gh-1", "Software Engineer Intern", location="Toronto, Canada")],
+    )  # fmt: skip
+    snippet = FakeSource(
+        "adzuna", "us", "Acme", [posting("az-1", "Software Engineer Intern", location="US")]
+    )
+    dashboard = make_dashboard(engine, "Interns", "software engineer")
+    refresh(engine, dashboard, [board, snippet])
+    assert counts(engine)["job"] == 2

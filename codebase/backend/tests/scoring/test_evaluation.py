@@ -71,3 +71,13 @@ def test_tuning_prefers_the_current_weights_on_a_tie() -> None:
 
 def test_the_default_weights_are_on_the_grid() -> None:
     assert ScoreWeights(semantic=0.2, keyword=0.2, requirements=0.6) in weight_grid()
+
+
+def test_tuning_applies_each_jobs_score_cap() -> None:
+    from app.scoring.evaluation import total_with
+
+    keyword_only = ScoreWeights(semantic=0, keyword=1, requirements=0)
+    capped = Rated(1, "bad", 64, None, 1.0, None, ceiling=64)
+    free = Rated(2, "good", 90, None, 0.9, None)
+    assert total_with(capped, keyword_only) == 64  # 100 without the cap
+    assert total_with(free, keyword_only) == 90

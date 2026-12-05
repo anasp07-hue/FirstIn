@@ -1,13 +1,12 @@
 """Settings from `.env` at the repo root (spec §8).
 
-`.env` holds what differs per machine and must stay out of git: which LLM provider to use, model
-names, and (from later stages) API keys. `config.yaml` holds everything else. A variable set in
-the shell wins over `.env`, which wins over the defaults below. Settings are read once when a
-command or the API starts, so restart the API after editing `.env`.
+`.env` holds what differs per machine and must stay out of git: model names and API keys.
+`config.yaml` holds everything else. A variable set in the shell wins over `.env`, which wins over
+the defaults below. Settings are read once when a command or the API starts, so restart the API
+after editing `.env`.
 """
 
 from pathlib import Path
-from typing import Literal
 
 from pydantic import SecretStr, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -23,8 +22,6 @@ class EnvSettings(BaseSettings):
     # env_ignore_empty: a blank `OLLAMA_MODEL=` means "use the default", not "no model".
     model_config = SettingsConfigDict(extra="ignore", env_ignore_empty=True)
 
-    # Which model writes text: "ollama" (local, free) or "claude" (paid, Stage 11).
-    llm_provider: Literal["ollama", "claude"] = "ollama"
     # Local generation model. qwen3:14b needs ~16 GB+ RAM; qwen3:8b or qwen3:4b on smaller Macs.
     ollama_model: str = "qwen3:14b"
     # Local embedding model for match scoring. Embeddings always stay local (ADR 0003).

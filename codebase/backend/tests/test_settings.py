@@ -5,43 +5,28 @@ from pathlib import Path
 import httpx
 import pytest
 
-from app.config import ConfigError, ScoringConfig
+from app.config import ScoringConfig
 from app.settings import load_env_settings
 
 
 def test_defaults_without_an_env_file() -> None:
     settings = load_env_settings()
-    assert (settings.llm_provider, settings.ollama_model, settings.embed_model) == (
-        "ollama",
-        "qwen3:14b",
-        "nomic-embed-text",
-    )
+    assert (settings.ollama_model, settings.embed_model) == ("qwen3:14b", "nomic-embed-text")
 
 
 def test_the_env_file_is_read_and_blank_values_mean_default(tmp_path: Path) -> None:
     env = tmp_path / ".env"
-    env.write_text("LLM_PROVIDER=claude\nOLLAMA_MODEL=\nEMBED_MODEL=other\nADZUNA_APP_ID=\n")
+    env.write_text("OLLAMA_MODEL=\nEMBED_MODEL=other\nADZUNA_APP_ID=\n")
     settings = load_env_settings(env)
-    assert (settings.llm_provider, settings.ollama_model, settings.embed_model) == (
-        "claude",
-        "qwen3:14b",
-        "other",
-    )
+    assert (settings.ollama_model, settings.embed_model) == ("qwen3:14b", "other")
+    assert settings.adzuna_app_id is None
 
 
 def test_the_shell_wins_over_the_env_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     env = tmp_path / ".env"
-    env.write_text("LLM_PROVIDER=claude\n")
-    monkeypatch.setenv("LLM_PROVIDER", "ollama")
-    assert load_env_settings(env).llm_provider == "ollama"
-
-
-def test_an_unknown_provider_is_a_clear_error(tmp_path: Path) -> None:
-    env = tmp_path / ".env"
-    env.write_text("LLM_PROVIDER=olama\n")
-    with pytest.raises(ConfigError, match="LLM_PROVIDER") as raised:
-        load_env_settings(env)
-    assert ".env.example" in str(raised.value)
+    env.write_text("OLLAMA_MODEL=qwen3:8b\n")
+    monkeypatch.setenv("OLLAMA_MODEL", "qwen3:4b")
+    assert load_env_settings(env).ollama_model == "qwen3:4b"
 
 
 def test_embed_model_in_config_yaml_says_where_it_moved() -> None:

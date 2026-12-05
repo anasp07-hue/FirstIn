@@ -6,7 +6,7 @@ from sqlmodel import Session, select
 from app.config import PriorityThresholds, ScoreWeights, ScoringConfig
 from app.models import Job, MatchScore
 from app.scoring.service import score_jobs
-from tests.scoring.helpers import NOW, make_ctx, make_job, make_resume
+from tests.scoring.helpers import NO_EVIDENCE_LIMITS, NOW, make_ctx, make_job, make_resume
 
 
 def add_jobs(session: Session) -> None:
@@ -53,10 +53,10 @@ def test_a_new_job_is_scored_without_touching_the_rest(session: Session) -> None
 
 def test_changing_the_resume_rescores_everything(session: Session) -> None:
     add_jobs(session)
-    score_jobs(session, make_ctx(), now=NOW)
+    score_jobs(session, make_ctx(config=NO_EVIDENCE_LIMITS), now=NOW)
     before = {r.job_id: r.total for r in scores(session)}
     more_skills = make_resume(skills={"languages": ["Python", "SQL", "Go", "Kafka"]})
-    run = score_jobs(session, make_ctx(more_skills), now=NOW)
+    run = score_jobs(session, make_ctx(more_skills, config=NO_EVIDENCE_LIMITS), now=NOW)
     assert run.scored == 2
     after = {r.job_id: r.total for r in scores(session)}
     assert after != before

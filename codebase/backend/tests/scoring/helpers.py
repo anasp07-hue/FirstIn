@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
-from app.config import ScoringConfig
+from app.config import EvidenceConfig, ScoringConfig
 from app.llm import Embedder
 from app.models import Job
 from app.resume.schema import MasterResume
@@ -14,6 +14,11 @@ from app.scoring.skills import SkillMatcher, load_matcher
 TODAY = date(2026, 10, 1)
 NOW = datetime(2026, 10, 1, tzinfo=UTC)
 SKILLS_FILE = Path(__file__).resolve().parents[4] / "data" / "skills.yaml"
+
+
+# The made-up listings in tests are a few lines long; tests that aren't about the little-evidence
+# cap (app/scoring/caps.py) score with it off.
+NO_EVIDENCE_LIMITS = ScoringConfig(evidence=EvidenceConfig(min_skills=0, min_chars=0))
 
 
 def matcher() -> SkillMatcher:

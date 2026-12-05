@@ -14,8 +14,9 @@ from app.scoring.keywords import resume_skills
 from app.scoring.requirements import Candidate, build_candidate
 from app.scoring.skills import SkillMatcher
 
-# Bump when the matching rules in skills.py change, so stored scores are recomputed (FR-12).
-MATCHER_VERSION = 2
+# Bump when the matching rules in skills.py or the scoring rules (caps.py, score.py) change, so
+# stored scores are recomputed (FR-12). 3: caps and the company-name exclusion.
+MATCHER_VERSION = 3
 
 
 def _digest(payload: object) -> str:

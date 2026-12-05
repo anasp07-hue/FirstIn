@@ -30,7 +30,11 @@ def summarize(total: int, components: dict[str, float | None], explanation: Expl
     if unknown:
         lines.append(f"Couldn't judge: {', '.join(unknown)}.")
     parts = ", ".join(f"{name} {_pct(components[name])}" for name in e.weights_used)
-    lines.append(f"Score {total} from {parts}.")
+    if e.caps:
+        why = "; ".join(e.caps)
+        lines.append(f"Score {e.uncapped_total} from {parts}, capped at {total}: {why}.")
+    else:
+        lines.append(f"Score {total} from {parts}.")
     return " ".join(lines)
 
 

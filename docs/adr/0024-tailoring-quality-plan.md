@@ -1,7 +1,7 @@
 # 0024. Tailoring quality: rank per requirement, rewrite only, cited summary, revert-only verifier
 
 Date: 2026-10-14
-Status: Deferred after 8f-1 (2026-10-19). Step 1 is built; steps 2–6 are the plan if 8f resumes.
+Status: Dropped 2026-12-05 (deferred after 8f-1 on 2026-10-19). Step 1 is built and stays; steps 2–6 won't be: auto-job became a personal tool, Stage 8f was cut, and without Stage 11 there's no Claude to resume it on.
 
 ## Context
 Stage 8 tailors truthfully but barely:

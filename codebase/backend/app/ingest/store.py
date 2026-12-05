@@ -7,7 +7,9 @@ same listing finds every job already stored and reports new=0, updated=0. The ru
    changed. This also happens for jobs that don't match this dashboard, since the data is
    already here and it keeps every job fresh.
 2. New listing that matches the dashboard? Look for a job with the same canonical key (the same
-   real job from another board) and attach to it; otherwise store a new job. If that job was
+   real job from another board), or else the one open job from another source with the same
+   company and title and a compatible location (`find_same_job`, ADR 0033), and attach to it;
+   otherwise store a new job. If that job was
    closed, this is a repost: it reopens, and takes the repost's details and posting date.
 
 A job listed on several sources has one *owner*: its best-ranked link (company boards before
@@ -35,7 +37,8 @@ from sqlalchemy.dialects.sqlite import insert
 from sqlmodel import Session, col, select
 
 from app.ingest.closing import can_close, job_closed_at, plan_board, plan_by_age
-from app.ingest.dedupe import canonical_key
+from app.ingest.dedupe import canonical_key, normalize_company, normalize_title
+from app.ingest.places import compatible
 from app.ingest.run import BoardResult
 from app.models import DashboardJob, Job, JobSourceLink
 from app.sources.base import UNVERIFIED_SOURCES, Listing, link_rank
@@ -117,14 +120,59 @@ def listing_key(listing: Listing) -> str:
     return key
 
 
+def find_same_job(session: Session, listing: Listing) -> Job | None:
+    """The stored job this new listing is a copy of, if any: same canonical key, or else the
+    loose match (`same_job_elsewhere`)."""
+    # Autoflush sends this session's pending inserts first, so a second listing with the same key
+    # in one batch finds the job the first one just created.
+    job = session.exec(select(Job).where(Job.canonical_key == listing_key(listing))).first()
+    if job is None and listing.source not in UNVERIFIED_SOURCES:
+        job = same_job_elsewhere(
+            session, listing.source, listing.company, listing.title, listing.location
+        )
+    return job
+
+
+def same_job_elsewhere(
+    session: Session,
+    source: str,
+    company: str,
+    title: str,
+    location: str | None,
+    exclude_job: int | None = None,
+) -> Job | None:
+    """The one open job from another source with the same company and title (as the canonical
+    key normalises them) and a compatible location (app/ingest/places.py). None when there is
+    no such job, or more than one: guessing between two would hide a real job (ADR 0008).
+
+    A job with a link from `source` is left out: one source listing a title twice means two
+    postings (Stripe's offices), not one. So is an unverified source's job (ADR 0029)."""
+    prefix = f"{normalize_company(company)}|{normalize_title(title)}|"
+    candidates = session.exec(
+        select(Job).where(
+            col(Job.canonical_key).startswith(prefix, autoescape=True),
+            col(Job.closed_at).is_(None),
+        )
+    ).all()
+    found = []
+    for job in candidates:
+        if job.id == exclude_job or not compatible(location, job.location):
+            continue
+        sources = set(
+            session.exec(select(JobSourceLink.source).where(JobSourceLink.job_id == job.id)).all()
+        )
+        if source in sources or not sources - UNVERIFIED_SOURCES:
+            continue
+        found.append(job)
+    return found[0] if len(found) == 1 else None
+
+
 def job_for_new_listing(
     session: Session, listing: Listing, now: datetime, counts: BoardCounts
 ) -> Job:
-    """The same real job from another board (by canonical key), or a newly stored one."""
+    """The same real job from another board (`find_same_job`), or a newly stored one."""
     key = listing_key(listing)
-    # Autoflush sends this session's pending inserts first, so a second listing with the same key
-    # in one batch finds the job the first one just created.
-    job = session.exec(select(Job).where(Job.canonical_key == key)).first()
+    job = find_same_job(session, listing)
     if job is None:
         job = _new_job(listing, key, now)
         session.add(job)
@@ -277,7 +325,7 @@ def save_board(
     for external_id in result.seen_ids & links_by_id.keys():
         links_by_id[external_id].last_seen_at = now
 
-    _recompute_closed_at(session, touched_jobs)
+    recompute_closed_at(session, touched_jobs)
     return counts
 
 
@@ -309,7 +357,7 @@ def _unique_by_id(listings: list[Listing]) -> list[Listing]:
     return list(seen.values())
 
 
-def _recompute_closed_at(session: Session, job_ids: set[int]) -> None:
+def recompute_closed_at(session: Session, job_ids: set[int]) -> None:
     """Keep Job.closed_at equal to "every link is closed" for the jobs whose links changed."""
     if not job_ids:
         return

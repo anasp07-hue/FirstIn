@@ -7,7 +7,12 @@ Two public endpoints, no key needed:
 
 A big company lists hundreds of postings, and fetching each in full at 1 request/s would take
 minutes per refresh. So fetch() works in two phases (ADR 0025):
-1. Page through every summary. Their ids are the board's full listing, so closing still works.
+1. Page through the summaries, newest first, and stop at the first page that reaches postings
+   older than `search.max_age_days` (ADR 0033): the filters drop those anyway, and many boards
+   are staffing agencies' abandoned listings from years ago (one request instead of up to 17).
+   The ids read are the full listing *of that window*, so a posting removed within it closes as
+   before, and one that ages past it closes then: older summaries are dropped even from the last
+   page read, so where the paging stopped never decides. Without `max_age_days`, every page.
 2. Fetch in full only the postings whose title passes the search's keyword and exclude-word
    checks (the filters' own functions, so nothing they'd keep is lost), newest first, at most
    `max_details` of them. A refresh of several dashboards fetches the board once
@@ -23,13 +28,18 @@ Quirks:
 - Description sections can lack `text`. `companyDescription` (the same blurb on every job) is
   left out: it would add the company's own words to every job's skills and embedding.
 - No salary fields. An unknown company id isn't an error: 200 with no postings.
-- Paging by offset can skip or repeat a posting added or removed mid-way, so the distinct ids
-  must add up to `totalFound`, or the fetch fails rather than close a job by mistake.
+- Paging by offset can skip or repeat a posting added or removed mid-way, so the fetch fails
+  rather than close a job by mistake: a full read's distinct ids must add up to `totalFound`, and
+  a read stopped early must see no id twice and the same `totalFound` on every page.
+- Summaries come newest first by `releasedDate` (checked live 2026-12-05). If a read finds them
+  out of order, it doesn't stop early (every page is read). An undated or unreadable date counts
+  as new, so it never stops the paging.
 """
 
 import logging
 import re
-from datetime import UTC, datetime
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from pydantic import AwareDatetime, BaseModel, ValidationError
@@ -87,20 +97,29 @@ class _Posting(BaseModel):
 
 class SmartRecruitersSource:
     name = "smartrecruiters"
-    full_listing = True  # phase 1 reads every summary, so the ids are the complete listing
+    full_listing = True  # phase 1's ids are the complete listing (within `max_age_days`)
 
     def __init__(
-        self, http: PoliteHttp, board: str, company: str, max_details: int = DEFAULT_MAX_DETAILS
+        self,
+        http: PoliteHttp,
+        board: str,
+        company: str,
+        max_details: int = DEFAULT_MAX_DETAILS,
+        max_age_days: int | None = None,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self.http = http
         self.board = board
         self.company = company
         self.max_details = max_details
+        self.max_age_days = max_age_days
+        self.clock = clock
         self.label = f"{self.name}:{board}"
 
     def fetch(self, query: SearchQuery) -> list[RawJob]:
-        summaries = self._all_summaries()
-        fetched_at = datetime.now(UTC)
+        fetched_at = self.clock()
+        cutoff = fetched_at - timedelta(days=self.max_age_days) if self.max_age_days else None
+        summaries = self._summaries(cutoff)
         chosen = self._chosen(summaries, query)
         details = self._details(chosen)
         tried = {_summary_id(summary) for summary in chosen}
@@ -122,9 +141,14 @@ class SmartRecruitersSource:
             )
         return raws
 
-    def _all_summaries(self) -> list[dict[str, Any]]:
+    def _summaries(self, cutoff: datetime | None) -> list[dict[str, Any]]:
+        """Every summary, or with `cutoff`, the ones released since then (newest first)."""
         url = API_URL.format(company=self.board)
         summaries: list[dict[str, Any]] = []
+        totals: set[int] = set()
+        stopped_early = False
+        newest_first = True  # stays True while every dated summary read is no newer than the last
+        oldest = datetime.max.replace(tzinfo=UTC)
         while True:
             body = self.http.get_json(
                 url, params={"limit": str(PAGE_SIZE), "offset": str(len(summaries))}
@@ -135,19 +159,36 @@ class SmartRecruitersSource:
                 raise SourceError(f"unexpected response shape from {self.label}") from error
             if page.totalFound > MAX_POSTINGS:
                 raise SourceError(f"{self.label} lists {page.totalFound:,} postings, too many")
+            totals.add(page.totalFound)
             summaries += page.content
+            for summary in page.content:
+                released = _released(summary)
+                if released != UNDATED:
+                    newest_first = newest_first and released <= oldest
+                    oldest = min(oldest, released)
             if not page.content or len(summaries) >= page.totalFound:
+                break
+            if cutoff and newest_first and _released(page.content[-1]) < cutoff:
+                stopped_early = True
                 break
 
         ids = [_summary_id(summary) for summary in summaries]
         distinct = len({posting_id for posting_id in ids if posting_id}) + ids.count(None)
-        if distinct != page.totalFound:
+        if stopped_early and (distinct != len(ids) or len(totals) > 1):
+            raise SourceError(
+                f"{self.label}'s listing changed while it was read; the next refresh will try again"
+            )
+        if not stopped_early and distinct != page.totalFound:
             raise SourceError(
                 f"{self.label}'s listing changed while it was read ({distinct} distinct "
                 f"postings, {page.totalFound} expected); the next refresh will try again"
             )
         if not summaries:
             log.warning("%s has no postings; is the company id right?", self.label)
+        if cutoff and not newest_first:
+            log.warning("%s: postings aren't newest first; read every page", self.label)
+        if cutoff:
+            summaries = [summary for summary in summaries if _released(summary) >= cutoff]
         return summaries
 
     def _details(self, summaries: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
@@ -243,6 +284,19 @@ class SmartRecruitersSource:
             description=_description(posting),
             posted_at=posting.releasedDate.astimezone(UTC) if posting.releasedDate else None,
         )
+
+
+UNDATED = datetime.max.replace(tzinfo=UTC)
+
+
+def _released(summary: dict[str, Any]) -> datetime:
+    """When the posting was released; an undated or unreadable one counts as just now, so it's
+    kept and never stops the paging."""
+    try:
+        released = datetime.fromisoformat(str(summary["releasedDate"]))
+    except (KeyError, ValueError):
+        return UNDATED
+    return released if released.tzinfo else released.replace(tzinfo=UTC)
 
 
 def _summary_id(summary: dict[str, Any]) -> str | None:

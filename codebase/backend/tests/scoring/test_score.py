@@ -1,10 +1,10 @@
 import pytest
 
-from app.config import PriorityThresholds, ScoreWeights, ScoringConfig
+from app.config import EvidenceConfig, PriorityThresholds, ScoreWeights, ScoringConfig
 from app.scoring.priority import combine, priority_for
 from app.scoring.score import score_job
 from app.scoring.types import Priority
-from tests.scoring.helpers import make_ctx, make_job, make_resume
+from tests.scoring.helpers import NO_EVIDENCE_LIMITS, make_ctx, make_job, make_resume
 
 THRESHOLDS = PriorityThresholds(high=75, medium=50)  # pinned: the defaults get tuned
 
@@ -82,7 +82,7 @@ WEAK = """Requirements:
 
 
 def test_a_strong_match_is_high_priority() -> None:
-    result = score_job(make_job(description=STRONG), make_ctx())
+    result = score_job(make_job(description=STRONG), make_ctx(config=NO_EVIDENCE_LIMITS))
     assert result.keyword == 1.0
     assert result.total >= 90
     assert result.priority == Priority.HIGH
@@ -136,7 +136,7 @@ def test_a_listing_with_nothing_to_compare_scores_zero_with_a_reason() -> None:
 
 
 def test_semantic_similarity_joins_the_total_when_supplied() -> None:
-    ctx = make_ctx()
+    ctx = make_ctx(config=NO_EVIDENCE_LIMITS)
     job = make_job(description=STRONG)
     without = score_job(job, ctx)
     with_low = score_job(job, ctx, semantic=0.0)
@@ -152,3 +152,74 @@ def test_weights_change_the_outcome() -> None:
     b = score_job(job, make_ctx(config=req_only))
     assert a.total == round(a.keyword * 100)
     assert b.total == round(b.requirements * 100)
+
+
+# --- caps (app/scoring/caps.py) ------------------------------------------------------------
+
+LONG_STRONG = STRONG + "\nAbout us: " + "We build tools for teams. " * 50
+
+
+def test_a_full_strong_listing_is_not_capped() -> None:
+    result = score_job(make_job(description=LONG_STRONG), make_ctx())
+    assert result.priority == Priority.HIGH
+    assert result.explanation.caps == []
+    assert result.explanation.uncapped_total is None
+
+
+def test_a_short_listing_is_at_most_medium_and_says_why() -> None:
+    ctx = make_ctx()
+    result = score_job(make_job(description=STRONG), ctx)  # strong but 126 characters
+    high = ctx.config.priority_thresholds.high
+    assert result.total == high - 1
+    assert result.priority == Priority.MEDIUM
+    assert result.explanation.uncapped_total is not None
+    assert result.explanation.uncapped_total >= high
+    assert "little evidence" in result.explanation.caps[0]
+    assert f"capped at {high - 1}" in result.explanation.summary
+
+
+def test_a_long_listing_naming_few_skills_is_capped() -> None:
+    text = "Requirements:\n- Python\n" + "We value curiosity and kindness. " * 60
+    result = score_job(make_job(description=text), make_ctx())
+    assert "1 known skill in" in result.explanation.caps[0]
+    assert result.priority != Priority.HIGH
+
+
+def test_a_cap_that_does_not_lower_the_score_is_not_reported() -> None:
+    result = score_job(make_job(title="Principal Engineer", description=WEAK), make_ctx())
+    assert result.priority == Priority.LOW
+    assert result.explanation.caps == []
+
+
+def test_the_company_name_is_not_counted_as_a_skill() -> None:
+    text = "Requirements:\n- Python and Docker\n- Experience with Figma"
+    figma = score_job(make_job(company="Figma", description=text), make_ctx())
+    other = score_job(make_job(company="Acme", description=text), make_ctx())
+    listed = lambda r: r.explanation.matched_required + r.explanation.missing_required  # noqa: E731
+    assert "Figma" not in listed(figma)
+    assert "Figma" in listed(other)
+
+
+def test_only_the_whole_company_name_is_removed() -> None:
+    text = "Requirements:\n- iOS apps in Swift\n- Python"
+    result = score_job(make_job(company="Swift Navigation", description=text), make_ctx())
+    assert "Swift" in result.explanation.missing_required + result.explanation.matched_required
+
+
+def test_a_job_type_you_do_not_search_for_is_at_most_low() -> None:
+    # Keyword-only weights, so the failed check itself doesn't already pull the total down.
+    config = NO_EVIDENCE_LIMITS.model_copy(
+        update={"weights": ScoreWeights(semantic=0, keyword=1, requirements=0)}
+    )
+    ctx = make_ctx(config=config, job_types=["internship"])
+    job = make_job(description=STRONG, employment_type="full-time")
+    result = score_job(job, ctx)
+    assert result.total == ctx.config.priority_thresholds.medium - 1
+    assert result.priority == Priority.LOW
+    assert result.explanation.caps == ["not a job type you search for"]
+
+
+def test_evidence_limits_come_from_config() -> None:
+    loose = ScoringConfig(evidence=EvidenceConfig(min_skills=1, min_chars=50))
+    result = score_job(make_job(description=STRONG), make_ctx(config=loose))
+    assert result.explanation.caps == []

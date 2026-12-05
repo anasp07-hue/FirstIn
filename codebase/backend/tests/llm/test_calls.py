@@ -29,7 +29,7 @@ def test_a_record_becomes_a_row(engine: Engine) -> None:
         "job_type",
     )
     assert (row.latency_ms, row.input_tokens, row.output_tokens) == (812, 120, 15)
-    assert row.cost_usd is None and row.error is None
+    assert row.error is None
     assert row.created_at.tzinfo is not None
 
 
