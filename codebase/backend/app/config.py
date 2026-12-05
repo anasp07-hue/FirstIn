@@ -129,11 +129,24 @@ class PriorityThresholds(BaseModel):
         return self
 
 
+class EvidenceConfig(BaseModel):
+    """When a listing says too little to be rated High (a search API's snippet, a one-liner).
+
+    Below either limit the score is capped one point under the High threshold: at most Medium.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    min_skills: int = Field(default=3, ge=0)  # known skills the listing names (not its company)
+    min_chars: int = Field(default=1000, ge=0)  # length of the description text
+
+
 class ScoringConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     weights: ScoreWeights = ScoreWeights()
     priority_thresholds: PriorityThresholds = PriorityThresholds()
+    evidence: EvidenceConfig = EvidenceConfig()
     # Within keyword coverage: how much required skills count versus nice-to-have ones.
     required_skill_share: float = Field(default=0.75, ge=0, le=1)
     # Shared starter skills dictionary, committed to the repo. Your own extras go in `extra_skills`.

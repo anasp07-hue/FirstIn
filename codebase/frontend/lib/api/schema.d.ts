@@ -691,6 +691,13 @@ export interface components {
             weights_used: {
                 [key: string]: number;
             };
+            /**
+             * Caps
+             * @default []
+             */
+            caps: string[];
+            /** Uncapped Total */
+            uncapped_total?: number | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {

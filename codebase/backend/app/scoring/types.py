@@ -35,6 +35,10 @@ class Explanation(BaseModel):
     checks: list[Check] = []
     # Weight actually applied to each component, after leaving out the ones that were None.
     weights_used: dict[str, float] = {}
+    # Why the total was lowered to a ceiling, if it was (app/scoring/caps.py), and the total
+    # before that. Empty / None: not capped.
+    caps: list[str] = []
+    uncapped_total: int | None = None
 
 
 class ScoreResult(BaseModel):

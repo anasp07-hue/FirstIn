@@ -100,6 +100,9 @@ scoring:
   priority_thresholds:   # lowest total score for each priority; below medium is Low
     high: 65
     medium: 55
+  evidence:              # below either limit a listing says too little to be High (capped at Medium)
+    min_skills: 3        # known skills it names, not counting its company's name ("Figma" at Figma)
+    min_chars: 1000      # description length; search APIs' snippets are ~300-500
   required_skill_share: 0.75   # within keyword coverage: required vs nice-to-have skills
   skills_file: data/skills.yaml
   similarity_floor: 0.40     # cosine similarity that counts as 0% (placeholder until Stage 4c)
