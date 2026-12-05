@@ -330,13 +330,7 @@ def _duration(seconds: float) -> str:
     return f"{minutes}m{rest:02d}s" if minutes else f"{rest}s"
 
 
-def merge_command(dry_run: bool, out: TextIO = sys.stdout) -> int:
-    try:
-        config = load_config()
-    except ConfigError as error:
-        print(error, file=sys.stderr)
-        return EXIT_FAILED
-    engine = open_database(config.database_path)
+def merge_command(engine: Engine, dry_run: bool, out: TextIO = sys.stdout) -> int:
     with Session(engine) as session:
         merges = merge_duplicates(session, dry_run=dry_run)
         for merge in merges:
@@ -385,7 +379,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     if args.merge_duplicates:
-        return merge_command(dry_run=args.dry_run)
+        if args.keyword or args.job_type or not args.include_similar:
+            parser.error("--merge-duplicates takes only --dry-run")
+        try:
+            config = load_config()
+        except ConfigError as error:
+            print(error, file=sys.stderr)
+            return EXIT_FAILED
+        return merge_command(open_database(config.database_path), dry_run=args.dry_run)
     if not (args.dashboard or args.all or args.dry_run):
         parser.error("one of --dashboard, --all, --dry-run or --merge-duplicates is required")
     if args.dry_run and (args.dashboard or args.all):

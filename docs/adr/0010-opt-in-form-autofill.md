@@ -1,7 +1,7 @@
 # 0010. Opt-in form auto-fill that never submits
 
 Date: 2026-10-01
-Status: Accepted (amends [0004](0004-never-auto-apply.md))
+Status: Dropped 2026-12-05, never built: auto-job became a personal tool and Stage 8.5 was cut. The never-submit rule ([0004](0004-never-auto-apply.md)) stands; no form auto-fill. (Was: Accepted, amends 0004.)
 
 ## Context
 ADR 0004 says auto-job never applies for the user. Retyping the same contact details, work authorization and

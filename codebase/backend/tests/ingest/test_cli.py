@@ -20,7 +20,7 @@ from app.config import (
     SourcesConfig,
 )
 from app.dashboards.service import DashboardError, create_dashboard
-from app.ingest.__main__ import EXIT_FAILED, EXIT_OK, dry_run, main, refresh
+from app.ingest.__main__ import EXIT_FAILED, EXIT_OK, dry_run, main, merge_command, refresh
 from app.ingest.run import build_sources
 from app.sources.http import PoliteHttp, make_client
 from tests.fakes import FakeProvider
@@ -294,3 +294,32 @@ def test_a_second_refresh_reads_boards_from_the_cache(engine: Engine, tmp_path: 
     refresh("Eng", engine, sources, [], search, out, config=config)
     assert len(requests) == 1
     assert "cached (fetched " in out.getvalue() and "1 from the cache" in out.getvalue()
+
+
+# --- --merge-duplicates (ADR 0033) ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "extra", [["--keyword", "x"], ["--job-type", "internship"], ["--exact"], ["--all"]]
+)
+def test_merge_duplicates_takes_only_dry_run(extra: list[str]) -> None:
+    with pytest.raises(SystemExit):
+        main(["--merge-duplicates", *extra])
+
+
+def test_merge_command_reports_what_it_merged(engine: Engine) -> None:
+    from tests.ingest.test_merge import setup
+
+    with Session(engine) as session:
+        setup(session)
+    out = io.StringIO()
+    assert merge_command(engine, dry_run=True, out=out) == EXIT_OK
+    assert "would merge #1 into #2" in out.getvalue()
+    assert "1 duplicate(s) found." in out.getvalue()
+
+    out = io.StringIO()
+    merge_command(engine, dry_run=False, out=out)
+    assert "merged #1 into #2" in out.getvalue()
+    out = io.StringIO()
+    merge_command(engine, dry_run=False, out=out)
+    assert out.getvalue() == "0 duplicate(s) merged.\n"
