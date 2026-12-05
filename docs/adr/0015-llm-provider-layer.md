@@ -1,7 +1,7 @@
 # 0015. LLM provider layer: one interface, local by default, every call logged
 
 Date: 2026-10-07
-Status: Accepted (Claude generation and cost tracking come in Stage 11)
+Status: Accepted; the Claude stub, `LLM_PROVIDER` and `cost_usd` were removed on 2026-12-05 (ADR 0032)
 
 ## Context
 Stage 7 needs one way to call a language model for structured output (the job-type classifier and similar

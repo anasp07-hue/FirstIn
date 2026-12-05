@@ -194,7 +194,7 @@ def test_each_call_records_latency_and_tokens_but_no_text() -> None:
         "job_type",
     )
     assert (call.latency_ms, call.input_tokens, call.output_tokens) == (250, 120, 15)
-    assert call.cost_usd is None and call.error is None
+    assert call.error is None
     assert "user text" not in repr(call) and "internship" not in repr(call)
 
 

@@ -88,12 +88,22 @@ def _columns(path: Path, table: str) -> set[str]:
         engine.dispose()
 
 
-def test_one_step_down_drops_only_the_search_tables_and_columns(tmp_path: Path) -> None:
+def test_one_step_down_puts_back_only_the_llm_cost_column(tmp_path: Path) -> None:
+    path = tmp_path / "auto_job.db"
+    upgrade_to_head(path)
+    before = _columns(path, "llm_call")
+    assert "cost_usd" not in before
+    command.downgrade(alembic_config(path), "-1")
+    assert _tables(path) == TABLES
+    assert _columns(path, "llm_call") == before | {"cost_usd"}
+
+
+def test_down_to_0008_drops_only_the_search_tables_and_columns(tmp_path: Path) -> None:
     path = tmp_path / "auto_job.db"
     upgrade_to_head(path)
     run_states = {"not_run_reason", "incomplete_reason"}
     assert run_states <= _columns(path, "source_run")
-    command.downgrade(alembic_config(path), "-1")
+    command.downgrade(alembic_config(path), "0008")
     assert _tables(path) == TABLES - SEARCH
     assert not run_states & _columns(path, "source_run")
 

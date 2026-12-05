@@ -3,8 +3,8 @@
 Scoring, and later tailoring, never import a concrete provider. They ask for "something that can
 embed" (`Embedder`) or "something that can embed and answer in JSON" (`LLMProvider`), and the
 caller hands one in. That's *dependency inversion*: the high-level code and the Ollama HTTP code
-both depend on these small protocols, not on each other, so swapping Ollama for Claude, or for a
-fake in tests, changes no scoring code. `app/llm/factory.py` is the one place that picks a class.
+both depend on these small protocols, not on each other, so swapping Ollama for a fake in tests
+changes no scoring code. `app/llm/factory.py` is the one place that picks a class.
 """
 
 from collections.abc import Sequence
@@ -35,7 +35,7 @@ class Embedder(Protocol):
 
 
 class LLMProvider(Embedder, Protocol):
-    name: str  # "ollama" | "claude"; stored on each LLMCall row
+    name: str  # "ollama" (fakes in tests use their own); stored on each LLMCall row
     model: str  # the generation model
 
     def generate_json[T: BaseModel](
@@ -69,7 +69,6 @@ class CallRecord:
     latency_ms: int
     input_tokens: int | None = None
     output_tokens: int | None = None
-    cost_usd: float | None = None  # None: local and free. Claude fills it in Stage 11.
     error: str | None = None  # None: the model answered usefully
 
 

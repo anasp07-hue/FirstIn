@@ -68,5 +68,5 @@ docs/adr/           Architecture Decision Records
 ```
 
 ## Privacy
-Your resume, jobs, and database stay on your machine in `data/private/`. Nothing is sent to a cloud LLM
-unless you set `LLM_PROVIDER=claude` with your own API key.
+Your resume, jobs, and database stay on your machine in `data/private/`. Nothing is sent to a cloud LLM:
+text generation and embeddings both run locally through Ollama.

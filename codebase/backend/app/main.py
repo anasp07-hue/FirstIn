@@ -50,7 +50,7 @@ def create_app(
         if not hasattr(app.state, "engine"):
             app.state.engine = open_database(app.state.config.database_path)
         if not hasattr(app.state, "llm"):
-            # .env is read here, once: restart the API after changing LLM_PROVIDER.
+            # .env is read here, once: restart the API after changing the model names.
             app.state.llm = build_provider(load_env_settings(), DbCallLog(app.state.engine))
         yield
 

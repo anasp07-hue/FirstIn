@@ -1,6 +1,6 @@
 """`uv run python -m app.llm check`: try the configured models once and show what it cost.
 
-Sends one tiny JSON request and one embedding through the provider LLM_PROVIDER names, so you
+Sends one tiny JSON request and one embedding through the local provider, so you
 can see that Ollama is running, the models are pulled, and structured output works with your
 model. Both calls are logged to the llm_call table like any other.
 """
