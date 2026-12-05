@@ -10,6 +10,9 @@
     uv run python -m app.ingest --dry-run --keyword "<kw>[, <kw2>]" [--include-similar | --exact]
         Print the jobs that would match, as a table. Nothing is saved.
 
+    uv run python -m app.ingest --merge-duplicates [--dry-run]
+        Merge jobs stored twice from different sources (app/ingest/merge.py, ADR 0033).
+
 A job matches if its title contains any keyword (plus, with --include-similar, the terms
 grouped with it in keyword groups) and it passes the search defaults in config.yaml.
 """
@@ -40,6 +43,7 @@ from app.db import open_database
 from app.ingest.board_cache import board_cache
 from app.ingest.filters import expand_keywords
 from app.ingest.job_type_llm import JobTypeClassifier
+from app.ingest.merge import merge_duplicates
 from app.ingest.refresh import BoardOutcome, RefreshReport, refresh_dashboards
 from app.ingest.run import BoardResult, IngestReport, build_sources, collect
 from app.llm import Embedder, LLMProvider, build_provider
@@ -136,7 +140,7 @@ def dry_run(
     settings: SourcesConfig | None = None,
     keys: SourceKeys | None = None,
 ) -> int:
-    sources = build_sources(companies, http, settings, keys)
+    sources = build_sources(companies, http, settings, keys, search.max_age_days)
     if not sources:
         print(
             "No job sources configured; add company boards to data/companies.yaml or "
@@ -326,14 +330,45 @@ def _duration(seconds: float) -> str:
     return f"{minutes}m{rest:02d}s" if minutes else f"{rest}s"
 
 
+def merge_command(dry_run: bool, out: TextIO = sys.stdout) -> int:
+    try:
+        config = load_config()
+    except ConfigError as error:
+        print(error, file=sys.stderr)
+        return EXIT_FAILED
+    engine = open_database(config.database_path)
+    with Session(engine) as session:
+        merges = merge_duplicates(session, dry_run=dry_run)
+        for merge in merges:
+            kept, removed = merge.kept, merge.removed
+            verb = "would merge" if dry_run else "merged"
+            line = (
+                f"{verb} #{removed.id} into #{kept.id}: {kept.company} / {kept.title} "
+                f"({removed.location or '-'} -> {kept.location or '-'})"
+            )
+            if merge.skipped_reason:
+                line = (
+                    f"skipped #{removed.id} and #{kept.id} ({kept.title}): {merge.skipped_reason}"
+                )
+            print(line, file=out)
+    done = sum(1 for merge in merges if merge.skipped_reason is None)
+    print(f"{done} duplicate(s) {'found' if dry_run else 'merged'}.", file=out)
+    return EXIT_OK
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.ingest")
-    mode = parser.add_mutually_exclusive_group(required=True)
+    mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dashboard", metavar="NAME", help="refresh this dashboard and save jobs")
     mode.add_argument(
         "--all", action="store_true", help="refresh every dashboard (each board fetched once)"
     )
     mode.add_argument(
+        "--merge-duplicates",
+        action="store_true",
+        help="merge jobs stored twice from different sources (with --dry-run: only list them)",
+    )
+    parser.add_argument(
         "--dry-run", action="store_true", help="print matching jobs for --keyword without saving"
     )
     parser.add_argument(
@@ -349,6 +384,12 @@ def main(argv: list[str] | None = None) -> int:
         help="keep only this job type (repeatable); overrides search.job_types in config.yaml",
     )
     args = parser.parse_args(argv)
+    if args.merge_duplicates:
+        return merge_command(dry_run=args.dry_run)
+    if not (args.dashboard or args.all or args.dry_run):
+        parser.error("one of --dashboard, --all, --dry-run or --merge-duplicates is required")
+    if args.dry_run and (args.dashboard or args.all):
+        parser.error("--dry-run can't be used with --dashboard or --all")
     keywords: list[str] = []
     if args.dry_run:
         try:
@@ -376,7 +417,7 @@ def main(argv: list[str] | None = None) -> int:
         http = PoliteHttp(
             client, secrets=keys.secrets(), host_intervals=host_intervals(bool(keys.muse_api_key))
         )
-        sources = build_sources(companies, http, config.sources, keys)
+        sources = build_sources(companies, http, config.sources, keys, search.max_age_days)
         if args.dry_run:
             return dry_run(
                 expand_keywords(keywords, groups if args.include_similar else []),
